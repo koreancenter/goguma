@@ -64,7 +64,7 @@ const CHAPTER_SHORT_LABELS_MAP: Record<Language, Record<number, string>> = {
 export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps = {}) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { language, setLanguage, pick } = useLanguage();
+  const { language, systemLanguage, isSystemLanguage, setLanguage, pick } = useLanguage();
   const { startTutorial } = useTutorial();
   const {
     projectName,
@@ -423,7 +423,29 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
             </button>
 
             {isLangMenuOpen && (
-              <div className="absolute right-0 top-full w-40 bg-[var(--theme-bar-bg)] border border-white/25 z-[70] rounded-none divide-y divide-white/15 shadow-xl">
+              <div className="absolute right-0 top-full w-48 bg-[var(--theme-bar-bg)] border border-white/25 z-[70] rounded-none divide-y divide-white/15 shadow-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLanguage('system');
+                    setIsLangMenuOpen(false);
+                  }}
+                  className={`w-full px-4 py-2.5 text-left text-[12px] font-bold rounded-none flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                    isSystemLanguage
+                      ? 'bg-white/10 text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
+                      : 'text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
+                  }`}
+                >
+                  <span className="truncate">
+                    {pick({
+                      ko: `자동 (${systemLanguage.toUpperCase()})`,
+                      en: `Auto (${systemLanguage.toUpperCase()})`,
+                      ja: `自動 (${systemLanguage.toUpperCase()})`,
+                      id: `Auto (${systemLanguage.toUpperCase()})`,
+                    })}
+                  </span>
+                  {isSystemLanguage && <Check size={13} className="shrink-0" />}
+                </button>
                 {(
                   [
                     { code: 'ko', label: '한국어' },
@@ -431,24 +453,27 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
                     { code: 'ja', label: '日本語' },
                     { code: 'id', label: 'Indonesia' },
                   ] as { code: Language; label: string }[]
-                ).map((opt) => (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    onClick={() => {
-                      setLanguage(opt.code);
-                      setIsLangMenuOpen(false);
-                    }}
-                    className={`w-full px-4 py-3 text-left text-[13px] font-bold rounded-none flex items-center justify-between transition-colors cursor-pointer ${
-                      language === opt.code
-                        ? 'bg-white/10 text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                        : 'text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                    }`}
-                  >
-                    <span>{opt.label}</span>
-                    {language === opt.code && <Check size={13} className="shrink-0" />}
-                  </button>
-                ))}
+                ).map((opt) => {
+                  const isManualSelected = !isSystemLanguage && language === opt.code;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      onClick={() => {
+                        setLanguage(opt.code);
+                        setIsLangMenuOpen(false);
+                      }}
+                      className={`w-full px-4 py-3 text-left text-[13px] font-bold rounded-none flex items-center justify-between transition-colors cursor-pointer ${
+                        isManualSelected
+                          ? 'bg-white/10 text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
+                          : 'text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {isManualSelected && <Check size={13} className="shrink-0" />}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>

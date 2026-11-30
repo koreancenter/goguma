@@ -1159,8 +1159,6 @@ export const translations: Translations = {
 };
 
 const LANG_STORAGE_KEY = 'goguma_language';
-const REGION_STORAGE_KEY = 'goguma_region';
-const CURRENCY_STORAGE_KEY = 'goguma_currency';
 
 const VALID_LANGUAGES: Language[] = ['en', 'ko', 'ja', 'id'];
 
@@ -1177,90 +1175,77 @@ export type LocalizedMap<T = string> = {
 
 interface LanguageContextType {
   language: Language;
-  setLanguage: (lang: Language) => void;
-  region: string;
-  setRegion: (region: string) => void;
-  currency: string;
-  setCurrency: (currency: string) => void;
+  systemLanguage: Language;
+  isSystemLanguage: boolean;
+  setLanguage: (lang: Language | 'system') => void;
   t: (key: string, params?: Record<string, string>) => string;
   pick: <T = string>(map: LocalizedMap<T>) => T;
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
-function detectDefaultLocale(): { language: Language; region: string; currency: string } {
+export function detectSystemLanguage(): Language {
   try {
-    const browserLang = (navigator.language || '').toLowerCase();
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const candidates: string[] = [];
+    if (Array.isArray(navigator.languages) && navigator.languages.length > 0) {
+      candidates.push(...navigator.languages);
+    }
+    if (navigator.language) {
+      candidates.push(navigator.language);
+    }
 
-    if (browserLang.startsWith('ko') || timeZone.includes('Seoul')) {
-      return { language: 'ko', region: 'korea', currency: 'KRW' };
-    }
-    if (browserLang.startsWith('ja') || timeZone.includes('Tokyo')) {
-      return { language: 'ja', region: 'asiapacific', currency: 'JPY' };
-    }
-    if (browserLang.startsWith('id') || timeZone.includes('Jakarta')) {
-      return { language: 'id', region: 'indonesia', currency: 'IDR' };
+    for (const raw of candidates) {
+      const normalized = raw.trim().toLowerCase();
+      if (normalized.startsWith('ko')) return 'ko';
+      if (normalized.startsWith('ja')) return 'ja';
+      if (normalized.startsWith('id') || normalized.startsWith('in')) return 'id';
+      if (normalized.startsWith('en')) return 'en';
     }
   } catch (e) {
-    console.warn('Browser detection failed:', e);
+    console.warn('Browser language detection failed:', e);
   }
-  return { language: 'en', region: 'global', currency: 'USD' };
+  return 'en';
 }
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = useState<Language>(() => {
+  const [systemLanguage, setSystemLanguage] = useState<Language>(() => detectSystemLanguage());
+  const [languageOverride, setLanguageOverride] = useState<Language | null>(() => {
     try {
       const saved = localStorage.getItem(LANG_STORAGE_KEY);
       if (isValidLanguage(saved)) return saved;
     } catch {
       // ignore storage error
     }
-    return detectDefaultLocale().language;
+    return null;
   });
 
-  const [region, setRegionState] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem(REGION_STORAGE_KEY);
-      if (saved) return saved;
-    } catch {
-      // ignore storage error
+  useEffect(() => {
+    const handleBrowserLanguageChange = () => {
+      setSystemLanguage(detectSystemLanguage());
+    };
+    window.addEventListener('languagechange', handleBrowserLanguageChange);
+    return () => {
+      window.removeEventListener('languagechange', handleBrowserLanguageChange);
+    };
+  }, []);
+
+  const language: Language = languageOverride ?? systemLanguage;
+  const isSystemLanguage = languageOverride === null;
+
+  const setLanguage = (lang: Language | 'system') => {
+    if (lang === 'system') {
+      setLanguageOverride(null);
+      try {
+        localStorage.removeItem(LANG_STORAGE_KEY);
+      } catch {
+        // ignore storage error
+      }
+      return;
     }
-    return detectDefaultLocale().region;
-  });
 
-  const [currency, setCurrencyState] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem(CURRENCY_STORAGE_KEY);
-      if (saved) return saved;
-    } catch {
-      // ignore storage error
-    }
-    return detectDefaultLocale().currency;
-  });
-
-  const setLanguage = (lang: Language) => {
-    setLanguageState(lang);
+    setLanguageOverride(lang);
     try {
       localStorage.setItem(LANG_STORAGE_KEY, lang);
-    } catch {
-      // ignore storage error
-    }
-  };
-
-  const setRegion = (nextRegion: string) => {
-    setRegionState(nextRegion);
-    try {
-      localStorage.setItem(REGION_STORAGE_KEY, nextRegion);
-    } catch {
-      // ignore storage error
-    }
-  };
-
-  const setCurrency = (nextCurrency: string) => {
-    setCurrencyState(nextCurrency);
-    try {
-      localStorage.setItem(CURRENCY_STORAGE_KEY, nextCurrency);
     } catch {
       // ignore storage error
     }
@@ -1295,7 +1280,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   };
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, region, setRegion, currency, setCurrency, t, pick }}>
+    <LanguageContext.Provider value={{ language, systemLanguage, isSystemLanguage, setLanguage, t, pick }}>
       {children}
     </LanguageContext.Provider>
   );

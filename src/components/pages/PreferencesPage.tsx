@@ -17,7 +17,6 @@ import {
   EditorialSection,
   EditorialTable,
 } from '../classic/layout/EditorialPageLayout';
-import RegionSelector from '../classic/layout/RegionSelector';
 
 export type PreferencesTab = 'engine' | 'display' | 'storage' | 'account';
 
@@ -34,7 +33,7 @@ export default function PreferencesPage({
 }: PreferencesPageProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { language, setLanguage, pick } = useLanguage();
+  const { language, systemLanguage, isSystemLanguage, setLanguage, pick } = useLanguage();
   const { themeId, setTheme } = useTheme();
 
   const paramTab = searchParams.get('tab') as PreferencesTab | null;
@@ -778,14 +777,31 @@ export default function PreferencesPage({
                   </div>
                   <p className="text-[18px] text-[var(--theme-ink-secondary)]">
                     {pick({
-                      ko: '스튜디오 인터페이스 및 문서 표시 언어를 전환합니다.',
-                      en: 'Switch studio UI and documentation language globally.',
-                      ja: 'スタジオのインターフェースおよびドキュメント表示言語を切り替えます。',
-                      id: 'Ubah bahasa antarmuka studio dan dokumen secara global.',
+                      ko: '기본적으로 운영체제/브라우저 언어를 따르며, 원하는 언어로 직접 고정할 수 있습니다.',
+                      en: 'Follows your OS/browser language by default, or lock a preferred interface language manually.',
+                      ja: '標準ではOS・ブラウザの言語設定に従い、必要に応じて手動で言語を固定できます。',
+                      id: 'Mengikuti bahasa OS/browser secara bawaan, atau pilih bahasa antarmuka secara manual.',
                     })}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center border border-[var(--theme-ink-strong)] rounded-none divide-x divide-[var(--theme-ink-strong)] shrink-0">
+                  <button
+                    type="button"
+                    aria-pressed={isSystemLanguage}
+                    onClick={() => setLanguage('system')}
+                    className={`px-4 py-3 text-[16px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      isSystemLanguage
+                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                        : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
+                    }`}
+                  >
+                    {pick({
+                      ko: `자동 (${systemLanguage.toUpperCase()})`,
+                      en: `Auto (${systemLanguage.toUpperCase()})`,
+                      ja: `自動 (${systemLanguage.toUpperCase()})`,
+                      id: `Otomatis (${systemLanguage.toUpperCase()})`,
+                    })}
+                  </button>
                   {(
                     [
                       { code: 'ko', label: '한국어' },
@@ -793,39 +809,25 @@ export default function PreferencesPage({
                       { code: 'ja', label: '日本語' },
                       { code: 'id', label: 'Indonesia' },
                     ] as { code: Language; label: string }[]
-                  ).map((opt) => (
-                    <button
-                      key={opt.code}
-                      type="button"
-                      onClick={() => setLanguage(opt.code)}
-                      className={`px-5 py-3 text-[17px] font-bold transition-colors cursor-pointer ${
-                        language === opt.code
-                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                          : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                  ).map((opt) => {
+                    const isManualSelected = !isSystemLanguage && language === opt.code;
+                    return (
+                      <button
+                        key={opt.code}
+                        type="button"
+                        aria-pressed={isManualSelected}
+                        onClick={() => setLanguage(opt.code)}
+                        className={`px-5 py-3 text-[17px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                          isManualSelected
+                            ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                            : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
                 </div>
-              </div>
-
-              <div className="py-7 flex flex-col gap-5">
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2.5 text-[21px] font-extrabold text-[var(--theme-ink-strong)]">
-                    <Globe size={20} />
-                    <span>{pick({ ko: '서비스 대상 리전 및 통화', en: 'Target Region & Default Currency', ja: '対象リージョン・基準通貨', id: 'Wilayah Target & Mata Uang' })}</span>
-                  </div>
-                  <p className="text-[18px] text-[var(--theme-ink-secondary)]">
-                    {pick({
-                      ko: '연락처 거점 및 기본 통화 단위를 서비스 출시 지역에 맞게 설정합니다.',
-                      en: 'Set your regional edge context and default currency unit for specs and contact info.',
-                      ja: '拠点リージョンおよび仕様書の基準通貨単位を設定します。',
-                      id: 'Atur wilayah layanan dan satuan mata uang bawaan untuk spesifikasi dan kontak.',
-                    })}
-                  </p>
-                </div>
-                <RegionSelector variant="inline" />
               </div>
             </div>
           </EditorialSection>

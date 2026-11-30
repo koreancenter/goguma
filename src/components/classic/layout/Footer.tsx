@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Github, ChevronDown } from 'lucide-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
-import RegionSelector from './RegionSelector';
+import LanguageSelector from './LanguageSelector';
 
 export default function Footer() {
   const location = useLocation();
@@ -210,7 +210,7 @@ export default function Footer() {
               </div>
             </a>
 
-            <RegionSelector variant="dropdown" />
+            <LanguageSelector />
 
             <div ref={siteDropdownRef} className="relative flex items-stretch h-11 border border-[var(--theme-border-strong)] bg-[var(--theme-elevated)] rounded-none">
               <button

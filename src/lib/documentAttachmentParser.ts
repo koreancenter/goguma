@@ -278,10 +278,17 @@ function getAttachmentLang(): 'ko' | 'en' | 'ja' | 'id' {
   try {
     const val = localStorage.getItem('goguma_language');
     if (val === 'en' || val === 'ja' || val === 'id' || val === 'ko') return val;
+    const htmlLang = typeof document !== 'undefined' ? document.documentElement.lang : '';
+    const navLang = typeof navigator !== 'undefined' ? navigator.language || '' : '';
+    const candidate = (htmlLang || navLang).toLowerCase();
+    if (candidate.startsWith('ko')) return 'ko';
+    if (candidate.startsWith('ja')) return 'ja';
+    if (candidate.startsWith('id') || candidate.startsWith('in')) return 'id';
+    if (candidate.startsWith('en')) return 'en';
   } catch {
     // ignore
   }
-  return 'ko';
+  return 'en';
 }
 
 export async function parseDocumentAttachment(file: File): Promise<SectionAttachment> {

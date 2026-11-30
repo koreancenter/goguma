@@ -10,7 +10,7 @@ import {
 } from '../layout/EditorialPageLayout';
 
 export default function Contact() {
-  const { t, region, pick } = useLanguage();
+  const { t, pick } = useLanguage();
   const [agreement, setAgreement] = useState<'agree' | 'disagree' | null>(null);
 
   const [name, setName] = useState('');
@@ -108,9 +108,12 @@ export default function Contact() {
                 {t('global_hq')}
               </div>
               <div className="text-[19px] font-semibold text-[var(--theme-ink-primary)]">
-                {region === 'korea'
-                  ? pick({ ko: '대한민국 경기도 부천시', en: 'Bucheon, Gyeonggi-do, South Korea', ja: '大韓民国 京畿道 富川市', id: 'Bucheon, Gyeonggi-do, Korea Selatan' })
-                  : 'Seoul / Global Edge'}
+                {pick({
+                  ko: '대한민국 경기도 부천시 · 인도네시아 발리',
+                  en: 'Bucheon, South Korea · Bali, Indonesia',
+                  ja: '大韓民国 京畿道 富川市 · バリ',
+                  id: 'Bucheon, Korea Selatan · Bali, Indonesia',
+                })}
               </div>
             </div>
           </div>
