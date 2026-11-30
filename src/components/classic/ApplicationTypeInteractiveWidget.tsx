@@ -415,6 +415,7 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
 
   return (
     <section
+      id="application-type-section"
       aria-label={pick({
         ko: '애플리케이션 형태 및 플랫폼 선택',
         en: 'Application Form and Platform Selector',

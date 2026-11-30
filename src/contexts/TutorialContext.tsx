@@ -1,11 +1,13 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 
-interface TutorialStep {
+export interface TutorialStep {
   id: string;
   targetId: string;
   titleKey: string;
   descriptionKey: string;
   position: 'top' | 'bottom' | 'left' | 'right' | 'center';
+  chapterId?: number;
+  route?: string;
 }
 
 interface TutorialContextType {
@@ -16,6 +18,7 @@ interface TutorialContextType {
   stopTutorial: () => void;
   nextStep: () => void;
   prevStep: () => void;
+  goToStep: (index: number) => void;
   isCompleted: boolean;
 }
 
@@ -25,7 +28,11 @@ export const TutorialProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [isActive, setIsActive] = useState(false);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [isCompleted, setIsCompleted] = useState(() => {
-    return localStorage.getItem('goguma_tutorial_completed') === 'true';
+    try {
+      return localStorage.getItem('goguma_tutorial_completed') === 'true';
+    } catch {
+      return false;
+    }
   });
 
   const steps: TutorialStep[] = [
@@ -34,40 +41,52 @@ export const TutorialProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       targetId: 'workspace-header',
       titleKey: 'onboarding_welcome_title',
       descriptionKey: 'onboarding_welcome_desc',
-      position: 'center'
-    },
-    {
-      id: 'project-config',
-      targetId: 'project-name-input',
-      titleKey: 'onboarding_platform_title',
-      descriptionKey: 'onboarding_platform_desc',
-      position: 'bottom'
+      position: 'center',
+      chapterId: 1,
+      route: '/workspace',
     },
     {
       id: 'strategic-context',
       targetId: 'vision-context-section',
       titleKey: 'onboarding_context_title',
       descriptionKey: 'onboarding_context_desc',
-      position: 'top'
+      position: 'bottom',
+      chapterId: 1,
+      route: '/workspace',
+    },
+    {
+      id: 'platform-config',
+      targetId: 'application-type-section',
+      titleKey: 'onboarding_platform_title',
+      descriptionKey: 'onboarding_platform_desc',
+      position: 'top',
+      chapterId: 1,
+      route: '/workspace',
     },
     {
       id: 'sdd-dispatch',
       targetId: 'dispatch-button',
       titleKey: 'onboarding_dispatch_title',
       descriptionKey: 'onboarding_dispatch_desc',
-      position: 'left'
-    }
+      position: 'left',
+      chapterId: 9,
+      route: '/workspace',
+    },
   ];
 
   const startTutorial = () => {
-    setIsActive(true);
     setCurrentStepIndex(0);
+    setIsActive(true);
   };
 
   const stopTutorial = () => {
     setIsActive(false);
     setIsCompleted(true);
-    localStorage.setItem('goguma_tutorial_completed', 'true');
+    try {
+      localStorage.setItem('goguma_tutorial_completed', 'true');
+    } catch {
+      // ignore storage error
+    }
   };
 
   const nextStep = () => {
@@ -84,17 +103,26 @@ export const TutorialProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   };
 
+  const goToStep = (index: number) => {
+    if (index >= 0 && index < steps.length) {
+      setCurrentStepIndex(index);
+    }
+  };
+
   return (
-    <TutorialContext.Provider value={{
-      isActive,
-      currentStepIndex,
-      steps,
-      startTutorial,
-      stopTutorial,
-      nextStep,
-      prevStep,
-      isCompleted
-    }}>
+    <TutorialContext.Provider
+      value={{
+        isActive,
+        currentStepIndex,
+        steps,
+        startTutorial,
+        stopTutorial,
+        nextStep,
+        prevStep,
+        goToStep,
+        isCompleted,
+      }}
+    >
       {children}
     </TutorialContext.Provider>
   );

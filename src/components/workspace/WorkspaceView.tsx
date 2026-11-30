@@ -11,6 +11,7 @@ import { SynthesizedBlueprintResult } from '../../lib/aiArchitectGuide';
 import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
 import Navbar from '../classic/layout/Navbar';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useTutorial } from '../../contexts/TutorialContext';
 
 export interface WorkspaceViewProps {
   project: ProjectEntity;
@@ -60,9 +61,23 @@ export default function WorkspaceView({
   onApplyAiBlueprint,
 }: WorkspaceViewProps) {
   const { pick } = useLanguage();
+  const { startTutorial } = useTutorial();
   const [mobilePane, setMobilePane] = useState<'editor' | 'preview'>('editor');
   const [isAiArchitectOpen, setIsAiArchitectOpen] = useState(false);
   const splitContainerRef = useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    try {
+      if (localStorage.getItem('goguma_tutorial_pending') === 'true') {
+        localStorage.removeItem('goguma_tutorial_pending');
+        handleSelectChapter(1);
+        startTutorial();
+      }
+    } catch {
+      // ignore storage error
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const initialInterviewIdea = React.useMemo(() => {
     const rawName = stripHtmlToPlainText(formInputs?.['1_project_name']?.userRawInput || '');

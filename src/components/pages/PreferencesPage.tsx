@@ -17,6 +17,7 @@ import {
   EditorialSection,
   EditorialTable,
 } from '../classic/layout/EditorialPageLayout';
+import RegionSelector from '../classic/layout/RegionSelector';
 
 export type PreferencesTab = 'engine' | 'display' | 'storage' | 'account';
 
@@ -807,6 +808,24 @@ export default function PreferencesPage({
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <div className="py-7 flex flex-col gap-5">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2.5 text-[21px] font-extrabold text-[var(--theme-ink-strong)]">
+                    <Globe size={20} />
+                    <span>{pick({ ko: '서비스 대상 리전 및 통화', en: 'Target Region & Default Currency', ja: '対象リージョン・基準通貨', id: 'Wilayah Target & Mata Uang' })}</span>
+                  </div>
+                  <p className="text-[18px] text-[var(--theme-ink-secondary)]">
+                    {pick({
+                      ko: '연락처 거점 및 기본 통화 단위를 서비스 출시 지역에 맞게 설정합니다.',
+                      en: 'Set your regional edge context and default currency unit for specs and contact info.',
+                      ja: '拠点リージョンおよび仕様書の基準通貨単位を設定します。',
+                      id: 'Atur wilayah layanan dan satuan mata uang bawaan untuk spesifikasi dan kontak.',
+                    })}
+                  </p>
+                </div>
+                <RegionSelector variant="inline" />
               </div>
             </div>
           </EditorialSection>

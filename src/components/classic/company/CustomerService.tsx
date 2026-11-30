@@ -1,7 +1,9 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Compass } from 'lucide-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
+import { useTutorial } from '../../../contexts/TutorialContext';
+import { useStudioHeader } from '../../../contexts/StudioHeaderContext';
 import {
   EditorialPageLayout,
   EditorialSection,
@@ -10,6 +12,8 @@ import {
 
 export default function CustomerService() {
   const { pick } = useLanguage();
+  const { startTutorial } = useTutorial();
+  const { onSelectChapter, currentUser } = useStudioHeader();
   const navigate = useNavigate();
 
   const helpTabs: EditorialTabItem[] = [
@@ -84,6 +88,51 @@ export default function CustomerService() {
       activeTabId="support"
     >
       <EditorialSection chapter={pick({ ko: '제1장 핵심 연동 및 실행 가이드', en: '01 · Integration & Runtime Guides', ja: '第1章 連携・実行ガイド', id: '01 · Panduan Integrasi & Runtime' })}>
+        <div className="p-6 sm:p-8 bg-[var(--theme-stage)] border border-[var(--theme-ink-strong)] rounded-none flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-[19px] sm:text-[21px] font-extrabold text-[var(--theme-ink-strong)]">
+              <Compass size={19} className="shrink-0" />
+              <span>
+                {pick({
+                  ko: '4단계 인터랙티브 스튜디오 투어',
+                  en: '4-Step Interactive Studio Tour',
+                  ja: '4ステップ・インタラクティブツアー',
+                  id: 'Tur Studio Interaktif 4-Langkah',
+                })}
+              </span>
+            </div>
+            <p className="text-[16px] text-[var(--theme-ink-secondary)] leading-relaxed">
+              {pick({
+                ko: '작업실 화면의 프로젝트 제목, 전략적 맥락, 플랫폼 선택, 최종 산출물 사출 버튼까지 순서대로 직접 짚어드립니다.',
+                en: 'Walk through the workspace header, strategic context, platform selector, and ZIP spec dispatch step by step.',
+                ja: 'ワークスペースの主要操作をステップごとにハイライトしてご案内します。',
+                id: 'Panduan langkah demi langkah langsung di layar ruang kerja Anda.',
+              })}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (!currentUser) {
+                try {
+                  localStorage.setItem('goguma_tutorial_pending', 'true');
+                } catch {
+                  // ignore storage error
+                }
+                navigate('/login', { state: { from: { pathname: '/workspace' } } });
+                return;
+              }
+              onSelectChapter(1);
+              navigate('/workspace');
+              startTutorial();
+            }}
+            className="px-6 py-3.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] rounded-none text-[16px] font-bold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span>{pick({ ko: '투어 시작하기', en: 'Start Tour', ja: 'ツアーを開始', id: 'Mulai Tur' })}</span>
+            <ArrowRight size={16} />
+          </button>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-2">
           {guides.map((guide) => (
             <div

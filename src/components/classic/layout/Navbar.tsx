@@ -7,6 +7,7 @@ import { Language } from '../../../types';
 import { getChapters } from '../../../lib/chapterData';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { useStudioHeader } from '../../../contexts/StudioHeaderContext';
+import { useTutorial } from '../../../contexts/TutorialContext';
 
 interface NavbarProps {
   mobilePane?: 'editor' | 'preview';
@@ -64,6 +65,7 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
   const navigate = useNavigate();
   const location = useLocation();
   const { language, setLanguage, pick } = useLanguage();
+  const { startTutorial } = useTutorial();
   const {
     projectName,
     currentChapter,
@@ -229,6 +231,25 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
       id: 'studio-guide',
       label: pick({ ko: '스튜디오 안내', en: 'Studio Guide', ja: 'スタジオ案内', id: 'Panduan Studio' }),
       action: () => navigateFromMenu('/landing'),
+    },
+    {
+      id: 'interactive-tour',
+      label: pick({ ko: '인터랙티브 투어 시작', en: 'Start Interactive Tour', ja: 'インタラクティブツアー', id: 'Mulai Tur Interaktif' }),
+      action: () => {
+        closeAllMenus();
+        if (!currentUser) {
+          try {
+            localStorage.setItem('goguma_tutorial_pending', 'true');
+          } catch {
+            // ignore storage error
+          }
+          navigate('/login', { state: { from: { pathname: '/workspace' } } });
+          return;
+        }
+        onSelectChapter(1);
+        navigate('/workspace');
+        startTutorial();
+      },
     },
     {
       id: 'help-guide',

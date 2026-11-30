@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Github, ChevronDown } from 'lucide-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
+import RegionSelector from './RegionSelector';
 
 export default function Footer() {
   const location = useLocation();
@@ -174,8 +175,8 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* Right: Net-to-Dot Movement Member Logo Lockup + Related Sites Selector */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-6 lg:gap-8 shrink-0">
+          {/* Right: Net-to-Dot Movement Member Logo Lockup + Region/Locale + Related Sites Selector */}
+          <div className="flex flex-wrap items-center gap-4 lg:gap-5 shrink-0">
             <a
               href="https://nettodot.org"
               target="_blank"
@@ -208,6 +209,8 @@ export default function Footer() {
                 </div>
               </div>
             </a>
+
+            <RegionSelector variant="dropdown" />
 
             <div ref={siteDropdownRef} className="relative flex items-stretch h-11 border border-[var(--theme-border-strong)] bg-[var(--theme-elevated)] rounded-none">
               <button
