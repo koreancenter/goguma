@@ -21,6 +21,11 @@ import { generateEnvSpec } from './envSpecGenerator';
 import { formatBenchmarkMarkdownSummary } from './benchmarkAnalyzer';
 import { formatScreenWireframeMarkdown } from './screenWireframeSerializer';
 import { resolveMainMenuItems, resolveNavigationPages } from './navigationTreeBuilder';
+import {
+  parseScheduleToGroupedTasks,
+  resolveRaciConfig,
+  serializeRaciMatrixToMarkdown,
+} from './roadmapScheduleSerializer';
 
 export interface GogumaMarkdownBundle {
   executionPlaybookMd: string;   // 00_EXECUTION_PLAYBOOK.md
@@ -211,7 +216,7 @@ export function compileMarkdownBundle(
   const stackRequirements = getRaw('7_stack_requirements', `${archProfile.uiStack}, ${archProfile.buildTool}, ${archProfile.stateArch}`);
   const dataSovereignty = getRaw('7_data_sovereignty', '전송 구간 TLS 암호화, 안전한 세션 토큰 보관, 불필요한 서드파티 텔레메트리 스크립트 차단');
 
-  // Ch 8 Inputs (Big-Tech Product & Engineering Roadmap)
+  // Ch 8 Inputs (Big-Tech Product & Engineering Roadmap + Workstream Schedule + RACI)
   const milestonePhases = getRaw(
     '8_milestone_phases',
     `[M0: Discovery & RFC Lock] PRD·Tech RFC 승인, API/DB 스키마 동결, 디자인 토큰 확정 [1월 - 2월] {PM/Architect}
@@ -220,6 +225,7 @@ export function compileMarkdownBundle(
 [M3: GA Launch & Canary Rollout] Feature Flag 점진 배포(1%→10%→50%→100%), 온콜 SLO 및 자동 롤백 가동 [8월 - 9월] {SRE/Release}
 [M4: Post-Launch & P1/P2 Growth] 북극성 KPI A/B 실험, Core Web Vitals 최적화, P1/P2 기능 확장 [10월 - 12월] {Growth/Eng}`
   );
+  const rawRolloutMarkdown = htmlToCleanMarkdown(formInputs?.['8_rollout_readiness']?.userRawInput || '');
   const rolloutReadiness = getRaw(
     '8_rollout_readiness',
     `## Scope Tiering (Now / Next / Later)
@@ -232,6 +238,26 @@ export function compileMarkdownBundle(
 - 품질·보안: P0/Sev-1 결함 0건, OWASP 보안 점검 및 RBAC 권한 우회 테스트 통과
 - 카나리 롤백 트리거: 5xx 오류율 > 0.5% 또는 P99 지연 > 1,000ms 시 60초 내 Feature Flag Kill-Switch 작동`
   );
+
+  const rawScheduleStr = (plan.metadata?.projectOverview?.schedule || '').trim();
+  const groupedWorkstreams = parseScheduleToGroupedTasks(rawScheduleStr);
+  const workstreamScheduleLines = Object.entries(groupedWorkstreams).flatMap(([area, tasks]) =>
+    tasks.map(
+      (t) => `- **${area}**: ${t.name} (\`${t.startMonth + 1}월 – ${t.endMonth + 1}월\`, 담당: ${t.owner})`
+    )
+  );
+  const workstreamScheduleRaw =
+    workstreamScheduleLines.length > 0 ? workstreamScheduleLines.join('\n') : '';
+  const workstreamScheduleMd =
+    workstreamScheduleRaw && isChapLocked(8)
+      ? wrapImmutableConstraint(workstreamScheduleRaw)
+      : workstreamScheduleRaw;
+
+  const hasRaciInRollout = /##\s*RACI/i.test(rawRolloutMarkdown);
+  const resolvedRaci = resolveRaciConfig(plan, formInputs?.['8_rollout_readiness']?.userRawInput || '');
+  const serializedRaciRaw = !hasRaciInRollout ? serializeRaciMatrixToMarkdown(resolvedRaci) : '';
+  const raciSectionMd =
+    serializedRaciRaw && isChapLocked(8) ? wrapImmutableConstraint(serializedRaciRaw) : serializedRaciRaw;
 
   // Ch 9 Inputs (with fallback to legacy 8_verification_checklist key)
   const legacyVerificationRaw = htmlToCleanMarkdown(formInputs?.['8_verification_checklist']?.userRawInput || '');
@@ -300,12 +326,25 @@ ${benchmarkReference}`
 ---
 
 ## 1. 제품 및 엔지니어링 마일스톤 (M0–M4 Phased Timeline)
-${milestonePhases}
+${milestonePhases}${
+    workstreamScheduleMd
+      ? `
+
+### 영역별 개발 일정표 (Workstream Gantt Summary)
+${workstreamScheduleMd}`
+      : ''
+  }
 
 ---
 
 ## 2. 스코프 우선순위 & 출시 준비 점검 게이트 (Scope & Launch Readiness Review)
-${rolloutReadiness}
+${rolloutReadiness}${
+    raciSectionMd
+      ? `
+
+${raciSectionMd}`
+      : ''
+  }
 
 ---
 

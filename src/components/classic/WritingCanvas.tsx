@@ -498,6 +498,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
             formInputs={formInputs}
             onInputChange={onInputChange}
             largeTextMode={largeTextMode}
+            isLocked={isChapterLocked}
           />
         );
       }

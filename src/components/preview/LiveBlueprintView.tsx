@@ -31,6 +31,8 @@ import {
   resolveLandingWireframeConfig,
   resolveMobileWelcomeConfig,
 } from '../../lib/screenWireframeSerializer';
+import { resolveRaciConfig } from '../../lib/roadmapScheduleSerializer';
+import RoadmapChart from './RoadmapChart';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface LiveBlueprintViewProps {
@@ -192,6 +194,11 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
     const hasScreenDesign = hasCustomScreenDesign(plan.design);
     const landingDesign = resolveLandingWireframeConfig(plan.design, projectName);
     const mobileDesign = resolveMobileWelcomeConfig(plan.design, projectName);
+    const scheduleText = plan.metadata?.projectOverview?.schedule || '';
+    const workstreamRaci = resolveRaciConfig(
+      plan,
+      formInputs?.['8_rollout_readiness']?.userRawInput || ''
+    );
 
     return {
       projectName,
@@ -217,6 +224,8 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
       stackText,
       securityText,
       milestones,
+      scheduleText,
+      workstreamRaci,
       confirmedCount,
       totalPillars: corePillars.length,
       themeColor: plan.design?.themeColor || '#2563EB',
@@ -979,6 +988,19 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                     </li>
                   ))}
                 </ul>
+              ) : blueprint.scheduleText ? (
+                <ul className="space-y-1 text-xs text-[var(--theme-ink-primary)]">
+                  {blueprint.scheduleText
+                    .split('\n')
+                    .filter(Boolean)
+                    .slice(0, 5)
+                    .map((line, i) => (
+                      <li key={i} className="flex items-start gap-1.5">
+                        <CheckCircle2 size={12} className="text-[var(--theme-ink-muted)] shrink-0 mt-0.5" />
+                        <span className="line-clamp-1">{line}</span>
+                      </li>
+                    ))}
+                </ul>
               ) : (
                 renderMissingSlot(
                   pick({ ko: '단계별 출시 일정 및 마일스톤', en: 'Release milestones & rollout gates', ja: 'リリース工程・マイルストーン', id: 'Jadwal & tonggak rilis' }),
@@ -988,6 +1010,54 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
               )}
             </div>
           </div>
+
+          {/* Workstream RACI Summary */}
+          {blueprint.workstreamRaci.rows.length > 0 && (
+            <div className="pt-3 border-t border-[var(--theme-border-hairline)] space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-[var(--theme-ink-muted)]">
+                  {pick({
+                    ko: '영역별 RACI 역할 분담 요약',
+                    en: 'Workstream RACI Ownership Summary',
+                    ja: '領域別 RACI 役割分担サマリー',
+                    id: 'Ringkasan Kepemilikan RACI',
+                  })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => jumpTo(8, 'rollout_readiness')}
+                  className="font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
+                >
+                  {pick({ ko: 'RACI 편집 →', en: 'Edit RACI →', ja: 'RACI 編集 →', id: 'Ubah RACI →' })}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                {blueprint.workstreamRaci.rows.map((row) => {
+                  const rOwners = blueprint.workstreamRaci.roles.filter(
+                    (role) => row.assignments[role] === 'R'
+                  );
+                  const aOwners = blueprint.workstreamRaci.roles.filter(
+                    (role) => row.assignments[role] === 'A'
+                  );
+                  return (
+                    <div
+                      key={row.id}
+                      className="px-2.5 py-1 rounded-[2px] border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] flex items-center gap-1.5"
+                    >
+                      <span className="font-bold text-[var(--theme-ink-strong)]">{row.workstream}</span>
+                      <span className="font-mono text-[10px] text-[var(--theme-ink-secondary)]">
+                        R:{rOwners.length ? rOwners.join('/') : '미정'}
+                        {aOwners.length ? ` · A:${aOwners.join('/')}` : ''}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Compact Workstream Gantt Chart */}
+          {blueprint.scheduleText && <RoadmapChart schedule={blueprint.scheduleText} compact />}
         </section>
       </div>
     </div>

@@ -80,7 +80,11 @@ export const STANDARD_PRD_TEMPLATES: StandardPrdTemplate[] = [
           wireframe: '좌측 60px 슬림 네비게이션, 상단 글로벌 검색 바, 중앙 데이터 그리드',
           context: '데스크톱 및 고해상도 모니터 환경에서 방대한 데이터를 쾌속 조작',
           techStack: 'React, TypeScript, Tailwind CSS, Vite, Cloud Run',
-          schedule: '1주차: 글로벌 레이아웃 및 인증, 2주차: 데이터 그리드 및 실시간 연동'
+          schedule: `기획·PM: 도메인 요구사항 및 RFC 스펙 동결 [1 - 2] {PM / Architect}
+UI·UX 디자인: 디자인 토큰 및 워크스페이스 그리드 시안 [2 - 3] {Design Lead}
+프론트엔드: 글로벌 레이아웃, 인증 및 가상화 그리드 [3 - 6] {FE Lead}
+백엔드·DB: 실시간 이벤트 스트리밍 및 RBAC 권한 제어 [3 - 7] {BE Lead}
+QA·배포: 부하·보안 감사 및 카나리 출시 [7 - 9] {QA / SRE}`
         },
         footerInfo: {
           companyName: '클라우드 웹 아키텍처 테크놀로지',
@@ -172,7 +176,11 @@ export const STANDARD_PRD_TEMPLATES: StandardPrdTemplate[] = [
           wireframe: '헤더 고정 메뉴 바, 미니 장바구니 드로어, 3열 제품 그리드',
           context: '모바일 및 태블릿 터치 제스처에 최적화된 반응형 뷰포트',
           techStack: 'React, TypeScript, Tailwind CSS, Stripe/토스페이먼츠',
-          schedule: '1주차: 카탈로그 및 장바구니, 2주차: 결제 연동 및 주문 관리'
+          schedule: `기획·PM: 상품·주문 정책 및 결제 플로우 정의 [1 - 2] {PM}
+UI·UX 디자인: 모바일 3터치 체크아웃 및 카탈로그 시안 [2 - 3] {UI Designer}
+프론트엔드: 카탈로그, 장바구니 드로어 및 체크아웃 UI [3 - 5] {FE Lead}
+백엔드·DB: PG 결제 웹훅, 재고 차감 및 주문 상태 [4 - 6] {BE Lead}
+QA·배포: 결제 정합성 E2E 및 정식 스토어 오픈 [6 - 8] {QA / Ops}`
         },
         footerInfo: {
           companyName: '미니멀 커머스 솔루션즈',
@@ -264,7 +272,11 @@ export const STANDARD_PRD_TEMPLATES: StandardPrdTemplate[] = [
           wireframe: '좌측 계층형 내비게이션, 중앙 마스터 테이블, 우측 상세 디테일 뷰',
           context: '사내 인트라넷 또는 VPN 환경에서 안전하게 접속하여 운영',
           techStack: 'React, TypeScript, Tailwind CSS, PostgreSQL / Drizzle',
-          schedule: '1주차: 계정 관리 및 권한 제어, 2주차: 감사 로그 및 대량 데이터 처리'
+          schedule: `기획·보안: 조직 권한 정책(RBAC) 및 감사 규격 확정 [1 - 2] {CISO / PM}
+UI·UX 디자인: 3단 분할 콘솔 및 인스펙터 테이블 [2 - 3] {Design Lead}
+프론트엔드: 계정 관리, 필터링 그리드 및 2FA 인증 UI [3 - 6] {FE Lead}
+백엔드·DB: 불변 감사 로그 및 대용량 일괄 처리 API [3 - 7] {BE Lead}
+QA·보안: 모의해킹, 권한 우회 검증 및 사내 GA 오픈 [7 - 9] {SecOps / QA}`
         },
         footerInfo: {
           companyName: '엔터프라이즈 시스템 사업부',
@@ -356,7 +368,11 @@ export const STANDARD_PRD_TEMPLATES: StandardPrdTemplate[] = [
           wireframe: '중앙 680px 가독 칼럼, 좌측 플로팅 공유 바, 우측 아티클 목차',
           context: '모바일 및 데스크톱에서 눈의 피로 없이 장시간 독서',
           techStack: 'React, TypeScript, Tailwind CSS, Headless CMS',
-          schedule: '1주차: 에디터 및 아티클 뷰어 구현, 2주차: SEO 및 아카이브'
+          schedule: `기획·에디토리얼: 토픽 분류 및 구독 멤버십 정책 확정 [1 - 2] {Editor / PM}
+UI·UX 디자인: 스위스 타이포그래피 리더 & 에디터 UI [2 - 3] {Design Lead}
+프론트엔드: 마크다운 에디터, 목차 및 다크모드 뷰어 [3 - 5] {FE Lead}
+백엔드·DB: 풀텍스트 검색, OpenGraph 및 뉴스레터 발송 [4 - 6] {BE Lead}
+QA·SEO: Core Web Vitals 최적화 및 정식 퍼블리싱 [6 - 8] {QA / Growth}`
         },
         footerInfo: {
           companyName: '디지털 미디어 랩',

@@ -1,10 +1,37 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Plus, Trash2, CalendarRange, ShieldCheck, Layers, Rocket, SlidersHorizontal, Check } from 'lucide-react';
-import { SitePlan, FormInputEntity } from '../../types';
+import {
+  Plus,
+  Trash2,
+  CalendarRange,
+  ShieldCheck,
+  Layers,
+  Rocket,
+  SlidersHorizontal,
+  Check,
+  Lock,
+  Users,
+  AlertTriangle,
+} from 'lucide-react';
+import {
+  SitePlan,
+  FormInputEntity,
+  WorkstreamRaciConfig,
+  RaciRoleCode,
+} from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
 import { TermBadge } from '../guide/TermBadge';
 import RoadmapChart from '../preview/RoadmapChart';
+import {
+  DEFAULT_WORKSTREAM_AREAS,
+  DEFAULT_RACI_CONFIG,
+  COMPACT_SOLO_RACI_CONFIG,
+  parseScheduleToGroupedTasks,
+  resolveRaciConfig,
+  serializeRaciMatrixToMarkdown,
+  nextRaciCycle,
+  validateRaciRow,
+} from '../../lib/roadmapScheduleSerializer';
 
 interface RoadmapInteractiveWidgetProps {
   plan: SitePlan;
@@ -12,6 +39,7 @@ interface RoadmapInteractiveWidgetProps {
   formInputs?: Record<string, FormInputEntity>;
   onInputChange: (chapterId: number, sectionKey: string, text: string) => void;
   largeTextMode?: boolean;
+  isLocked?: boolean;
 }
 
 interface MilestoneRow {
@@ -34,30 +62,187 @@ interface ReadinessGate {
   checked: boolean;
 }
 
+function cloneRaciConfig(cfg: WorkstreamRaciConfig): WorkstreamRaciConfig {
+  return {
+    roles: [...cfg.roles],
+    rows: cfg.rows.map((r) => ({
+      ...r,
+      assignments: { ...r.assignments },
+    })),
+  };
+}
+
 export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> = ({
   plan,
   setPlan,
   formInputs,
   onInputChange,
   largeTextMode = false,
+  isLocked = false,
 }) => {
   const { pick } = useLanguage();
 
   const presets = useMemo(
     () => [
       {
+        id: 'workstream-5',
+        label: pick({
+          ko: '5대 영역별 병렬 개발 일정 (기획 · 디자인 · FE · BE · QA)',
+          en: '5-Workstream Parallel Schedule (PM · Design · FE · BE · QA)',
+          ja: '5大領域別並行開発スケジュール (企画・デザイン・FE・BE・QA)',
+          id: 'Jadwal Paralel 5 Alur Kerja (PM · Desain · FE · BE · QA)',
+        }),
+        milestones: [
+          {
+            id: 'ws_pm',
+            phaseCode: 'W1',
+            category: '기획·PM',
+            title: pick({
+              ko: '요구사항 정의, RFC 승인 & API/DB 스펙 동결',
+              en: 'PRD Sign-off, Tech RFC & API/Schema Freeze',
+              ja: '要件定義・RFC承認＆API/DB仕様凍結',
+              id: 'Persetujuan PRD, Tech RFC & Bekukan Skema',
+            }),
+            priority: 'P0' as const,
+            startMonth: 1,
+            endMonth: 2,
+            owner: 'PM / Architect',
+            deliverables: pick({
+              ko: 'PRD 1.0, OpenAPI 3.1 계약, 우선순위 백로그',
+              en: 'PRD 1.0, OpenAPI 3.1 contract, P0–P2 backlog',
+              ja: 'PRD 1.0、OpenAPI 3.1契約、優先度バックログ',
+              id: 'PRD 1.0, kontrak OpenAPI 3.1, backlog prioritas',
+            }),
+            exitGate: pick({
+              ko: '아키텍처·보안 리뷰 100% 승인',
+              en: '100% Arch & Security RFC Sign-off',
+              ja: 'アーキテクチャ・セキュリティ承認完了',
+              id: '100% Persetujuan RFC Arsitektur & Keamanan',
+            }),
+          },
+          {
+            id: 'ws_design',
+            phaseCode: 'W2',
+            category: 'UI·UX 디자인',
+            title: pick({
+              ko: '디자인 토큰 확정, 핵심 와이어프레임 & 접근성 시안',
+              en: 'Design Tokens, Core Wireframes & WCAG AA Specs',
+              ja: 'デザイントークン確定・主要ワイヤーフレーム設計',
+              id: 'Token Desain, Wireframe Inti & Spesifikasi WCAG AA',
+            }),
+            priority: 'P0' as const,
+            startMonth: 2,
+            endMonth: 3,
+            owner: 'Design Lead',
+            deliverables: pick({
+              ko: 'Figma 토큰셋, 첫 화면/내비게이션 프로토타입',
+              en: 'Figma design tokens, first-screen & navigation kit',
+              ja: 'Figmaトークン、トップ・ナビゲーション設計',
+              id: 'Token desain Figma, kit layar utama & navigasi',
+            }),
+            exitGate: pick({
+              ko: '디자인 시스템 핸드오프 & 대비비율 검증',
+              en: 'Design System Hand-off & Contrast Verified',
+              ja: 'デザインハンドオフ＆コントラスト検証完了',
+              id: 'Serah Terima Sistem Desain & Kontras Terverifikasi',
+            }),
+          },
+          {
+            id: 'ws_fe',
+            phaseCode: 'W3',
+            category: '프론트엔드',
+            title: pick({
+              ko: '라우팅·상태 아키텍처, P0 화면 구현 & 반응형 UI',
+              en: 'Routing, State Management, P0 Screens & Responsive UI',
+              ja: 'ルーティング・状態管理・P0画面実装＆レスポンシブUI',
+              id: 'Routing, Manajemen State, Layar P0 & UI Responsif',
+            }),
+            priority: 'P0' as const,
+            startMonth: 3,
+            endMonth: 6,
+            owner: 'FE Lead',
+            deliverables: pick({
+              ko: '인증 플로우, 핵심 작업 화면, 빈/오류 상태 처리',
+              en: 'Auth flow, core interactive views, empty/error states',
+              ja: '認証フロー、主要画面、例外状態ハンドリング',
+              id: 'Alur autentikasi, tampilan inti, state kosong/galat',
+            }),
+            exitGate: pick({
+              ko: 'Core Web Vitals LCP < 1.8s · 빌드 에러 0건',
+              en: 'Core Web Vitals LCP < 1.8s · 0 Build Errors',
+              ja: 'LCP < 1.8s・ビルドエラー0件',
+              id: 'LCP < 1.8s · 0 Galat Build',
+            }),
+          },
+          {
+            id: 'ws_be',
+            phaseCode: 'W4',
+            category: '백엔드·DB',
+            title: pick({
+              ko: '데이터 모델 마이그레이션, 인증·RBAC & 핵심 API',
+              en: 'Schema Migration, Auth/RBAC & Core Business APIs',
+              ja: 'DBマイグレーション・認証/RBAC・主要API実装',
+              id: 'Migrasi Skema, Auth/RBAC & API Inti',
+            }),
+            priority: 'P0' as const,
+            startMonth: 3,
+            endMonth: 7,
+            owner: 'BE Lead',
+            deliverables: pick({
+              ko: 'DB 스키마, JWT/세션 가드, 감사 로그 파이프라인',
+              en: 'Database schema, session guards, audit logging',
+              ja: 'DBスキーマ、セッション制御、監査ログ基盤',
+              id: 'Skema DB, penjaga sesi, log audit',
+            }),
+            exitGate: pick({
+              ko: 'P95 API 응답 < 200ms · 권한 격리 테스트 통과',
+              en: 'P95 API < 200ms · RBAC Isolation Passed',
+              ja: 'P95 API < 200ms・権限分離テスト合格',
+              id: 'API P95 < 200ms · Isolasi RBAC Lulus',
+            }),
+          },
+          {
+            id: 'ws_qa',
+            phaseCode: 'W5',
+            category: 'QA·보안·배포',
+            title: pick({
+              ko: 'E2E/부하·보안 감사, Feature Flag 카나리 및 정식 오픈',
+              en: 'E2E/Load/Security Audit, Canary Flag & GA Launch',
+              ja: 'E2E/負荷/セキュリティ監査・カナリア公開・正式ローンチ',
+              id: 'Audit E2E/Beban/Keamanan, Canary Flag & Rilis GA',
+            }),
+            priority: 'P0' as const,
+            startMonth: 7,
+            endMonth: 9,
+            owner: 'QA / SRE',
+            deliverables: pick({
+              ko: 'E2E 스위트, OWASP 점검 리포트, Kill-Switch 롤백 런북',
+              en: 'E2E suite, OWASP report, Kill-Switch rollback runbook',
+              ja: 'E2Eテスト、OWASP診断、自動切り戻し手順書',
+              id: 'Suite E2E, laporan OWASP, runbook rollback',
+            }),
+            exitGate: pick({
+              ko: 'Sev-0/1 결함 0건 · 가용성 ≥ 99.9%',
+              en: '0 Sev-0/1 Bugs · Availability >= 99.9%',
+              ja: 'Sev-0/1不具合0件・稼働率 ≥ 99.9%',
+              id: '0 Bug Sev-0/1 · Ketersediaan >= 99.9%',
+            }),
+          },
+        ],
+      },
+      {
         id: 'web-saas',
         label: pick({
-          ko: 'Web SaaS 표준 (M0–M4)',
-          en: 'Web SaaS Standard (M0–M4)',
-          ja: 'Web SaaS 標準 (M0–M4)',
-          id: 'Standar SaaS Web (M0–M4)',
+          ko: 'Web SaaS 단계별 마일스톤 (M0–M4)',
+          en: 'Web SaaS Phased Milestones (M0–M4)',
+          ja: 'Web SaaS 段階別 (M0–M4)',
+          id: 'Tonggak Bertahap SaaS Web (M0–M4)',
         }),
         milestones: [
           {
             id: 'ms_0',
             phaseCode: 'M0',
-            category: pick({ ko: '설계·RFC', en: 'RFC & Lock', ja: '設計・RFC', id: 'RFC & Lock' }),
+            category: '기획·PM',
             title: pick({
               ko: 'PRD·Tech RFC 승인 & API/DB 스키마 동결',
               en: 'PRD & Tech RFC Sign-off · API/Schema Freeze',
@@ -84,7 +269,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
           {
             id: 'ms_1',
             phaseCode: 'M1',
-            category: pick({ ko: '코어 Alpha', en: 'Core Alpha', ja: 'コア Alpha', id: 'Inti Alpha' }),
+            category: '프론트엔드',
             title: pick({
               ko: '인증·RBAC 및 P0 핵심 워크플로우 (사내 도그푸딩)',
               en: 'Auth/RBAC & Core P0 Flows (Internal Dogfood)',
@@ -111,7 +296,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
           {
             id: 'ms_2',
             phaseCode: 'M2',
-            category: pick({ ko: 'Closed Beta', en: 'Closed Beta', ja: 'Closed Beta', id: 'Beta Tertutup' }),
+            category: '백엔드·DB',
             title: pick({
               ko: 'Feature Complete · 부하/보안 감사 & 접근성',
               en: 'Feature Complete · Load/Security Audit & WCAG AA',
@@ -138,7 +323,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
           {
             id: 'ms_3',
             phaseCode: 'M3',
-            category: pick({ ko: '카나리 GA', en: 'Canary GA', ja: 'カナリア GA', id: 'Kenari GA' }),
+            category: 'QA·보안·배포',
             title: pick({
               ko: 'Feature Flag 점진 롤아웃 (1%→10%→50%→100%)',
               en: 'Feature-Flagged Canary Rollout (1%→10%→50%→100%)',
@@ -165,7 +350,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
           {
             id: 'ms_4',
             phaseCode: 'M4',
-            category: pick({ ko: '성장·고도화', en: 'Scale & P1/P2', ja: '拡張・最適化', id: 'Skala & P1/P2' }),
+            category: 'UI·UX 디자인',
             title: pick({
               ko: 'A/B 퍼널 실험 · P1/P2 기능 확장 & 성능 튜닝',
               en: 'A/B Funnel Experiments · P1/P2 Expansion',
@@ -203,7 +388,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
           {
             id: 'mb_0',
             phaseCode: 'M0',
-            category: pick({ ko: '아키텍처·SDK', en: 'Arch & SDK', ja: '構成・SDK', id: 'Ars & SDK' }),
+            category: '기획·PM',
             title: pick({
               ko: '딥링크·오프라인 캐시 RFC 및 디자인 시스템 토큰 확정',
               en: 'Deep-Link, Offline Cache RFC & Mobile Design Tokens',
@@ -230,7 +415,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
           {
             id: 'mb_1',
             phaseCode: 'M1',
-            category: pick({ ko: 'TestFlight Alpha', en: 'Internal Alpha', ja: '社内 Alpha', id: 'Alpha Internal' }),
+            category: '프론트엔드',
             title: pick({
               ko: '코어 네비게이션·생체인증 & 사내 TestFlight/Internal 트랙',
               en: 'Core Navigation, Biometrics & TestFlight/Play Internal',
@@ -257,7 +442,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
           {
             id: 'mb_2',
             phaseCode: 'M2',
-            category: pick({ ko: '스토어 심사·Beta', en: 'Beta & Store QA', ja: '審査・Beta', id: 'Beta & QA Toko' }),
+            category: 'QA·보안·배포',
             title: pick({
               ko: '외부 Closed Beta(1,000명) & App Store/Play 심사 통과',
               en: 'Closed Beta (1k Users) & App Store / Play Review Pass',
@@ -284,7 +469,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
           {
             id: 'mb_3',
             phaseCode: 'M3',
-            category: pick({ ko: '단계적 출시', en: 'Staged Rollout', ja: '段階公開', id: 'Rilis Bertahap' }),
+            category: '백엔드·DB',
             title: pick({
               ko: '스토어 단계 배포 (1%→5%→20%→100%) & Remote Config',
               en: 'Phased Store Rollout (1%→5%→20%→100%) & Remote Config',
@@ -308,152 +493,6 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
               id: 'Rating Toko >= 4.6 · Retensi D7 Tercapai',
             }),
           },
-          {
-            id: 'mb_4',
-            phaseCode: 'M4',
-            category: pick({ ko: 'v1.1 확장', en: 'v1.1 Growth', ja: 'v1.1 拡張', id: 'Ekspansi v1.1' }),
-            title: pick({
-              ko: '위젯·오프라인 동기화 고도화 및 ASO 퍼널 최적화',
-              en: 'Home Widgets, Sync Tuning & ASO Funnel Optimization',
-              ja: 'ウィジェット・同期最適化 ＆ ASO改善',
-              id: 'Widget Layar, Optimasi Sinkronisasi & ASO',
-            }),
-            priority: 'P1' as const,
-            startMonth: 11,
-            endMonth: 12,
-            owner: 'Mobile Growth',
-            deliverables: pick({
-              ko: 'iOS/Android 홈 위젯, 배터리 소모 프로파일링, ASO 키워드 실험',
-              en: 'OS home widgets, battery profiling, ASO store experiments',
-              ja: 'OSウィジェット、バッテリー最適化、ASOストア実験',
-              id: 'Widget beranda OS, profil baterai, eksperimen ASO',
-            }),
-            exitGate: pick({
-              ko: '모바일 전환율 +15% 향상',
-              en: 'Mobile Conversion +15% Uplift',
-              ja: 'モバイル転換率 +15% 向上',
-              id: 'Peningkatan Konversi Seluler +15%',
-            }),
-          },
-        ],
-      },
-      {
-        id: 'enterprise-zero-downtime',
-        label: pick({
-          ko: '엔터프라이즈 무중단 플랫폼',
-          en: 'Enterprise Zero-Downtime',
-          ja: 'エンタープライズ無停止基盤',
-          id: 'Enterprise Zero-Downtime',
-        }),
-        milestones: [
-          {
-            id: 'ent_0',
-            phaseCode: 'M0',
-            category: pick({ ko: '보안·컴플라이언스', en: 'Sec & RFC', ja: 'セキュリティ・RFC', id: 'Keamanan & RFC' }),
-            title: pick({
-              ko: '데이터 거버넌스 RFC, SOC2/ISMS 통제 매핑 & 위협 모델링',
-              en: 'Governance RFC, SOC2 Control Mapping & Threat Modeling',
-              ja: 'ガバナンスRFC、SOC2統制設計＆脅威モデリング',
-              id: 'RFC Tata Kelola, Pemetaan Kontrol SOC2 & Threat Model',
-            }),
-            priority: 'P0' as const,
-            startMonth: 1,
-            endMonth: 2,
-            owner: 'CISO / Architect',
-            deliverables: pick({
-              ko: '데이터 보존·암호화 규격, SAML 2.0/OIDC 연동 계약, 위협 모델 문서',
-              en: 'Encryption/retention spec, SAML/OIDC contract, threat model',
-              ja: '暗号化・保持規約、SAML/OIDC契約、脅威モデル文書',
-              id: 'Spesifikasi enkripsi/retensi, kontrak SAML/OIDC, model ancaman',
-            }),
-            exitGate: pick({
-              ko: '정보보안위원회 & 법무 승인 완료',
-              en: 'InfoSec & Legal Sign-off Complete',
-              ja: '情報セキュリティ委員会・法務承認完了',
-              id: 'Persetujuan InfoSec & Legal Selesai',
-            }),
-          },
-          {
-            id: 'ent_1',
-            phaseCode: 'M1',
-            category: pick({ ko: 'IAM·감사 코어', en: 'IAM & Audit Core', ja: 'IAM・監査コア', id: 'Inti IAM & Audit' }),
-            title: pick({
-              ko: '멀티테넌트 RBAC, 불변 감사 로그 & 암호화 저장소 구축',
-              en: 'Multi-Tenant RBAC, Immutable Audit Log & Encrypted Store',
-              ja: 'マルチテナントRBAC、不変監査ログ・暗号化ストア構築',
-              id: 'RBAC Multi-Tenant, Log Audit Imutabel & Penyimpanan Terenkripsi',
-            }),
-            priority: 'P0' as const,
-            startMonth: 3,
-            endMonth: 6,
-            owner: 'Platform Eng',
-            deliverables: pick({
-              ko: '테넌트 격리 계층, 관리자 2FA 강제, WORM 감사 로그 파이프라인',
-              en: 'Tenant isolation layer, mandatory 2FA, immutable audit trail',
-              ja: 'テナント分離層、2FA強制、不変監査ログパイプライン',
-              id: 'Lapisan isolasi tenant, wajib 2FA, jalur log audit imutabel',
-            }),
-            exitGate: pick({
-              ko: '권한 격리 통합 테스트 100% 통과',
-              en: '100% Tenant Isolation Integration Pass',
-              ja: '権限分離統合テスト100%合格',
-              id: '100% Lulus Uji Integrasi Isolasi Tenant',
-            }),
-          },
-          {
-            id: 'ent_2',
-            phaseCode: 'M2',
-            category: pick({ ko: 'DR·성능 검증', en: 'DR & Load Audit', ja: 'DR・性能検証', id: 'Uji DR & Beban' }),
-            title: pick({
-              ko: '블루/그린 무중단 전환, 재해복구(DR) 모의훈련 & 모의해킹',
-              en: 'Blue/Green Cutover, DR Failover Drill & Pentest',
-              ja: 'Blue/Green切替、災害復旧(DR)訓練＆脆弱性診断',
-              id: 'Cutover Blue/Green, Simulasi DR & Pengujian Penetrasi',
-            }),
-            priority: 'P0' as const,
-            startMonth: 7,
-            endMonth: 9,
-            owner: 'SRE / External Sec',
-            deliverables: pick({
-              ko: 'RTO < 15분 / RPO < 1분 검증, 외부 침투 테스트 결과 조치',
-              en: 'RTO < 15m / RPO < 1m verified, external pentest remediation',
-              ja: 'RTO < 15分 / RPO < 1分検証、外部ペネトレーションテスト対策',
-              id: 'Verifikasi RTO < 15m / RPO < 1m, remediasi pentest eksternal',
-            }),
-            exitGate: pick({
-              ko: 'High/Critical 취약점 0건 · DR SLA 통과',
-              en: '0 High/Critical Findings · DR SLA Met',
-              ja: 'High/Critical脆弱性0件・DR SLA達成',
-              id: '0 Temuan Kritis/Tinggi · SLA DR Terpenuhi',
-            }),
-          },
-          {
-            id: 'ent_3',
-            phaseCode: 'M3',
-            category: pick({ ko: '고객사 파일럿→GA', en: 'Pilot to GA', ja: '顧客パイロット→GA', id: 'Pilot ke GA' }),
-            title: pick({
-              ko: '주요 파트너사 파일럿 이관 & 전사 GA 정식 오픈',
-              en: 'Design-Partner Pilot Cutover & Enterprise GA Launch',
-              ja: 'デザインパートナー移行 ＆ エンタープライズGA公開',
-              id: 'Migrasi Pilot Mitra & Peluncuran GA Enterprise',
-            }),
-            priority: 'P0' as const,
-            startMonth: 10,
-            endMonth: 12,
-            owner: 'Solutions / SRE',
-            deliverables: pick({
-              ko: '무중단 데이터 마이그레이션, SLA 99.95% 보장, 24/7 온콜 핸드오버',
-              en: 'Zero-downtime migration, 99.95% SLA contract, 24/7 on-call handover',
-              ja: '無停止データ移行、SLA 99.95%保証、24/7オンコール引継',
-              id: 'Migrasi zero-downtime, garansi SLA 99.95%, serah terima on-call',
-            }),
-            exitGate: pick({
-              ko: 'SLA 99.95% 달성 · 감사 무결점',
-              en: '99.95% SLA Verified · Clean Audit',
-              ja: 'SLA 99.95%達成・監査無欠点',
-              id: 'SLA 99.95% Terverifikasi · Audit Bersih',
-            }),
-          },
         ],
       },
     ],
@@ -464,25 +503,45 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
     () => [
       {
         id: 'g_rfc',
-        label: pick({ ko: '아키텍처 RFC & 스키마 동결 승인', en: 'Architecture RFC & Schema Freeze', ja: '設計RFC＆スキーマ凍結承認', id: 'Persetujuan RFC & Bekukan Skema' }),
+        label: pick({
+          ko: '아키텍처 RFC & 스키마 동결 승인',
+          en: 'Architecture RFC & Schema Freeze',
+          ja: '設計RFC＆スキーマ凍結承認',
+          id: 'Persetujuan RFC & Bekukan Skema',
+        }),
         target: 'M0 Exit Gate',
         checked: true,
       },
       {
         id: 'g_perf',
-        label: pick({ ko: 'Core Web Vitals / Crash-Free SLA 통과', en: 'Core Web Vitals / Crash-Free SLA', ja: 'Core Web Vitals / Crash-Free SLA', id: 'Core Web Vitals / SLA Crash-Free' }),
+        label: pick({
+          ko: 'Core Web Vitals / Crash-Free SLA 통과',
+          en: 'Core Web Vitals / Crash-Free SLA',
+          ja: 'Core Web Vitals / Crash-Free SLA',
+          id: 'Core Web Vitals / SLA Crash-Free',
+        }),
         target: 'LCP < 1.8s · P95 < 200ms',
         checked: true,
       },
       {
         id: 'g_sec',
-        label: pick({ ko: 'OWASP 보안·RBAC 권한 격리·WCAG AA 검증', en: 'OWASP Security, RBAC & WCAG AA Audit', ja: 'OWASP診断・RBAC権限・WCAG監査', id: 'Audit OWASP, Isolasi RBAC & WCAG AA' }),
+        label: pick({
+          ko: 'OWASP 보안·RBAC 권한 격리·WCAG AA 검증',
+          en: 'OWASP Security, RBAC & WCAG AA Audit',
+          ja: 'OWASP診断・RBAC権限・WCAG監査',
+          id: 'Audit OWASP, Isolasi RBAC & WCAG AA',
+        }),
         target: '0 Sev-0/1 Bugs',
         checked: true,
       },
       {
         id: 'g_canary',
-        label: pick({ ko: 'Feature Flag 카나리 & 60초 자동 롤백 런북', en: 'Canary Feature Flag & 60s Kill-Switch', ja: 'カナリア公開＆60秒自動ロールバック', id: 'Canary Feature Flag & Kill-Switch 60dtk' }),
+        label: pick({
+          ko: 'Feature Flag 카나리 & 60초 자동 롤백 런북',
+          en: 'Canary Feature Flag & 60s Kill-Switch',
+          ja: 'カナリア公開＆60秒自動ロールバック',
+          id: 'Canary Feature Flag & Kill-Switch 60dtk',
+        }),
         target: '5xx > 0.5% Auto-Revert',
         checked: true,
       },
@@ -494,9 +553,10 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
     const plain = stripHtmlToPlainText(rawHtml || '');
     if (!plain) return null;
 
-    // 1. Structured blocks emitted by widget or chapterData placeholder:
-    //    "[M0: Title] (P0 · Category) [1 - 2] {Owner}\n  - Deliverables: ...\n  - Exit Gate: ..."
-    const blocks = plain.split(/\n(?=\[[^\]:]+:)/).map(b => b.trim()).filter(Boolean);
+    const blocks = plain
+      .split(/\n(?=\[[^\]:]+:)/)
+      .map((b) => b.trim())
+      .filter(Boolean);
     const parsed: MilestoneRow[] = [];
 
     for (const block of blocks) {
@@ -512,17 +572,21 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
       const owner = headerMatch[6]?.trim() || 'Eng Lead';
 
       let priority: 'P0' | 'P1' | 'P2' = 'P0';
-      let category = 'Core';
+      let category = '기획·PM';
       if (metaParen) {
         if (metaParen.includes('P1')) priority = 'P1';
         else if (metaParen.includes('P2')) priority = 'P2';
-        const parts = metaParen.split(/[·|]/).map(s => s.trim());
-        category = parts.find(p => !/^P[012]$/.test(p)) || category;
+        const cleaned = metaParen.replace(/^P[012](?:\s*[·|]\s*|\s+|$)/, '').trim();
+        category = cleaned || category;
       }
 
       const monthNums = rangeStr.match(/\d+/g);
-      const startMonth = monthNums?.[0] ? Math.max(1, Math.min(12, Number(monthNums[0]))) : Math.min(12, parsed.length * 2 + 1);
-      const endMonth = monthNums?.[1] ? Math.max(startMonth, Math.min(12, Number(monthNums[1]))) : Math.min(12, startMonth + 1);
+      const startMonth = monthNums?.[0]
+        ? Math.max(1, Math.min(12, Number(monthNums[0])))
+        : Math.min(12, parsed.length * 2 + 1);
+      const endMonth = monthNums?.[1]
+        ? Math.max(startMonth, Math.min(12, Number(monthNums[1])))
+        : Math.min(12, startMonth + 1);
 
       const delivMatch = block.match(/-\s*Deliverables:\s*(.+)/i);
       const gateMatch = block.match(/-\s*Exit Gate:\s*(.+)/i);
@@ -545,11 +609,40 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
     return null;
   };
 
+  const parseMilestonesFromScheduleText = (scheduleText: string | undefined): MilestoneRow[] | null => {
+    const grouped = parseScheduleToGroupedTasks(scheduleText || '');
+    const entries = Object.entries(grouped);
+    if (entries.length === 0) return null;
+
+    const rows: MilestoneRow[] = [];
+    entries.forEach(([category, tasks]) => {
+      tasks.forEach((task) => {
+        const idx = rows.length;
+        const prefixMatch = task.name.match(/^([A-Za-z0-9_-]+)\s*·\s*(.+)$/);
+        rows.push({
+          id: `ms_sch_${idx}`,
+          phaseCode: prefixMatch ? prefixMatch[1].trim() : `W${idx + 1}`,
+          category,
+          title: prefixMatch ? prefixMatch[2].trim() : task.name,
+          priority: idx >= 4 ? 'P1' : 'P0',
+          startMonth: Math.max(1, Math.min(12, task.startMonth + 1)),
+          endMonth: Math.max(1, Math.min(12, task.endMonth + 1)),
+          owner: task.owner || 'Core Team',
+          deliverables: '',
+          exitGate: '',
+        });
+      });
+    });
+
+    return rows.length > 0 ? rows : null;
+  };
+
   const parseGatesFromInput = (rawHtml: string | undefined): ReadinessGate[] | null => {
     const plain = stripHtmlToPlainText(rawHtml || '');
     if (!plain) return null;
 
-    const gateRegex = /^-\s*\[([xX ])\]\s*\*{0,2}([^*\n—]+?)\*{0,2}\s*(?:—\s*Target:\s*`?([^`\n]+)`?)?$/gm;
+    const gateRegex =
+      /^-\s*\[([xX ])\]\s*\*{0,2}([^*\n—]+?)\*{0,2}\s*(?:—\s*Target:\s*`?([^`\n]+)`?)?$/gm;
     const parsed: ReadinessGate[] = [];
     let match: RegExpExecArray | null;
     while ((match = gateRegex.exec(plain)) !== null) {
@@ -565,20 +658,34 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
 
   const rawMilestonesInput = formInputs?.['8_milestone_phases']?.userRawInput || '';
   const rawRolloutInput = formInputs?.['8_rollout_readiness']?.userRawInput || '';
+  const planScheduleText = plan.metadata?.projectOverview?.schedule || '';
 
   const [viewMode, setViewMode] = useState<'simple' | 'engineering'>('simple');
   const [selectedPresetId, setSelectedPresetId] = useState<string>(() => {
-    return parseMilestonesFromInput(rawMilestonesInput) ? 'custom' : 'web-saas';
+    if (parseMilestonesFromInput(rawMilestonesInput) || parseMilestonesFromScheduleText(planScheduleText)) {
+      return 'custom';
+    }
+    return 'workstream-5';
   });
   const [milestones, setMilestones] = useState<MilestoneRow[]>(() => {
-    return parseMilestonesFromInput(rawMilestonesInput) || presets[0].milestones;
+    return (
+      parseMilestonesFromInput(rawMilestonesInput) ||
+      parseMilestonesFromScheduleText(planScheduleText) ||
+      presets[0].milestones
+    );
   });
   const [gates, setGates] = useState<ReadinessGate[]>(() => {
     return parseGatesFromInput(rawRolloutInput) || defaultGates;
   });
+  const [raciConfig, setRaciConfig] = useState<WorkstreamRaciConfig>(() =>
+    cloneRaciConfig(resolveRaciConfig(plan, rawRolloutInput))
+  );
+  const [newRoleInput, setNewRoleInput] = useState('');
 
   const lastEmittedMilestonesRef = useRef<string | null>(null);
   const lastEmittedRolloutRef = useRef<string | null>(null);
+  const lastEmittedScheduleRef = useRef<string | null>(null);
+  const lastEmittedRaciSigRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (rawMilestonesInput === lastEmittedMilestonesRef.current) return;
@@ -586,9 +693,15 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
     if (parsed && parsed.length > 0) {
       setMilestones(parsed);
       setSelectedPresetId('custom');
+    } else if (!rawMilestonesInput && planScheduleText && planScheduleText !== lastEmittedScheduleRef.current) {
+      const fromSched = parseMilestonesFromScheduleText(planScheduleText);
+      if (fromSched && fromSched.length > 0) {
+        setMilestones(fromSched);
+        setSelectedPresetId('custom');
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rawMilestonesInput]);
+  }, [rawMilestonesInput, planScheduleText]);
 
   useEffect(() => {
     if (rawRolloutInput === lastEmittedRolloutRef.current) return;
@@ -599,17 +712,30 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rawRolloutInput]);
 
+  useEffect(() => {
+    const resolved = resolveRaciConfig(plan, rawRolloutInput);
+    const sig = JSON.stringify(resolved);
+    if (sig === lastEmittedRaciSigRef.current) return;
+    setRaciConfig(cloneRaciConfig(resolved));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan.metadata?.projectOverview?.workstreamRaci, rawRolloutInput]);
+
   const buildScheduleString = (rows: MilestoneRow[]): string =>
     rows
       .map((r) => {
         const cleanTitle = `${r.phaseCode} · ${r.title}`.replace(/[\[\]{}]/g, '').trim();
-        const cleanCategory = r.category.replace(/:/g, ' ').trim();
-        const cleanOwner = r.owner.replace(/[\[\]{}]/g, '').trim();
+        const cleanCategory = r.category.replace(/:/g, ' ').trim() || '기타 영역';
+        const cleanOwner = r.owner.replace(/[\[\]{}]/g, '').trim() || '담당 미정';
         return `${cleanCategory}: ${cleanTitle} [${r.startMonth} - ${r.endMonth}] {${cleanOwner}}`;
       })
       .join('\n');
 
-  const syncRoadmapToBundle = (nextMilestones: MilestoneRow[], nextGates: ReadinessGate[]) => {
+  const syncRoadmapToBundle = (
+    nextMilestones: MilestoneRow[],
+    nextGates: ReadinessGate[],
+    nextRaci: WorkstreamRaciConfig = raciConfig
+  ) => {
+    if (isLocked) return;
     const scheduleStr = buildScheduleString(nextMilestones);
 
     const phasesMarkdown = nextMilestones
@@ -623,6 +749,8 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
     const p1Items = nextMilestones.filter((m) => m.priority === 'P1').map((m) => `${m.phaseCode} ${m.title}`);
     const p2Items = nextMilestones.filter((m) => m.priority === 'P2').map((m) => `${m.phaseCode} ${m.title}`);
 
+    const raciMd = serializeRaciMatrixToMarkdown(nextRaci);
+
     const readinessMarkdown = [
       '## Scope Tiering (Now / Next / Later)',
       `- P0 (Must-Ship Blocker): ${p0Items.join(', ') || 'Core Auth, P0 Flows, Rollback Guard'}`,
@@ -631,10 +759,14 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
       '',
       '## Launch Readiness Review (Go / No-Go Exit Criteria)',
       ...nextGates.map((g) => `- [${g.checked ? 'x' : ' '}] **${g.label}** — Target: \`${g.target}\``),
+      ...(raciMd ? ['', raciMd] : []),
     ].join('\n');
 
     lastEmittedMilestonesRef.current = phasesMarkdown;
     lastEmittedRolloutRef.current = readinessMarkdown;
+    lastEmittedScheduleRef.current = scheduleStr;
+    lastEmittedRaciSigRef.current = JSON.stringify(nextRaci);
+
     onInputChange(8, 'milestone_phases', phasesMarkdown);
     onInputChange(8, 'rollout_readiness', readinessMarkdown);
 
@@ -645,35 +777,56 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
         projectOverview: {
           ...plan.metadata.projectOverview,
           schedule: scheduleStr,
+          workstreamRaci: cloneRaciConfig(nextRaci),
         },
       },
     });
   };
 
   const handleSelectPreset = (presetId: string) => {
+    if (isLocked) return;
     const found = presets.find((p) => p.id === presetId);
     if (!found) return;
     setSelectedPresetId(presetId);
     setMilestones(found.milestones);
-    syncRoadmapToBundle(found.milestones, gates);
+    syncRoadmapToBundle(found.milestones, gates, raciConfig);
   };
 
-  const handleAddMilestone = () => {
+  const handleAddMilestone = (areaOverride?: string) => {
+    if (isLocked) return;
     const nextIdx = milestones.length;
+    const defaultArea =
+      areaOverride ||
+      DEFAULT_WORKSTREAM_AREAS[nextIdx % DEFAULT_WORKSTREAM_AREAS.length] ||
+      '확장 단계';
+    const ownerMap: Record<string, string> = {
+      '기획·PM': 'PM / Architect',
+      'UI·UX 디자인': 'UI/UX Designer',
+      프론트엔드: 'FE Lead',
+      '백엔드·DB': 'BE Lead',
+      'QA·보안·배포': 'QA / SRE',
+    };
     const newRow: MilestoneRow = {
       id: `ms_${Date.now()}`,
-      phaseCode: `M${nextIdx}`,
-      category: pick({ ko: '확장 단계', en: 'Expansion', ja: '拡張段階', id: 'Ekspansi' }),
-      title: pick({
-        ko: `신규 마일스톤 ${nextIdx + 1}`,
-        en: `New Milestone ${nextIdx + 1}`,
-        ja: `新規マイルストーン ${nextIdx + 1}`,
-        id: `Tonggak Baru ${nextIdx + 1}`,
-      }),
+      phaseCode: areaOverride ? `W${nextIdx + 1}` : `M${nextIdx}`,
+      category: defaultArea,
+      title: areaOverride
+        ? pick({
+            ko: `${defaultArea} 핵심 구현 및 산출물 완료`,
+            en: `${defaultArea} Core Execution & Deliverables`,
+            ja: `${defaultArea} 主要実装・成果物完了`,
+            id: `Eksekusi Inti ${defaultArea}`,
+          })
+        : pick({
+            ko: `신규 마일스톤 ${nextIdx + 1}`,
+            en: `New Milestone ${nextIdx + 1}`,
+            ja: `新規マイルストーン ${nextIdx + 1}`,
+            id: `Tonggak Baru ${nextIdx + 1}`,
+          }),
       priority: 'P1',
-      startMonth: Math.min(12, Math.max(1, nextIdx * 2 + 1)),
-      endMonth: Math.min(12, Math.max(2, nextIdx * 2 + 2)),
-      owner: 'Eng Lead',
+      startMonth: Math.min(12, Math.max(1, (nextIdx % 5) * 2 + 1)),
+      endMonth: Math.min(12, Math.max(2, (nextIdx % 5) * 2 + 3)),
+      owner: ownerMap[defaultArea] || 'Eng Lead',
       deliverables: pick({
         ko: '핵심 산출물 및 테스트 커버리지 확보',
         en: 'Core deliverables and automated test coverage',
@@ -689,34 +842,40 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
     };
     const updated = [...milestones, newRow];
     setMilestones(updated);
-    syncRoadmapToBundle(updated, gates);
+    setSelectedPresetId('custom');
+    syncRoadmapToBundle(updated, gates, raciConfig);
   };
 
   const handleUpdateMilestone = <K extends keyof MilestoneRow>(id: string, field: K, value: MilestoneRow[K]) => {
+    if (isLocked) return;
     const updated = milestones.map((m) => (m.id === id ? { ...m, [field]: value } : m));
     setMilestones(updated);
-    syncRoadmapToBundle(updated, gates);
+    setSelectedPresetId('custom');
+    syncRoadmapToBundle(updated, gates, raciConfig);
   };
 
   const handleDeleteMilestone = (id: string) => {
-    if (milestones.length <= 1) return;
+    if (isLocked || milestones.length <= 1) return;
     const updated = milestones.filter((m) => m.id !== id);
     setMilestones(updated);
-    syncRoadmapToBundle(updated, gates);
+    setSelectedPresetId('custom');
+    syncRoadmapToBundle(updated, gates, raciConfig);
   };
 
   const handleToggleGate = (id: string) => {
+    if (isLocked) return;
     const updated = gates.map((g) => (g.id === id ? { ...g, checked: !g.checked } : g));
     setGates(updated);
-    syncRoadmapToBundle(milestones, updated);
+    syncRoadmapToBundle(milestones, updated, raciConfig);
   };
 
   const handleApplySimpleLaunchPreset = () => {
+    if (isLocked) return;
     const simpleRows: MilestoneRow[] = [
       {
         id: 'simple_mvp',
         phaseCode: 'MVP',
-        category: pick({ ko: '1단계 · MVP 만들기', en: 'Stage 1 · Core MVP', ja: '第1段階 · MVP構築', id: 'Tahap 1 · MVP Inti' }),
+        category: '기획·PM',
         title: pick({
           ko: '핵심 기능 1~2개만 담은 첫 번째 동작 버전 완성',
           en: 'Build working first version with 1–2 essential flows',
@@ -743,7 +902,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
       {
         id: 'simple_test',
         phaseCode: 'TEST',
-        category: pick({ ko: '2단계 · 시범 테스트', en: 'Stage 2 · Pilot Test', ja: '第2段階 · 試験運用', id: 'Tahap 2 · Uji Coba' }),
+        category: '프론트엔드',
         title: pick({
           ko: '실제 사용자 5~20명 초대 테스트 & 불편한 점 수정',
           en: 'Test with 5–20 real users & polish edge cases',
@@ -770,7 +929,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
       {
         id: 'simple_open',
         phaseCode: 'LAUNCH',
-        category: pick({ ko: '3단계 · 정식 오픈', en: 'Stage 3 · Public Launch', ja: '第3段階 · 正式公開', id: 'Tahap 3 · Peluncuran' }),
+        category: 'QA·보안·배포',
         title: pick({
           ko: '정식 서비스 공개 및 오류 모니터링 · 부가 기능 확장',
           en: 'Public launch, reliability alerts & P1 expansion',
@@ -797,13 +956,165 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
     ];
     setSelectedPresetId('simple-3step');
     setMilestones(simpleRows);
-    syncRoadmapToBundle(simpleRows, gates);
+    syncRoadmapToBundle(simpleRows, gates, raciConfig);
+  };
+
+  // --- RACI / RCI Handlers ---
+  const handleApplyRaciPreset = (preset: 'standard' | 'compact') => {
+    if (isLocked) return;
+    const nextRaci = cloneRaciConfig(
+      preset === 'compact' ? COMPACT_SOLO_RACI_CONFIG : DEFAULT_RACI_CONFIG
+    );
+    setRaciConfig(nextRaci);
+    syncRoadmapToBundle(milestones, gates, nextRaci);
+  };
+
+  const handleCycleRaciCell = (rowId: string, role: string) => {
+    if (isLocked) return;
+    const nextRaci: WorkstreamRaciConfig = {
+      ...raciConfig,
+      rows: raciConfig.rows.map((r) => {
+        if (r.id !== rowId) return r;
+        const current = (r.assignments[role] || '-') as RaciRoleCode;
+        return {
+          ...r,
+          assignments: {
+            ...r.assignments,
+            [role]: nextRaciCycle(current),
+          },
+        };
+      }),
+    };
+    setRaciConfig(nextRaci);
+    syncRoadmapToBundle(milestones, gates, nextRaci);
+  };
+
+  const handleUpdateRaciRowField = (
+    rowId: string,
+    field: 'workstream' | 'taskSummary',
+    value: string
+  ) => {
+    if (isLocked) return;
+    const nextRaci: WorkstreamRaciConfig = {
+      ...raciConfig,
+      rows: raciConfig.rows.map((r) => (r.id === rowId ? { ...r, [field]: value } : r)),
+    };
+    setRaciConfig(nextRaci);
+    syncRoadmapToBundle(milestones, gates, nextRaci);
+  };
+
+  const handleAddRaciRow = () => {
+    if (isLocked) return;
+    const nextIdx = raciConfig.rows.length;
+    const defaultStream =
+      DEFAULT_WORKSTREAM_AREAS[nextIdx % DEFAULT_WORKSTREAM_AREAS.length] || `영역 ${nextIdx + 1}`;
+    const assignments: Record<string, RaciRoleCode> = {};
+    raciConfig.roles.forEach((role, rIdx) => {
+      assignments[role] = rIdx === 0 ? 'A' : rIdx === nextIdx % raciConfig.roles.length ? 'R' : 'I';
+    });
+    const nextRaci: WorkstreamRaciConfig = {
+      ...raciConfig,
+      rows: [
+        ...raciConfig.rows,
+        {
+          id: `raci_${Date.now()}`,
+          workstream: defaultStream,
+          taskSummary: pick({
+            ko: '주요 산출물 및 검수 기준 입력',
+            en: 'Key deliverables and acceptance criteria',
+            ja: '主要成果物および検収基準',
+            id: 'Hasil utama dan kriteria penerimaan',
+          }),
+          assignments,
+        },
+      ],
+    };
+    setRaciConfig(nextRaci);
+    syncRoadmapToBundle(milestones, gates, nextRaci);
+  };
+
+  const handleDeleteRaciRow = (rowId: string) => {
+    if (isLocked || raciConfig.rows.length <= 1) return;
+    const nextRaci: WorkstreamRaciConfig = {
+      ...raciConfig,
+      rows: raciConfig.rows.filter((r) => r.id !== rowId),
+    };
+    setRaciConfig(nextRaci);
+    syncRoadmapToBundle(milestones, gates, nextRaci);
+  };
+
+  const handleAddRaciRole = () => {
+    if (isLocked) return;
+    const trimmed = newRoleInput.trim();
+    if (!trimmed || raciConfig.roles.includes(trimmed)) return;
+    const nextRaci: WorkstreamRaciConfig = {
+      roles: [...raciConfig.roles, trimmed],
+      rows: raciConfig.rows.map((r) => ({
+        ...r,
+        assignments: {
+          ...r.assignments,
+          [trimmed]: 'I',
+        },
+      })),
+    };
+    setNewRoleInput('');
+    setRaciConfig(nextRaci);
+    syncRoadmapToBundle(milestones, gates, nextRaci);
+  };
+
+  const handleRemoveRaciRole = (roleToRemove: string) => {
+    if (isLocked || raciConfig.roles.length <= 1) return;
+    const nextRaci: WorkstreamRaciConfig = {
+      roles: raciConfig.roles.filter((r) => r !== roleToRemove),
+      rows: raciConfig.rows.map((r) => {
+        const nextAssignments = { ...r.assignments };
+        delete nextAssignments[roleToRemove];
+        return { ...r, assignments: nextAssignments };
+      }),
+    };
+    setRaciConfig(nextRaci);
+    syncRoadmapToBundle(milestones, gates, nextRaci);
   };
 
   const currentSchedulePreview = useMemo(() => buildScheduleString(milestones), [milestones]);
 
+  const raciCellBadgeClass = (code: RaciRoleCode) => {
+    switch (code) {
+      case 'R':
+        return 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)] font-extrabold';
+      case 'A':
+        return 'bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] border-2 border-[var(--theme-ink-strong)] font-extrabold';
+      case 'C':
+        return 'bg-[var(--theme-subtle)] text-[var(--theme-ink-strong)] border border-[var(--theme-border-strong)] font-bold';
+      case 'I':
+        return 'bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] border border-[var(--theme-border-hairline)] font-semibold';
+      default:
+        return 'bg-[var(--theme-stage)] text-[var(--theme-ink-muted)] border border-dashed border-[var(--theme-border-hairline)] font-mono';
+    }
+  };
+
   return (
     <div className="space-y-12 text-[var(--theme-ink-primary)] font-sans">
+      <datalist id="workstream-area-options">
+        {DEFAULT_WORKSTREAM_AREAS.map((area) => (
+          <option key={area} value={area} />
+        ))}
+      </datalist>
+
+      {isLocked && (
+        <div className="p-4 bg-[var(--theme-stage)] border-2 border-[var(--theme-ink-strong)] flex items-center gap-3 text-xs sm:text-sm font-bold text-[var(--theme-ink-strong)]">
+          <Lock size={16} className="shrink-0" />
+          <span>
+            {pick({
+              ko: '사양 고정(Spec Lock) 상태입니다. 영역별 개발 일정표와 RACI 역할 분담표는 읽기 전용이며, 잠금을 해제하면 수정할 수 있습니다.',
+              en: 'Spec Lock is active. Workstream schedule and RACI matrix are read-only until unlocked.',
+              ja: '仕様固定（Spec Lock）中です。スケジュールとRACI表は読み取り専用です。',
+              id: 'Spec Lock aktif. Jadwal & matriks RACI hanya-baca hingga dibuka kembali.',
+            })}
+          </span>
+        </div>
+      )}
+
       {/* Header + Dual View Toggle */}
       <div className="space-y-5 pb-5 border-b border-[var(--theme-ink-strong)]">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -819,16 +1130,16 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
               >
                 {viewMode === 'simple'
                   ? pick({
-                      ko: '3단계 출시 로드맵 플래너 (MVP → 테스트 → 오픈)',
-                      en: 'Simple 3-Stage Launch Planner (MVP → Test → Open)',
-                      ja: 'シンプル3段階公開プランナー (MVP → テスト → 公開)',
-                      id: 'Perencana Rilis 3-Tahap Sederhana (MVP → Uji → Buka)',
+                      ko: '영역별 개발 일정 & 3단계 출시 플래너',
+                      en: 'Workstream Schedule & Simple Launch Planner',
+                      ja: '領域別開発日程 ＆ 3段階公開プランナー',
+                      id: 'Jadwal Alur Kerja & Perencana Rilis Sederhana',
                     })
                   : pick({
-                      ko: '빅테크 표준 앱/웹 로드맵 빌더 (M0–M4 · LRR)',
-                      en: 'Big-Tech App/Web Roadmap Builder (M0–M4 · LRR)',
-                      ja: 'ビッグテック標準アプリ/Webロードマップ (M0–M4 · LRR)',
-                      id: 'Penyusun Peta Jalan Standar Big-Tech (M0–M4 · LRR)',
+                      ko: '빅테크 표준 영역별 일정 · 마일스톤 · RACI 빌더',
+                      en: 'Big-Tech Workstream Roadmap & RACI Builder',
+                      ja: 'ビッグテック標準ロードマップ・RACIビルダー',
+                      id: 'Penyusun Peta Jalan & RACI Standar Big-Tech',
                     })}
               </h2>
               <span className="text-[14px] font-bold font-mono text-[var(--theme-ink-secondary)]">
@@ -838,27 +1149,28 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
             <p className={`text-[var(--theme-ink-secondary)] pl-9 ${largeTextMode ? 'text-[17px]' : 'text-[15px]'}`}>
               {viewMode === 'simple'
                 ? pick({
-                    ko: '비개발자도 이해하기 쉬운 MVP → 테스트 → 정식 오픈 3단계로 일정을 정리합니다. 빅테크 표준 뷰와 데이터는 100% 동일하게 동기화됩니다.',
-                    en: 'Organize your rollout into 3 plain-language stages (MVP, Test, Launch). Syncs 1:1 with the Engineering view and 02_roadmap.md.',
-                    ja: 'MVP → テスト → 公開の3段階で分かりやすく工程を整理します。エンジニア標準ビューとも完全同期します。',
-                    id: 'Susun jadwal ke dalam 3 tahap sederhana (MVP, Uji, Rilis) yang tersinkron 1:1 dengan tampilan teknis.',
+                    ko: '기획·디자인·프론트·백엔드·QA 영역별 일정과 담당자(DRI), RACI 역할 분담을 설정하면 02_roadmap.md와 간트 차트에 즉시 반영됩니다.',
+                    en: 'Define workstream schedules, DRI owners, and RACI responsibilities to sync 02_roadmap.md and Gantt charts live.',
+                    ja: '領域別スケジュール・担当者・RACI役割分担を設定すると、02_roadmap.mdとガントチャートに即時反映されます。',
+                    id: 'Atur jadwal alur kerja, pemilik DRI, dan matriks RACI untuk sinkronisasi otomatis ke 02_roadmap.md dan bagan Gantt.',
                   })
                 : pick({
-                    ko: '표준 아키타입을 선택하거나 마일스톤(M0–M4), 우선순위(P0–P2), 출시 게이트를 편집하면 02_roadmap.md와 간트 차트가 즉시 동기화됩니다.',
-                    en: 'Select a Big-Tech archetype or customize M0–M4 milestones, P0–P2 tiers, and Launch Readiness Gates to sync 02_roadmap.md and Gantt charts live.',
-                    ja: '標準アーキタイプを選択またはM0–M4マイルストーン・優先度・公開ゲートを編集すると、02_roadmap.mdとガントチャートへ即時同期されます。',
-                    id: 'Pilih arketipe standar atau edit tonggak M0–M4, prioritas P0–P2, dan gerbang rilis untuk sinkronisasi otomatis ke 02_roadmap.md dan bagan Gantt.',
+                    ko: '표준 아키타입을 선택하거나 마일스톤(M0–M4), 영역별 일정, RACI 책임 매트릭스 및 출시 게이트를 편집하면 02_roadmap.md가 즉시 갱신됩니다.',
+                    en: 'Customize M0–M4 milestones, workstream schedules, RACI assignments, and Launch Readiness Gates to sync 02_roadmap.md live.',
+                    ja: 'M0–M4マイルストーン・領域別工程・RACI表・公開ゲートを編集すると02_roadmap.mdが即時同期されます。',
+                    id: 'Sesuaikan tonggak M0–M4, jadwal alur kerja, RACI, dan gerbang rilis untuk sinkronisasi langsung ke 02_roadmap.md.',
                   })}
             </p>
           </div>
 
           <button
             type="button"
-            onClick={handleAddMilestone}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] text-[15px] font-bold transition-colors cursor-pointer self-start shrink-0 whitespace-nowrap"
+            disabled={isLocked}
+            onClick={() => handleAddMilestone()}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] disabled:opacity-45 disabled:cursor-not-allowed text-[var(--theme-btn-text)] text-[15px] font-bold transition-colors cursor-pointer self-start shrink-0 whitespace-nowrap"
           >
             <Plus size={16} />
-            <span>{pick({ ko: '단계 추가', en: 'Add Stage', ja: '段階追加', id: 'Tambah Tahap' })}</span>
+            <span>{pick({ ko: '영역별 일정 추가', en: 'Add Workstream', ja: '工程追加', id: 'Tambah Alur' })}</span>
           </button>
         </div>
 
@@ -915,39 +1227,80 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
         </div>
       </div>
 
+      {/* Quick Workstream Adder Strip (Shared across both views) */}
+      <div className="p-4 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs font-extrabold text-[var(--theme-ink-strong)]">
+          {pick({
+            ko: '빠른 영역별 일정 추가:',
+            en: 'Quick Add Workstream Task:',
+            ja: '領域別クイック追加:',
+            id: 'Tambah Cepat Alur Kerja:',
+          })}
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {DEFAULT_WORKSTREAM_AREAS.map((area) => (
+            <button
+              key={area}
+              type="button"
+              disabled={isLocked}
+              onClick={() => handleAddMilestone(area)}
+              className="px-2.5 py-1.5 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              + {area}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {viewMode === 'simple' ? (
         <div className="space-y-8">
           <div className="p-4 sm:p-5 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
               <div className="text-sm font-extrabold text-[var(--theme-ink-strong)]">
                 {pick({
-                  ko: '비개발자 맞춤 3단계 출시 로드맵 (MVP → 테스트 → 정식 오픈)',
-                  en: '3-Step Founder Roadmap Preset (MVP → Test → Open)',
-                  ja: '3段階シンプル公開ロードマップ適用',
-                  id: 'Paket Peta Jalan 3-Langkah Sederhana',
+                  ko: '비개발자 맞춤 3단계 출시 로드맵 & 5대 영역 프리셋',
+                  en: '3-Step Launch & 5-Workstream Schedule Presets',
+                  ja: '3段階公開ロードマップ ＆ 5大領域プリセット',
+                  id: 'Preset 3-Tahap Rilis & 5 Alur Kerja',
                 })}
               </div>
               <p className="text-xs text-[var(--theme-ink-secondary)]">
                 {pick({
-                  ko: '복잡한 엔지니어링 용어 없이 꼭 필요한 출시 순서와 검증 기준만 자동으로 채웁니다.',
-                  en: 'Populates plain-language launch stages and verification checks without technical jargon.',
-                  ja: '難しい専門用語を使わずに必要な開発・公開ステップを自動設定します。',
-                  id: 'Mengisi tahapan rilis dan pemeriksaan dengan bahasa sederhana.',
+                  ko: '3단계 간단 일정 또는 5대 영역(기획·디자인·FE·BE·QA) 병렬 일정 중 하나를 1초 만에 채울 수 있습니다.',
+                  en: 'Populate a 3-stage launch roadmap or a 5-workstream parallel schedule in one click.',
+                  ja: '3段階シンプル工程または5大領域別並行スケジュールをワンクリックで設定できます。',
+                  id: 'Isi peta jalan 3 tahap atau jadwal paralel 5 alur kerja dalam satu klik.',
                 })}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleApplySimpleLaunchPreset}
-              className="px-4 py-2 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              {pick({
-                ko: '3단계 심플 로드맵 적용',
-                en: 'Apply 3-Stage Preset',
-                ja: '3段階プリセット適用',
-                id: 'Terapkan Paket 3-Tahap',
-              })}
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={isLocked}
+                onClick={handleApplySimpleLaunchPreset}
+                className="px-3.5 py-2 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {pick({
+                  ko: '3단계 심플 적용',
+                  en: '3-Stage Preset',
+                  ja: '3段階適用',
+                  id: 'Paket 3-Tahap',
+                })}
+              </button>
+              <button
+                type="button"
+                disabled={isLocked}
+                onClick={() => handleSelectPreset('workstream-5')}
+                className="px-3.5 py-2 border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {pick({
+                  ko: '5대 영역 일정 적용',
+                  en: '5-Workstream Preset',
+                  ja: '5大領域適用',
+                  id: 'Paket 5-Alur',
+                })}
+              </button>
+            </div>
           </div>
 
           {/* Simple Editable Milestone Cards */}
@@ -958,16 +1311,27 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
                 className="p-5 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[200px]">
                     <span className="font-mono text-xs font-extrabold text-[var(--theme-ink-strong)] tabular-nums">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
                     <span className="text-xs font-bold text-[var(--theme-ink-muted)]">·</span>
                     <input
                       type="text"
+                      list="workstream-area-options"
+                      disabled={isLocked}
                       value={m.category}
                       onChange={(e) => handleUpdateMilestone(m.id, 'category', e.target.value)}
-                      className="text-xs font-extrabold text-[var(--theme-ink-secondary)] bg-transparent border-b border-transparent focus:border-[var(--theme-ink-strong)] outline-none"
+                      placeholder={pick({ ko: '영역(예: 프론트엔드)', en: 'Workstream', ja: '領域', id: 'Alur Kerja' })}
+                      className="text-xs font-extrabold text-[var(--theme-ink-strong)] bg-[var(--theme-stage)] px-2.5 py-1 border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none w-36"
+                    />
+                    <input
+                      type="text"
+                      disabled={isLocked}
+                      value={m.owner}
+                      onChange={(e) => handleUpdateMilestone(m.id, 'owner', e.target.value)}
+                      placeholder={pick({ ko: '담당자(DRI)', en: 'Owner/DRI', ja: '担当者', id: 'Penanggung Jawab' })}
+                      className="text-xs font-mono text-[var(--theme-ink-secondary)] bg-[var(--theme-stage)] px-2.5 py-1 border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none w-32"
                     />
                   </div>
                   <div className="flex items-center gap-2 text-xs">
@@ -978,6 +1342,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
                       type="number"
                       min={1}
                       max={12}
+                      disabled={isLocked}
                       value={m.startMonth}
                       onChange={(e) =>
                         handleUpdateMilestone(m.id, 'startMonth', Math.max(1, Math.min(12, Number(e.target.value) || 1)))
@@ -989,6 +1354,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
                       type="number"
                       min={1}
                       max={12}
+                      disabled={isLocked}
                       value={m.endMonth}
                       onChange={(e) =>
                         handleUpdateMilestone(
@@ -1002,8 +1368,9 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
                     {milestones.length > 1 && (
                       <button
                         type="button"
+                        disabled={isLocked}
                         onClick={() => handleDeleteMilestone(m.id)}
-                        className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer"
+                        className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] disabled:opacity-40 cursor-pointer"
                         aria-label="Delete stage"
                       >
                         <Trash2 size={14} />
@@ -1014,6 +1381,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
 
                 <input
                   type="text"
+                  disabled={isLocked}
                   value={m.title}
                   onChange={(e) => handleUpdateMilestone(m.id, 'title', e.target.value)}
                   className="w-full px-3.5 py-2.5 text-sm font-extrabold bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] outline-none"
@@ -1027,6 +1395,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
                     </label>
                     <input
                       type="text"
+                      disabled={isLocked}
                       value={m.deliverables}
                       onChange={(e) => handleUpdateMilestone(m.id, 'deliverables', e.target.value)}
                       className="w-full px-3 py-2 text-xs bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none"
@@ -1038,6 +1407,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
                     </label>
                     <input
                       type="text"
+                      disabled={isLocked}
                       value={m.exitGate}
                       onChange={(e) => handleUpdateMilestone(m.id, 'exitGate', e.target.value)}
                       className="w-full px-3 py-2 text-xs bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none"
@@ -1066,8 +1436,9 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
                 <button
                   key={gate.id}
                   type="button"
+                  disabled={isLocked}
                   onClick={() => handleToggleGate(gate.id)}
-                  className={`p-3.5 border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  className={`p-3.5 border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed ${
                     gate.checked
                       ? 'bg-[var(--theme-canvas)] border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)]'
                       : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] text-[var(--theme-ink-muted)]'
@@ -1090,252 +1461,487 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
         </div>
       ) : (
         <>
-      {/* A. Big-Tech Archetype Presets */}
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3
-            className={`font-extrabold text-[var(--theme-ink-strong)] tracking-[-0.015em] leading-snug flex items-center gap-2.5 ${
-              largeTextMode ? 'text-[20px] sm:text-[22px]' : 'text-[18px] sm:text-[20px]'
-            }`}
-          >
-            <Layers size={18} className="shrink-0" />
-            <span className="font-mono text-[var(--theme-ink-secondary)]">A.</span>
-            <span>
-              {pick({
-                ko: '표준 로드맵 아키타입 적용',
-                en: 'Apply Standard Roadmap Archetype',
-                ja: '標準ロードマップテンプレート適用',
-                id: 'Terapkan Arketipe Peta Jalan Standar',
-              })}
-            </span>
-          </h3>
-          <span className="text-[14px] text-[var(--theme-ink-muted)] font-medium">
-            {pick({
-              ko: '클릭 시 양식 전체 자동 반영',
-              en: 'Click to populate full spec format',
-              ja: 'クリックで標準フォーマットを一括適用',
-              id: 'Klik untuk menerapkan format lengkap',
-            })}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3">
-          {presets.map((preset) => {
-            const isSelected = selectedPresetId === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => handleSelectPreset(preset.id)}
-                className={`w-full px-5 py-4 rounded-none text-left text-[16px] font-bold transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                  isSelected
-                    ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)]'
-                    : 'bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-primary)] hover:border-[var(--theme-ink-strong)]'
+          {/* A. Big-Tech Archetype Presets */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3
+                className={`font-extrabold text-[var(--theme-ink-strong)] tracking-[-0.015em] leading-snug flex items-center gap-2.5 ${
+                  largeTextMode ? 'text-[20px] sm:text-[22px]' : 'text-[18px] sm:text-[20px]'
                 }`}
               >
-                <span>{preset.label}</span>
-                <span
-                  className={`px-2.5 py-0.5 text-[11px] font-mono font-bold border shrink-0 ${
-                    isSelected
-                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                      : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)]'
-                  }`}
-                >
-                  {isSelected ? 'ACTIVE' : 'SELECT'}
+                <Layers size={18} className="shrink-0" />
+                <span className="font-mono text-[var(--theme-ink-secondary)]">A.</span>
+                <span>
+                  {pick({
+                    ko: '표준 로드맵 아키타입 적용',
+                    en: 'Apply Standard Roadmap Archetype',
+                    ja: '標準ロードマップテンプレート適用',
+                    id: 'Terapkan Arketipe Peta Jalan Standar',
+                  })}
                 </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* B. Milestone Rows Editor */}
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3
-            className={`font-extrabold text-[var(--theme-ink-strong)] tracking-[-0.015em] leading-snug flex items-center gap-2.5 ${
-              largeTextMode ? 'text-[20px] sm:text-[22px]' : 'text-[18px] sm:text-[20px]'
-            }`}
-          >
-            <CalendarRange size={18} className="shrink-0" />
-            <span className="font-mono text-[var(--theme-ink-secondary)]">B.</span>
-            <span>
-              {pick({
-                ko: '단계별 엔지니어링 마일스톤 (M0–M4)',
-                en: 'Phased Engineering Milestones (M0–M4)',
-                ja: '段階別エンジニアリングマイルストーン (M0–M4)',
-                id: 'Tonggak Rekayasa Bertahap (M0–M4)',
-              })}
-            </span>
-          </h3>
-          <span className="text-[14px] text-[var(--theme-ink-muted)] tabular-nums font-bold">
-            {milestones.length} {pick({ ko: '단계 활성', en: 'Phases Active', ja: 'フェーズ設定済', id: 'Fase Aktif' })}
-          </span>
-        </div>
-
-        <div className="space-y-4">
-          {milestones.map((m) => (
-            <div
-              key={m.id}
-              className="p-5 sm:p-6 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] space-y-4"
-            >
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
-                <input
-                  type="text"
-                  value={m.phaseCode}
-                  onChange={(e) => handleUpdateMilestone(m.id, 'phaseCode', e.target.value)}
-                  className="w-16 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-2.5 py-2.5 text-center font-mono text-[15px] font-extrabold text-[var(--theme-ink-strong)] outline-none shrink-0"
-                  aria-label="Phase code"
-                />
-
-                <input
-                  type="text"
-                  value={m.title}
-                  onChange={(e) => handleUpdateMilestone(m.id, 'title', e.target.value)}
-                  className="flex-1 min-w-[200px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3.5 py-2.5 text-[16px] font-bold text-[var(--theme-ink-strong)] outline-none"
-                  placeholder={pick({ ko: '마일스톤 제목', en: 'Milestone title', ja: 'マイルストーン名', id: 'Judul tonggak' })}
-                />
-
-                <select
-                  value={m.priority}
-                  onChange={(e) => handleUpdateMilestone(m.id, 'priority', e.target.value as 'P0' | 'P1' | 'P2')}
-                  className="bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3 py-2.5 text-[15px] font-bold text-[var(--theme-ink-strong)] outline-none cursor-pointer shrink-0"
-                >
-                  <option value="P0">P0 Blocker</option>
-                  <option value="P1">P1 High</option>
-                  <option value="P2">P2 Next</option>
-                </select>
-
-                <button
-                  type="button"
-                  onClick={() => handleDeleteMilestone(m.id)}
-                  className="inline-flex items-center justify-center h-10 w-10 text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:text-[var(--theme-hover-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] rounded-none transition-colors cursor-pointer shrink-0"
-                  title={pick({ ko: '마일스톤 삭제', en: 'Delete milestone', ja: 'マイルストーン削除', id: 'Hapus tonggak' })}
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <input
-                  type="text"
-                  value={m.category}
-                  onChange={(e) => handleUpdateMilestone(m.id, 'category', e.target.value)}
-                  className="bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3 py-2 text-[14px] text-[var(--theme-ink-primary)] outline-none"
-                  placeholder={pick({ ko: '워크스트림', en: 'Workstream', ja: '領域', id: 'Alur Kerja' })}
-                />
-                <input
-                  type="text"
-                  value={m.owner}
-                  onChange={(e) => handleUpdateMilestone(m.id, 'owner', e.target.value)}
-                  className="bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3 py-2 text-[14px] text-[var(--theme-ink-primary)] outline-none"
-                  placeholder={pick({ ko: '담당 오너', en: 'DRI / Owner', ja: '担当オーナー', id: 'Penanggung Jawab' })}
-                />
-                <div className="flex items-center gap-2 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] px-3 py-2 text-[14px]">
-                  <span className="text-[var(--theme-ink-muted)] text-xs font-bold shrink-0">
-                    {pick({ ko: '시작월', en: 'Start', ja: '開始月', id: 'Mulai' })}
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={12}
-                    value={m.startMonth}
-                    onChange={(e) =>
-                      handleUpdateMilestone(m.id, 'startMonth', Math.max(1, Math.min(12, Number(e.target.value) || 1)))
-                    }
-                    className="w-full bg-transparent font-mono font-bold text-[var(--theme-ink-strong)] outline-none"
-                  />
-                </div>
-                <div className="flex items-center gap-2 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] px-3 py-2 text-[14px]">
-                  <span className="text-[var(--theme-ink-muted)] text-xs font-bold shrink-0">
-                    {pick({ ko: '종료월', en: 'End', ja: '終了月', id: 'Selesai' })}
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={12}
-                    value={m.endMonth}
-                    onChange={(e) =>
-                      handleUpdateMilestone(m.id, 'endMonth', Math.max(m.startMonth, Math.min(12, Number(e.target.value) || 12)))
-                    }
-                    className="w-full bg-transparent font-mono font-bold text-[var(--theme-ink-strong)] outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  value={m.deliverables}
-                  onChange={(e) => handleUpdateMilestone(m.id, 'deliverables', e.target.value)}
-                  className="w-full bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3.5 py-2.5 text-[14px] text-[var(--theme-ink-body)] outline-none"
-                  placeholder={pick({ ko: '핵심 산출물 (Deliverables)', en: 'Key Deliverables', ja: '主要成果物', id: 'Hasil Utama' })}
-                />
-                <input
-                  type="text"
-                  value={m.exitGate}
-                  onChange={(e) => handleUpdateMilestone(m.id, 'exitGate', e.target.value)}
-                  className="w-full bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3.5 py-2.5 text-[14px] font-semibold text-[var(--theme-ink-strong)] outline-none"
-                  placeholder={pick({ ko: '출시 게이트 (Go/No-Go Exit Gate)', en: 'Exit Gate Criteria', ja: 'リリースゲート基準', id: 'Kriteria Gerbang Keluar' })}
-                />
-              </div>
+              </h3>
+              <span className="text-[14px] text-[var(--theme-ink-muted)] font-medium">
+                {pick({
+                  ko: '클릭 시 양식 전체 자동 반영',
+                  en: 'Click to populate full spec format',
+                  ja: 'クリックで標準フォーマットを一括適用',
+                  id: 'Klik untuk menerapkan format lengkap',
+                })}
+              </span>
             </div>
-          ))}
-        </div>
-      </div>
 
-      {/* C. Launch Readiness Review (LRR) Go / No-Go Gates */}
-      <div className="space-y-4 pt-8 border-t border-[var(--theme-border-hairline)]">
-        <h3
-          className={`font-extrabold text-[var(--theme-ink-strong)] tracking-[-0.015em] leading-snug flex items-center gap-2.5 ${
-            largeTextMode ? 'text-[20px] sm:text-[22px]' : 'text-[18px] sm:text-[20px]'
-          }`}
-        >
-          <ShieldCheck size={18} className="shrink-0" />
-          <span className="font-mono text-[var(--theme-ink-secondary)]">C.</span>
-          <span>
-            {pick({
-              ko: '출시 준비 점검 게이트 (Launch Readiness Review)',
-              en: 'Launch Readiness Review (Go / No-Go Gates)',
-              ja: 'リリース準備承認ゲート (Launch Readiness Review)',
-              id: 'Tinjauan Kesiapan Rilis (Gerbang Go / No-Go)',
-            })}
-          </span>
-        </h3>
+            <div className="grid grid-cols-1 gap-3">
+              {presets.map((preset) => {
+                const isSelected = selectedPresetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    disabled={isLocked}
+                    onClick={() => handleSelectPreset(preset.id)}
+                    className={`w-full px-5 py-4 rounded-none text-left text-[16px] font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between gap-3 ${
+                      isSelected
+                        ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)]'
+                        : 'bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-primary)] hover:border-[var(--theme-ink-strong)]'
+                    }`}
+                  >
+                    <span>{preset.label}</span>
+                    <span
+                      className={`px-2.5 py-0.5 text-[11px] font-mono font-bold border shrink-0 ${
+                        isSelected
+                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                          : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)]'
+                      }`}
+                    >
+                      {isSelected ? 'ACTIVE' : 'SELECT'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-        <div className="grid grid-cols-1 gap-3">
-          {gates.map((gate) => (
-            <button
-              key={gate.id}
-              type="button"
-              onClick={() => handleToggleGate(gate.id)}
-              className={`p-4 rounded-none border text-left transition-colors cursor-pointer flex items-start justify-between gap-3 ${
-                gate.checked
-                  ? 'bg-[var(--theme-canvas)] border-[var(--theme-ink-strong)]'
-                  : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] opacity-75'
+          {/* B. Milestone Rows Editor */}
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3
+                className={`font-extrabold text-[var(--theme-ink-strong)] tracking-[-0.015em] leading-snug flex items-center gap-2.5 ${
+                  largeTextMode ? 'text-[20px] sm:text-[22px]' : 'text-[18px] sm:text-[20px]'
+                }`}
+              >
+                <CalendarRange size={18} className="shrink-0" />
+                <span className="font-mono text-[var(--theme-ink-secondary)]">B.</span>
+                <span>
+                  {pick({
+                    ko: '단계별 · 영역별 엔지니어링 마일스톤',
+                    en: 'Phased & Workstream Milestones',
+                    ja: '段階別・領域別エンジニアリングマイルストーン',
+                    id: 'Tonggak Bertahap & Alur Kerja',
+                  })}
+                </span>
+              </h3>
+              <span className="text-[14px] text-[var(--theme-ink-muted)] tabular-nums font-bold">
+                {milestones.length}{' '}
+                {pick({ ko: '단계 활성', en: 'Phases Active', ja: 'フェーズ設定済', id: 'Fase Aktif' })}
+              </span>
+            </div>
+
+            <div className="space-y-4">
+              {milestones.map((m) => (
+                <div
+                  key={m.id}
+                  className="p-5 sm:p-6 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] space-y-4"
+                >
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                    <input
+                      type="text"
+                      disabled={isLocked}
+                      value={m.phaseCode}
+                      onChange={(e) => handleUpdateMilestone(m.id, 'phaseCode', e.target.value)}
+                      className="w-16 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-2.5 py-2.5 text-center font-mono text-[15px] font-extrabold text-[var(--theme-ink-strong)] outline-none shrink-0"
+                      aria-label="Phase code"
+                    />
+
+                    <input
+                      type="text"
+                      disabled={isLocked}
+                      value={m.title}
+                      onChange={(e) => handleUpdateMilestone(m.id, 'title', e.target.value)}
+                      className="flex-1 min-w-[200px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3.5 py-2.5 text-[16px] font-bold text-[var(--theme-ink-strong)] outline-none"
+                      placeholder={pick({ ko: '마일스톤 제목', en: 'Milestone title', ja: 'マイルストーン名', id: 'Judul tonggak' })}
+                    />
+
+                    <select
+                      disabled={isLocked}
+                      value={m.priority}
+                      onChange={(e) => handleUpdateMilestone(m.id, 'priority', e.target.value as 'P0' | 'P1' | 'P2')}
+                      className="bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3 py-2.5 text-[15px] font-bold text-[var(--theme-ink-strong)] outline-none cursor-pointer shrink-0"
+                    >
+                      <option value="P0">P0 Blocker</option>
+                      <option value="P1">P1 High</option>
+                      <option value="P2">P2 Next</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      disabled={isLocked || milestones.length <= 1}
+                      onClick={() => handleDeleteMilestone(m.id)}
+                      className="inline-flex items-center justify-center h-10 w-10 text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:text-[var(--theme-hover-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] disabled:opacity-40 disabled:cursor-not-allowed rounded-none transition-colors cursor-pointer shrink-0"
+                      title={pick({ ko: '마일스톤 삭제', en: 'Delete milestone', ja: 'マイルストーン削除', id: 'Hapus tonggak' })}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <input
+                      type="text"
+                      list="workstream-area-options"
+                      disabled={isLocked}
+                      value={m.category}
+                      onChange={(e) => handleUpdateMilestone(m.id, 'category', e.target.value)}
+                      className="bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3 py-2 text-[14px] text-[var(--theme-ink-primary)] outline-none"
+                      placeholder={pick({ ko: '영역(워크스트림)', en: 'Workstream', ja: '領域', id: 'Alur Kerja' })}
+                    />
+                    <input
+                      type="text"
+                      disabled={isLocked}
+                      value={m.owner}
+                      onChange={(e) => handleUpdateMilestone(m.id, 'owner', e.target.value)}
+                      className="bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3 py-2 text-[14px] text-[var(--theme-ink-primary)] outline-none"
+                      placeholder={pick({ ko: '담당 오너 (DRI)', en: 'DRI / Owner', ja: '担当オーナー', id: 'Penanggung Jawab' })}
+                    />
+                    <div className="flex items-center gap-2 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] px-3 py-2 text-[14px]">
+                      <span className="text-[var(--theme-ink-muted)] text-xs font-bold shrink-0">
+                        {pick({ ko: '시작월', en: 'Start', ja: '開始月', id: 'Mulai' })}
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={12}
+                        disabled={isLocked}
+                        value={m.startMonth}
+                        onChange={(e) =>
+                          handleUpdateMilestone(m.id, 'startMonth', Math.max(1, Math.min(12, Number(e.target.value) || 1)))
+                        }
+                        className="w-full bg-transparent font-mono font-bold text-[var(--theme-ink-strong)] outline-none"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] px-3 py-2 text-[14px]">
+                      <span className="text-[var(--theme-ink-muted)] text-xs font-bold shrink-0">
+                        {pick({ ko: '종료월', en: 'End', ja: '終了月', id: 'Selesai' })}
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={12}
+                        disabled={isLocked}
+                        value={m.endMonth}
+                        onChange={(e) =>
+                          handleUpdateMilestone(
+                            m.id,
+                            'endMonth',
+                            Math.max(m.startMonth, Math.min(12, Number(e.target.value) || 12))
+                          )
+                        }
+                        className="w-full bg-transparent font-mono font-bold text-[var(--theme-ink-strong)] outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      disabled={isLocked}
+                      value={m.deliverables}
+                      onChange={(e) => handleUpdateMilestone(m.id, 'deliverables', e.target.value)}
+                      className="w-full bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3.5 py-2.5 text-[14px] text-[var(--theme-ink-body)] outline-none"
+                      placeholder={pick({ ko: '핵심 산출물 (Deliverables)', en: 'Key Deliverables', ja: '主要成果物', id: 'Hasil Utama' })}
+                    />
+                    <input
+                      type="text"
+                      disabled={isLocked}
+                      value={m.exitGate}
+                      onChange={(e) => handleUpdateMilestone(m.id, 'exitGate', e.target.value)}
+                      className="w-full bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3.5 py-2.5 text-[14px] font-semibold text-[var(--theme-ink-strong)] outline-none"
+                      placeholder={pick({ ko: '출시 게이트 (Go/No-Go Exit Gate)', en: 'Exit Gate Criteria', ja: 'リリースゲート基準', id: 'Kriteria Gerbang Keluar' })}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* C. Launch Readiness Review (LRR) Go / No-Go Gates */}
+          <div className="space-y-4 pt-8 border-t border-[var(--theme-border-hairline)]">
+            <h3
+              className={`font-extrabold text-[var(--theme-ink-strong)] tracking-[-0.015em] leading-snug flex items-center gap-2.5 ${
+                largeTextMode ? 'text-[20px] sm:text-[22px]' : 'text-[18px] sm:text-[20px]'
               }`}
             >
-              <div className="space-y-1 min-w-0">
-                <div className="text-[15px] font-bold text-[var(--theme-ink-strong)]">{gate.label}</div>
-                <div className="text-[13px] font-mono text-[var(--theme-ink-secondary)]">{gate.target}</div>
-              </div>
-              <span
-                className={`px-2 py-0.5 text-[11px] font-mono font-bold border shrink-0 ${
-                  gate.checked
-                    ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                    : 'bg-[var(--theme-stage)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)]'
-                }`}
-              >
-                {gate.checked ? 'GO' : 'PENDING'}
+              <ShieldCheck size={18} className="shrink-0" />
+              <span className="font-mono text-[var(--theme-ink-secondary)]">C.</span>
+              <span>
+                {pick({
+                  ko: '출시 준비 점검 게이트 (Launch Readiness Review)',
+                  en: 'Launch Readiness Review (Go / No-Go Gates)',
+                  ja: 'リリース準備承認ゲート (Launch Readiness Review)',
+                  id: 'Tinjauan Kesiapan Rilis (Gerbang Go / No-Go)',
+                })}
               </span>
-            </button>
-          ))}
-        </div>
-      </div>
+            </h3>
+
+            <div className="grid grid-cols-1 gap-3">
+              {gates.map((gate) => (
+                <button
+                  key={gate.id}
+                  type="button"
+                  disabled={isLocked}
+                  onClick={() => handleToggleGate(gate.id)}
+                  className={`p-4 rounded-none border text-left transition-colors cursor-pointer disabled:cursor-not-allowed flex items-start justify-between gap-3 ${
+                    gate.checked
+                      ? 'bg-[var(--theme-canvas)] border-[var(--theme-ink-strong)]'
+                      : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] opacity-75'
+                  }`}
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="text-[15px] font-bold text-[var(--theme-ink-strong)]">{gate.label}</div>
+                    <div className="text-[13px] font-mono text-[var(--theme-ink-secondary)]">{gate.target}</div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 text-[11px] font-mono font-bold border shrink-0 ${
+                      gate.checked
+                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                        : 'bg-[var(--theme-stage)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)]'
+                    }`}
+                  >
+                    {gate.checked ? 'GO' : 'PENDING'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
         </>
       )}
 
-      {/* 4. Live Embedded Gantt Timeline Visualization */}
+      {/* D. Interactive RACI / RCI Responsibility Matrix */}
+      <div className="space-y-4 pt-8 border-t border-[var(--theme-border-hairline)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h3
+              className={`font-extrabold text-[var(--theme-ink-strong)] tracking-[-0.015em] leading-snug flex items-center gap-2.5 ${
+                largeTextMode ? 'text-[20px] sm:text-[22px]' : 'text-[18px] sm:text-[20px]'
+              }`}
+            >
+              <Users size={18} className="shrink-0" />
+              <span className="font-mono text-[var(--theme-ink-secondary)]">RACI.</span>
+              <span>
+                {pick({
+                  ko: '영역별 RACI · RCI 역할 분담표',
+                  en: 'Workstream RACI / RCI Responsibility Matrix',
+                  ja: '領域別 RACI・RCI 役割分担表',
+                  id: 'Matriks Tanggung Jawab RACI / RCI',
+                })}
+              </span>
+            </h3>
+            <p className="text-xs text-[var(--theme-ink-secondary)]">
+              {pick({
+                ko: '셀을 클릭하면 R(실행담당) → A(최종승인) → C(협의자문) → I(결과공유) → -(해당없음) 순으로 순환하며 02_roadmap.md에 즉시 저장됩니다.',
+                en: 'Click any cell to cycle R (Responsible) → A (Accountable) → C (Consulted) → I (Informed) → - and sync directly to 02_roadmap.md.',
+                ja: 'セルをクリックすると R → A → C → I → - の順に切り替わり、02_roadmap.mdへ即座に保存されます。',
+                id: 'Klik sel untuk beralih R → A → C → I → - dan sinkron langsung ke 02_roadmap.md.',
+              })}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={isLocked}
+              onClick={() => handleApplyRaciPreset('standard')}
+              className="px-3 py-1.5 rounded-none border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {pick({
+                ko: '표준 5직군 RACI',
+                en: 'Standard 5-Role RACI',
+                ja: '標準5職種RACI',
+                id: 'RACI Standar 5 Peran',
+              })}
+            </button>
+            <button
+              type="button"
+              disabled={isLocked}
+              onClick={() => handleApplyRaciPreset('compact')}
+              className="px-3 py-1.5 rounded-none border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {pick({
+                ko: '1~2인 스몰팀 RCI',
+                en: 'Lean / Small Team RCI',
+                ja: '小規模チームRCI',
+                id: 'RCI Tim Kecil',
+              })}
+            </button>
+          </div>
+        </div>
+
+        {/* Add Custom Role & Row Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)]">
+          <div className="flex items-center gap-2 flex-1 min-w-[220px]">
+            <input
+              type="text"
+              disabled={isLocked}
+              value={newRoleInput}
+              onChange={(e) => setNewRoleInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddRaciRole();
+                }
+              }}
+              placeholder={pick({
+                ko: '새 역할 열 추가 (예: 보안담당, AI엔지니어)',
+                en: 'Add role column (e.g. Security, AI Eng)',
+                ja: '役割列を追加 (例: セキュリティ)',
+                id: 'Tambah kolom peran (mis. Keamanan)',
+              })}
+              className="flex-1 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3 py-1.5 text-xs outline-none"
+            />
+            <button
+              type="button"
+              disabled={isLocked || !newRoleInput.trim()}
+              onClick={handleAddRaciRole}
+              className="px-3 py-1.5 rounded-none border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold cursor-pointer whitespace-nowrap"
+            >
+              + {pick({ ko: '역할 추가', en: 'Add Role', ja: '役割追加', id: 'Tambah Peran' })}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={handleAddRaciRow}
+            className="px-3 py-1.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <Plus size={13} />
+            <span>{pick({ ko: '영역 행 추가', en: 'Add Workstream Row', ja: '領域行追加', id: 'Tambah Baris Alur' })}</span>
+          </button>
+        </div>
+
+        {/* RACI Table */}
+        <div className="overflow-x-auto border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)]">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="bg-[var(--theme-stage)] border-b border-[var(--theme-border-hairline)]">
+                <th className="px-3 py-2.5 border-r border-[var(--theme-border-hairline)] text-xs font-bold text-[var(--theme-ink-strong)] min-w-[140px]">
+                  {pick({ ko: '개발 영역 (Workstream)', en: 'Workstream', ja: '領域', id: 'Alur Kerja' })}
+                </th>
+                <th className="px-3 py-2.5 border-r border-[var(--theme-border-hairline)] text-xs font-bold text-[var(--theme-ink-strong)] min-w-[200px]">
+                  {pick({ ko: '주요 책임 산출물', en: 'Key Deliverable', ja: '主要成果物', id: 'Hasil Utama' })}
+                </th>
+                {raciConfig.roles.map((role) => (
+                  <th
+                    key={role}
+                    className="px-2 py-2.5 border-r border-[var(--theme-border-hairline)] text-[11px] font-bold text-[var(--theme-ink-strong)] text-center min-w-[84px]"
+                  >
+                    <div className="flex items-center justify-center gap-1">
+                      <span className="truncate max-w-[78px]" title={role}>
+                        {role}
+                      </span>
+                      {raciConfig.roles.length > 1 && !isLocked && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveRaciRole(role)}
+                          className="text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] text-[10px] leading-none cursor-pointer px-0.5"
+                          title={pick({ ko: '역할 열 삭제', en: 'Remove role column', ja: '役割削除', id: 'Hapus peran' })}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  </th>
+                ))}
+                <th className="px-2 py-2.5 text-center w-10 text-[11px] font-bold text-[var(--theme-ink-muted)]">
+                  ·
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {raciConfig.rows.map((row) => {
+                const { hasResponsible, hasAccountable } = validateRaciRow(row, raciConfig.roles);
+                return (
+                  <tr
+                    key={row.id}
+                    className="border-b border-[var(--theme-border-hairline)] last:border-b-0 hover:bg-[var(--theme-stage)]/40"
+                  >
+                    <td className="p-2 border-r border-[var(--theme-border-hairline)] align-top">
+                      <input
+                        type="text"
+                        list="workstream-area-options"
+                        disabled={isLocked}
+                        value={row.workstream}
+                        onChange={(e) => handleUpdateRaciRowField(row.id, 'workstream', e.target.value)}
+                        className="w-full bg-transparent text-xs font-bold text-[var(--theme-ink-strong)] outline-none border-b border-transparent focus:border-[var(--theme-ink-strong)] py-0.5"
+                      />
+                      {(!hasResponsible || !hasAccountable) && (
+                        <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-[var(--theme-warning)]">
+                          <AlertTriangle size={10} className="shrink-0" />
+                          <span>
+                            {!hasResponsible
+                              ? pick({ ko: 'R(실행담당) 미지정', en: 'Missing R owner', ja: 'R未設定', id: 'Belum ada R' })
+                              : pick({ ko: 'A(승인자) 권장', en: 'Recommend A', ja: 'A推奨', id: 'Disarankan A' })}
+                          </span>
+                        </div>
+                      )}
+                    </td>
+                    <td className="p-2 border-r border-[var(--theme-border-hairline)] align-top">
+                      <input
+                        type="text"
+                        disabled={isLocked}
+                        value={row.taskSummary}
+                        onChange={(e) => handleUpdateRaciRowField(row.id, 'taskSummary', e.target.value)}
+                        className="w-full bg-transparent text-xs text-[var(--theme-ink-secondary)] outline-none border-b border-transparent focus:border-[var(--theme-ink-strong)] py-0.5"
+                      />
+                    </td>
+                    {raciConfig.roles.map((role) => {
+                      const code = (row.assignments[role] || '-') as RaciRoleCode;
+                      return (
+                        <td key={role} className="p-1.5 border-r border-[var(--theme-border-hairline)] text-center">
+                          <button
+                            type="button"
+                            disabled={isLocked}
+                            onClick={() => handleCycleRaciCell(row.id, role)}
+                            className={`w-9 h-8 mx-auto rounded-none flex items-center justify-center text-xs font-mono transition-colors cursor-pointer disabled:cursor-not-allowed ${raciCellBadgeClass(
+                              code
+                            )}`}
+                            title={`${row.workstream} · ${role}: ${code}`}
+                          >
+                            {code}
+                          </button>
+                        </td>
+                      );
+                    })}
+                    <td className="p-1.5 text-center">
+                      {raciConfig.rows.length > 1 && (
+                        <button
+                          type="button"
+                          disabled={isLocked}
+                          onClick={() => handleDeleteRaciRow(row.id)}
+                          className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] disabled:opacity-40 cursor-pointer"
+                          aria-label="Delete RACI row"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Live Embedded Gantt Timeline Visualization */}
       <div className="pt-4">
         <RoadmapChart schedule={plan.metadata?.projectOverview?.schedule || currentSchedulePreview} />
       </div>

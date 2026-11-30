@@ -36,6 +36,20 @@ export interface ScreenNode {
   description: string;
 }
 
+export type RaciRoleCode = 'R' | 'A' | 'C' | 'I' | '-';
+
+export interface RaciAssignmentRow {
+  id: string;
+  workstream: string;
+  taskSummary: string;
+  assignments: Record<string, RaciRoleCode>;
+}
+
+export interface WorkstreamRaciConfig {
+  roles: string[];
+  rows: RaciAssignmentRow[];
+}
+
 export interface MetadataConfig {
   projectName: string;
   title: string;
@@ -73,6 +87,7 @@ export interface MetadataConfig {
     context: string;
     techStack: string;
     schedule: string;
+    workstreamRaci?: WorkstreamRaciConfig;
   };
   footerInfo: {
     companyName: string;
@@ -322,6 +337,24 @@ export function normalizePlan(p: any): SitePlan {
                   : [],
                 adoptedKeys: Array.isArray(p.metadata.projectOverview.benchmarkData.adoptedKeys)
                   ? p.metadata.projectOverview.benchmarkData.adoptedKeys
+                  : [],
+              },
+            }
+          : {}),
+        ...(p.metadata?.projectOverview?.workstreamRaci
+          ? {
+              workstreamRaci: {
+                roles: Array.isArray(p.metadata.projectOverview.workstreamRaci.roles)
+                  ? p.metadata.projectOverview.workstreamRaci.roles.map(String)
+                  : [],
+                rows: Array.isArray(p.metadata.projectOverview.workstreamRaci.rows)
+                  ? p.metadata.projectOverview.workstreamRaci.rows.map((r: any, idx: number) => ({
+                      id: typeof r?.id === 'string' && r.id ? r.id : `raci_row_${idx + 1}`,
+                      workstream: String(r?.workstream || `영역 ${idx + 1}`),
+                      taskSummary: String(r?.taskSummary || ''),
+                      assignments:
+                        r?.assignments && typeof r.assignments === 'object' ? r.assignments : {},
+                    }))
                   : [],
               },
             }
