@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Plus, Trash2, Shield, Users, Check, KeyRound } from 'lucide-react';
+import { Plus, Trash2, Shield, Users, Check, KeyRound, Lock } from 'lucide-react';
 import { SitePlan, FormInputEntity } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
@@ -11,6 +11,7 @@ interface TargetRbacInteractiveWidgetProps {
   formInputs?: Record<string, FormInputEntity>;
   onInputChange: (chapterId: number, sectionKey: string, text: string) => void;
   largeTextMode?: boolean;
+  isLocked?: boolean;
 }
 
 type PermAction = 'read' | 'create' | 'update' | 'delete' | 'approve';
@@ -50,6 +51,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
   formInputs,
   onInputChange,
   largeTextMode = false,
+  isLocked = false,
 }) => {
   const { pick } = useLanguage();
 
@@ -423,6 +425,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
   };
 
   const handleApplyPreset = (presetId: string) => {
+    if (isLocked) return;
     const found = domainPresets.find((p) => p.id === presetId);
     if (!found) return;
     setRoles(found.roles);
@@ -431,6 +434,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
   };
 
   const handleAddRole = () => {
+    if (isLocked) return;
     const trimmed = newRoleInput.trim();
     if (!trimmed) return;
     const newRole: RoleDef = {
@@ -453,6 +457,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
   };
 
   const handleRemoveRole = (roleId: string) => {
+    if (isLocked) return;
     if (roles.length <= 1) return;
     const nextRoles = roles.filter((r) => r.id !== roleId);
     const nextResources = resources.map((res) => {
@@ -466,6 +471,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
   };
 
   const handleAddResource = () => {
+    if (isLocked) return;
     const trimmed = newResourceInput.trim();
     if (!trimmed) return;
     const perms: Record<string, Record<PermAction, boolean>> = {};
@@ -482,6 +488,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
   };
 
   const handleRemoveResource = (resId: string) => {
+    if (isLocked) return;
     if (resources.length <= 1) return;
     const nextResources = resources.filter((r) => r.id !== resId);
     setResources(nextResources);
@@ -489,6 +496,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
   };
 
   const handleTogglePerm = (resId: string, roleId: string, action: PermAction) => {
+    if (isLocked) return;
     const nextResources = resources.map((res) => {
       if (res.id !== resId) return res;
       const rolePerms = res.perms[roleId] || emptyActionSet();
@@ -508,6 +516,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
   };
 
   const handleToggleAuthFlag = (key: keyof AuthPolicyFlags) => {
+    if (isLocked) return;
     const nextFlags = { ...authFlags, [key]: !authFlags[key] };
     setAuthFlags(nextFlags);
     syncRbacToPlan(roles, resources, nextFlags);
@@ -556,6 +565,18 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
         </div>
       </div>
 
+      {isLocked && (
+        <div className="px-4 py-3 border border-[var(--theme-border-strong)] bg-[var(--theme-stage)] text-xs font-bold text-[var(--theme-ink-secondary)] flex items-center gap-2">
+          <Lock size={14} className="shrink-0" />
+          <span>
+            {pick({
+              ko: 'Chapter 2가 Spec Lock 상태입니다. 잠금을 해제하면 사용자 역할·권한 매트릭스·인증 정책을 수정할 수 있습니다.',
+              en: 'Chapter 2 is locked via Spec Lock. Unlock to modify user roles, permission matrix, or auth policies.',
+            })}
+          </span>
+        </div>
+      )}
+
       {/* Domain Quick Presets */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -573,8 +594,9 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
             <button
               key={preset.id}
               type="button"
+              disabled={isLocked}
               onClick={() => handleApplyPreset(preset.id)}
-              className="px-3.5 py-2 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)] text-xs font-bold text-[var(--theme-ink-strong)] transition-colors cursor-pointer whitespace-nowrap"
+              className="px-3.5 py-2 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)] text-xs font-bold text-[var(--theme-ink-strong)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
             >
               {preset.label}
             </button>
@@ -611,8 +633,9 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
               {roles.length > 1 && (
                 <button
                   type="button"
+                  disabled={isLocked}
                   onClick={() => handleRemoveRole(role.id)}
-                  className="text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer"
+                  className="text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   aria-label={`Remove ${role.name}`}
                 >
                   <Trash2 size={13} />
@@ -625,6 +648,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
             <input
               type="text"
               value={newRoleInput}
+              disabled={isLocked}
               onChange={(e) => setNewRoleInput(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -633,12 +657,13 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
                 }
               }}
               placeholder={pick({ ko: '새 역할명 (예: 배송기사)', en: 'New role (e.g. Courier)', ja: '新しい役割', id: 'Peran baru' })}
-              className="px-3 py-2 text-xs bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none rounded-none w-44"
+              className="px-3 py-2 text-xs bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none rounded-none w-44 disabled:opacity-60 disabled:cursor-not-allowed"
             />
             <button
               type="button"
+              disabled={isLocked}
               onClick={handleAddRole}
-              className="px-3 py-2 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap rounded-none"
+              className="px-3 py-2 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap rounded-none"
             >
               <Plus size={13} />
               <span>{pick({ ko: '역할 추가', en: 'Add Role', ja: '追加', id: 'Tambah' })}</span>
@@ -704,10 +729,11 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
                               <button
                                 key={act.key}
                                 type="button"
+                                disabled={isLocked}
                                 aria-pressed={active}
                                 title={`${role.name} · ${res.name} · ${act.label}`}
                                 onClick={() => handleTogglePerm(res.id, role.id, act.key)}
-                                className={`min-w-[34px] h-7 px-1.5 text-[11px] font-bold border transition-colors cursor-pointer rounded-none ${
+                                className={`min-w-[34px] h-7 px-1.5 text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed rounded-none ${
                                   active
                                     ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                                     : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -725,8 +751,9 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
                     {resources.length > 1 && (
                       <button
                         type="button"
+                        disabled={isLocked}
                         onClick={() => handleRemoveResource(res.id)}
-                        className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer"
+                        className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         aria-label={`Delete ${res.name}`}
                       >
                         <Trash2 size={13} />
@@ -743,6 +770,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
           <input
             type="text"
             value={newResourceInput}
+            disabled={isLocked}
             onChange={(e) => setNewResourceInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -751,12 +779,13 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
               }
             }}
             placeholder={pick({ ko: '권한을 나눌 기능/데이터 추가 (예: 쿠폰 발급, 통계 리포트)', en: 'Add resource row (e.g. Analytics, Coupons)', ja: '権限制御する機能を追加', id: 'Tambah fitur baru' })}
-            className="flex-1 min-w-[240px] px-3.5 py-2 text-xs bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none rounded-none"
+            className="flex-1 min-w-[240px] px-3.5 py-2 text-xs bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none rounded-none disabled:opacity-60 disabled:cursor-not-allowed"
           />
           <button
             type="button"
+            disabled={isLocked}
             onClick={handleAddResource}
-            className="px-3.5 py-2 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap rounded-none"
+            className="px-3.5 py-2 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap rounded-none"
           >
             <Plus size={13} />
             <span>{pick({ ko: '항목 추가', en: 'Add Row', ja: '項目追加', id: 'Tambah Baris' })}</span>
@@ -804,9 +833,10 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
               <button
                 key={item.key}
                 type="button"
+                disabled={isLocked}
                 aria-pressed={active}
                 onClick={() => handleToggleAuthFlag(item.key)}
-                className={`p-3.5 rounded-none border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                className={`p-3.5 rounded-none border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                   active
                     ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)]'
                     : 'border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-ink-secondary)]'

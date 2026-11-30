@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Check, Type, Sliders } from 'lucide-react';
+import { Check, Type, Sliders, Lock } from 'lucide-react';
 import { SitePlan } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
 
@@ -72,6 +72,7 @@ interface DesignSystemInteractiveWidgetProps {
   setPlan: (plan: SitePlan) => void;
   onInputChange: (chapterId: number, sectionKey: string, text: string) => void;
   largeTextMode?: boolean;
+  isLocked?: boolean;
 }
 
 export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidgetProps> = ({
@@ -79,6 +80,7 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
   setPlan,
   onInputChange,
   largeTextMode = false,
+  isLocked = false,
 }) => {
   const { pick } = useLanguage();
   const currentThemeColor = plan.design?.themeColor || '#2563EB';
@@ -156,6 +158,7 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
   };
 
   const handleSelectPreset = (preset: ThemePreset) => {
+    if (isLocked) return;
     // 1. Update plan.design
     const updatedPlan: SitePlan = {
       ...plan,
@@ -176,6 +179,7 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
   };
 
   const handleFontWeightChange = (weight: 'bold' | 'semibold') => {
+    if (isLocked) return;
     setHeadingWeight(weight);
     const weightDesc = weight === 'bold' ? 'DM Sans & SUIT Variable Bold 700 (강렬하고 정밀한 헤드라인 대비)' : 'DM Sans & SUIT Variable SemiBold 600 (단아하고 정제된 절제미)';
     const inputDesc = inputStyle === 'underline' ? '하단 1px 밑줄형 미니멀 인풋' : '정제된 미니멀 프레임 박스 인풋';
@@ -183,6 +187,7 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
   };
 
   const handleInputStyleChange = (style: 'underline' | 'box') => {
+    if (isLocked) return;
     setInputStyle(style);
     const weightDesc = headingWeight === 'bold' ? 'DM Sans & SUIT Variable Bold 700' : 'DM Sans & SUIT Variable SemiBold 600';
     const inputDesc = style === 'underline' ? '하단 1px 밑줄형 미니멀 인풋' : '정제된 미니멀 프레임 박스 인풋';
@@ -190,6 +195,7 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
   };
 
   const handleLayoutChange = (layout: 'standard' | 'sidebar' | 'dashboard') => {
+    if (isLocked) return;
     setPlan({
       ...plan,
       design: {
@@ -248,6 +254,18 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
         </div>
       </div>
 
+      {isLocked && (
+        <div className="px-4 py-3 border border-[var(--theme-border-strong)] bg-[var(--theme-stage)] text-xs font-bold text-[var(--theme-ink-secondary)] flex items-center gap-2">
+          <Lock size={14} className="shrink-0" />
+          <span>
+            {pick({
+              ko: 'Chapter 5가 Spec Lock 상태입니다. 잠금을 해제하면 테마 프리셋과 디자인 토큰을 변경할 수 있습니다.',
+              en: 'Chapter 5 is locked via Spec Lock. Unlock to modify theme presets and design tokens.',
+            })}
+          </span>
+        </div>
+      )}
+
       {/* A. 4 Signature Theme Preset Cards (Single Column Standard) */}
       <div className="space-y-4">
         <h3
@@ -278,8 +296,9 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
               <button
                 key={preset.id}
                 type="button"
+                disabled={isLocked}
                 onClick={() => handleSelectPreset(preset)}
-                className={`p-6 rounded-none text-left transition-colors cursor-pointer flex flex-col justify-between space-y-4 border ${
+                className={`p-6 rounded-none text-left transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex flex-col justify-between space-y-4 border ${
                   isSelected
                     ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)]'
                     : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -370,8 +389,9 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
+              disabled={isLocked}
               onClick={() => handleFontWeightChange('bold')}
-              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer font-bold border ${
+              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-bold border ${
                 headingWeight === 'bold'
                   ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                   : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -381,8 +401,9 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
             </button>
             <button
               type="button"
+              disabled={isLocked}
               onClick={() => handleFontWeightChange('semibold')}
-              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer font-bold border ${
+              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-bold border ${
                 headingWeight === 'semibold'
                   ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                   : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -402,8 +423,9 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
+              disabled={isLocked}
               onClick={() => handleInputStyleChange('underline')}
-              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer font-bold border ${
+              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-bold border ${
                 inputStyle === 'underline'
                   ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                   : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -413,8 +435,9 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
             </button>
             <button
               type="button"
+              disabled={isLocked}
               onClick={() => handleInputStyleChange('box')}
-              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer font-bold border ${
+              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-bold border ${
                 inputStyle === 'box'
                   ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                   : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -433,8 +456,9 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
+              disabled={isLocked}
               onClick={() => handleLayoutChange('standard')}
-              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer font-bold border ${
+              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-bold border ${
                 currentLayout === 'standard'
                   ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                   : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -444,8 +468,9 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
             </button>
             <button
               type="button"
+              disabled={isLocked}
               onClick={() => handleLayoutChange('dashboard')}
-              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer font-bold border ${
+              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-bold border ${
                 currentLayout === 'dashboard'
                   ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                   : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'

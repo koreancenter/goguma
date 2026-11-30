@@ -14,6 +14,7 @@ import {
   Plus,
   Trash2,
   Link2,
+  Lock,
 } from 'lucide-react';
 import {
   DomainEntitySpec,
@@ -51,6 +52,7 @@ interface VisualSchemaBridgeWidgetProps {
   setPlan?: (plan: SitePlan) => void;
   onInputChange: (chapterId: number, sectionKey: string, text: string) => void;
   largeTextMode?: boolean;
+  isLocked?: boolean;
 }
 
 interface MultiEntityPreset {
@@ -65,6 +67,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
   setPlan,
   onInputChange,
   largeTextMode = false,
+  isLocked = false,
 }) => {
   const { pick } = useLanguage();
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
@@ -140,6 +143,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
   }, [siblingTargets, newRelTargetId]);
 
   const commitEntities = (nextEntities: DomainEntitySpec[]) => {
+    if (isLocked) return;
     if (setPlan) {
       setPlan({
         ...plan,
@@ -472,6 +476,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
   };
 
   const handleApplyPreset = (preset: MultiEntityPreset) => {
+    if (isLocked) return;
     commitEntities(preset.entities);
     setSelectedEntityId(preset.entities[0]?.id || null);
     showNotice(
@@ -485,6 +490,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
   };
 
   const handleAddEntity = () => {
+    if (isLocked) return;
     const nextIdx = entitiesForUi.length + 1;
     const defaultName = `Entity${nextIdx}`;
     const newId = `entity_${Date.now()}`;
@@ -509,6 +515,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
   };
 
   const handleDeleteEntity = (entityId: string) => {
+    if (isLocked) return;
     if (entitiesForUi.length <= 1) return;
     const filtered = entitiesForUi
       .filter((e) => e.id !== entityId)
@@ -523,6 +530,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
   };
 
   const handleUpdateActiveEntity = (patch: Partial<DomainEntitySpec>) => {
+    if (isLocked) return;
     const nextEntities = entitiesForUi.map((ent) => {
       if (ent.id !== activeEntitySpec.id) return ent;
       const updated = { ...ent, ...patch };
@@ -544,6 +552,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
   };
 
   const handleAddRelation = () => {
+    if (isLocked) return;
     if (!effectiveTargetId) return;
     const target = entitiesForUi.find((e) => e.id === effectiveTargetId);
     if (!target) return;
@@ -569,6 +578,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
   };
 
   const handleRemoveRelation = (relId: string) => {
+    if (isLocked) return;
     handleUpdateActiveEntity({
       relations: activeEntitySpec.relations.filter((r) => r.id !== relId),
     });
@@ -676,6 +686,18 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
         </div>
       </div>
 
+      {isLocked && (
+        <div className="px-4 py-3 border border-[var(--theme-border-strong)] bg-[var(--theme-stage)] text-xs font-bold text-[var(--theme-ink-secondary)] flex items-center gap-2">
+          <Lock size={14} className="shrink-0" />
+          <span>
+            {pick({
+              ko: 'Chapter 4가 Spec Lock 상태입니다. 엔터티 열람과 SQL/TS 복사는 계속 가능하며, 잠금을 해제하면 모델·필드·관계 편집이 활성화됩니다.',
+              en: 'Chapter 4 is locked via Spec Lock. You can still inspect entities and copy SQL/TS; unlock to edit models, fields, or relations.',
+            })}
+          </span>
+        </div>
+      )}
+
       {/* Multi-Entity Selector & Relation Editor */}
       <div className="bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] rounded-none p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--theme-border-hairline)]">
@@ -708,8 +730,9 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
 
             <button
               type="button"
+              disabled={isLocked}
               onClick={handleAddEntity}
-              className="px-3.5 py-2 rounded-none text-[14px] font-bold border border-dashed border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-none text-[14px] font-bold border border-dashed border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
             >
               <Plus size={14} />
               <span>{pick({ ko: '엔터티 추가', en: 'Add Entity', ja: 'エンティティ追加', id: 'Tambah Entitas' })}</span>
@@ -719,8 +742,9 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
           {entitiesForUi.length > 1 && (
             <button
               type="button"
+              disabled={isLocked}
               onClick={() => handleDeleteEntity(activeEntitySpec.id)}
-              className="px-3 py-1.5 rounded-none text-[13px] font-bold border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-danger)] hover:border-[var(--theme-danger)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-none text-[13px] font-bold border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-danger)] hover:border-[var(--theme-danger)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
             >
               <Trash2 size={13} />
               <span>{pick({ ko: '선택 엔터티 삭제', en: 'Delete Entity', ja: '削除', id: 'Hapus Entitas' })}</span>
@@ -737,9 +761,10 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
             <input
               type="text"
               value={activeEntitySpec.name}
+              disabled={isLocked}
               onChange={(e) => handleUpdateActiveEntity({ name: e.target.value })}
               placeholder="Booking"
-              className="w-full px-3.5 py-2.5 text-[15px] font-mono font-bold bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] outline-none rounded-none"
+              className="w-full px-3.5 py-2.5 text-[15px] font-mono font-bold bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] outline-none rounded-none disabled:opacity-60 disabled:cursor-not-allowed"
             />
             <div className="text-[12px] font-mono text-[var(--theme-ink-muted)]">
               SQL table: <span className="text-[var(--theme-ink-primary)]">{activeEntitySpec.tableName}</span>
@@ -753,6 +778,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
             <input
               type="text"
               value={activeEntitySpec.fieldsRaw}
+              disabled={isLocked}
               onChange={(e) => handleUpdateActiveEntity({ fieldsRaw: e.target.value })}
               placeholder={pick({
                 ko: '예: 예약자명, 예약일시, 인원수, 결제금액, 예약상태',
@@ -760,7 +786,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                 ja: '例: 顧客名, 予約日時, 人数, 金額, 状態',
                 id: 'Contoh: Nama Pelanggan, Tanggal, Jumlah, Status',
               })}
-              className="w-full px-3.5 py-2.5 text-[15px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] outline-none rounded-none"
+              className="w-full px-3.5 py-2.5 text-[15px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] outline-none rounded-none disabled:opacity-60 disabled:cursor-not-allowed"
             />
           </div>
         </div>
@@ -784,8 +810,9 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={newRelType}
+                  disabled={isLocked}
                   onChange={(e) => setNewRelType(e.target.value as EntityRelationType)}
-                  className="px-2.5 py-1.5 text-[13px] font-mono font-bold bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-strong)] rounded-none outline-none cursor-pointer"
+                  className="px-2.5 py-1.5 text-[13px] font-mono font-bold bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-strong)] rounded-none outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   <option value="1:N">1:N (소속/다중)</option>
                   <option value="1:1">1:1 (단일 짝)</option>
@@ -794,8 +821,9 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                 <span className="text-[13px] text-[var(--theme-ink-muted)]">→</span>
                 <select
                   value={effectiveTargetId}
+                  disabled={isLocked}
                   onChange={(e) => setNewRelTargetId(e.target.value)}
-                  className="px-3 py-1.5 text-[13px] font-bold bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-strong)] rounded-none outline-none cursor-pointer"
+                  className="px-3 py-1.5 text-[13px] font-bold bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-strong)] rounded-none outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {siblingTargets.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -805,8 +833,9 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                 </select>
                 <button
                   type="button"
+                  disabled={isLocked}
                   onClick={handleAddRelation}
-                  className="px-3.5 py-1.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-[13px] font-bold cursor-pointer inline-flex items-center gap-1"
+                  className="px-3.5 py-1.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-[13px] font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1"
                 >
                   <Plus size={13} />
                   <span>{pick({ ko: '관계 연결', en: 'Link', ja: '接続', id: 'Hubungkan' })}</span>
@@ -839,8 +868,9 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                   </span>
                   <button
                     type="button"
+                    disabled={isLocked}
                     onClick={() => handleRemoveRelation(rel.id)}
-                    className="text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer"
+                    className="text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     aria-label="Remove relation"
                   >
                     <Trash2 size={12} />
@@ -867,8 +897,9 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
             <button
               key={tmpl.name}
               type="button"
+              disabled={isLocked}
               onClick={() => handleApplyPreset(tmpl)}
-              className="px-4 py-3 rounded-none bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-primary)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] text-left transition-colors cursor-pointer flex items-center justify-between gap-2"
+              className="px-4 py-3 rounded-none bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-primary)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] text-left transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-between gap-2"
             >
               <span className="text-[15px] font-bold">{tmpl.name}</span>
               <span className="font-mono text-[12px] opacity-75 shrink-0">{tmpl.summary}</span>

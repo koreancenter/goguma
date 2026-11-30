@@ -11,6 +11,7 @@ interface ArchitectureDecisionWidgetProps {
   formInputs?: Record<string, FormInputEntity>;
   onInputChange: (chapterId: number, sectionKey: string, text: string) => void;
   largeTextMode?: boolean;
+  isLocked?: boolean;
 }
 
 type SyncMode = 'local_only' | 'managed_baas' | 'custom_backend';
@@ -31,6 +32,7 @@ export const ArchitectureDecisionWidget: React.FC<ArchitectureDecisionWidgetProp
   formInputs,
   onInputChange,
   largeTextMode = false,
+  isLocked = false,
 }) => {
   const { pick } = useLanguage();
 
@@ -252,6 +254,7 @@ export const ArchitectureDecisionWidget: React.FC<ArchitectureDecisionWidgetProp
   };
 
   const updateDecision = (updater: (prev: DecisionState) => DecisionState) => {
+    if (isLocked) return;
     setDecision((prev) => {
       const next = updater(prev);
       syncDecisionToBundle(next);
@@ -317,6 +320,18 @@ export const ArchitectureDecisionWidget: React.FC<ArchitectureDecisionWidgetProp
         </p>
       </div>
 
+      {isLocked && (
+        <div className="px-4 py-3 border border-[var(--theme-border-strong)] bg-[var(--theme-stage)] text-xs font-bold text-[var(--theme-ink-secondary)] flex items-center gap-2">
+          <Lock size={14} className="shrink-0" />
+          <span>
+            {pick({
+              ko: 'Chapter 7이 Spec Lock 상태입니다. 잠금을 해제하면 데이터 저장소·예산 규모·보안·외부 연동 선택을 변경할 수 있습니다.',
+              en: 'Chapter 7 is locked via Spec Lock. Unlock to modify persistence, hosting scale, security, or integration choices.',
+            })}
+          </span>
+        </div>
+      )}
+
       {/* Q1: Data Persistence & Multi-device Sync */}
       <div className="space-y-3">
         <div className="flex items-center gap-2 text-[16px] font-extrabold text-[var(--theme-ink-strong)]">
@@ -357,9 +372,10 @@ export const ArchitectureDecisionWidget: React.FC<ArchitectureDecisionWidgetProp
               <button
                 key={opt.id}
                 type="button"
+                disabled={isLocked}
                 aria-pressed={active}
                 onClick={() => updateDecision((p) => ({ ...p, syncMode: opt.id }))}
-                className={`p-4 rounded-none border text-left space-y-1.5 transition-colors cursor-pointer ${
+                className={`p-4 rounded-none border text-left space-y-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                   active
                     ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)]'
                     : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -415,9 +431,10 @@ export const ArchitectureDecisionWidget: React.FC<ArchitectureDecisionWidgetProp
               <button
                 key={opt.id}
                 type="button"
+                disabled={isLocked}
                 aria-pressed={active}
                 onClick={() => updateDecision((p) => ({ ...p, budgetScale: opt.id }))}
-                className={`p-4 rounded-none border text-left space-y-1.5 transition-colors cursor-pointer ${
+                className={`p-4 rounded-none border text-left space-y-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                   active
                     ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)]'
                     : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -476,9 +493,10 @@ export const ArchitectureDecisionWidget: React.FC<ArchitectureDecisionWidgetProp
               <button
                 key={item.id}
                 type="button"
+                disabled={isLocked}
                 aria-pressed={active}
                 onClick={() => toggleSensitivity(item.id)}
-                className={`p-3.5 rounded-none border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                className={`p-3.5 rounded-none border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                   active
                     ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)]'
                     : 'border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-ink-secondary)]'
@@ -549,9 +567,10 @@ export const ArchitectureDecisionWidget: React.FC<ArchitectureDecisionWidgetProp
               <button
                 key={item.id}
                 type="button"
+                disabled={isLocked}
                 aria-pressed={active}
                 onClick={() => toggleIntegration(item.id)}
-                className={`p-3 rounded-none border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                className={`p-3 rounded-none border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                   active
                     ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)]'
                     : 'border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-ink-secondary)]'

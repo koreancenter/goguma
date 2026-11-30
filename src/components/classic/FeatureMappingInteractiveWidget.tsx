@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
-  Plus, Trash2, 
+  Plus, Trash2, Lock,
   Layers, RefreshCw, ArrowRightCircle
 } from 'lucide-react';
 import { SitePlan, FormInputEntity } from '../../types';
@@ -13,6 +13,7 @@ interface FeatureMappingInteractiveWidgetProps {
   formInputs?: Record<string, FormInputEntity>;
   onInputChange: (chapterId: number, sectionKey: string, text: string) => void;
   largeTextMode?: boolean;
+  isLocked?: boolean;
 }
 
 interface FeatureItem {
@@ -35,6 +36,7 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
   formInputs,
   onInputChange,
   largeTextMode = false,
+  isLocked = false,
 }) => {
   const { pick } = useLanguage();
 
@@ -382,6 +384,7 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
   };
 
   const handleAddFeature = () => {
+    if (isLocked) return;
     const newFeature: FeatureItem = {
       id: `f_${Date.now()}`,
       title: pick({
@@ -405,12 +408,14 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
   };
 
   const handleUpdateFeature = (id: string, field: keyof FeatureItem, val: string) => {
+    if (isLocked) return;
     const updated = features.map(f => f.id === id ? { ...f, [field]: val } : f);
     setFeatures(updated);
     syncToBundle(updated, happyPathSteps, customStatuses);
   };
 
   const handleDeleteFeature = (id: string) => {
+    if (isLocked) return;
     if (features.length <= 1) {
       return;
     }
@@ -420,12 +425,14 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
   };
 
   const handleUpdateHappyPath = (stepNum: number, field: 'action' | 'result', val: string) => {
+    if (isLocked) return;
     const updated = happyPathSteps.map(s => s.step === stepNum ? { ...s, [field]: val } : s);
     setHappyPathSteps(updated);
     syncToBundle(features, updated, customStatuses);
   };
 
   const handleSelectStatusTemplate = (idx: number) => {
+    if (isLocked) return;
     setSelectedStatusTpl(idx);
     const newCycle = statusTemplates[idx].steps;
     setCustomStatuses(newCycle);
@@ -469,13 +476,26 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
 
         <button
           type="button"
+          disabled={isLocked}
           onClick={handleAddFeature}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] text-[16px] font-bold transition-colors cursor-pointer self-start shrink-0 whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] text-[16px] font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed self-start shrink-0 whitespace-nowrap"
         >
           <Plus size={16} />
           <span>{pick({ ko: '기능 추가', en: 'Add Feature', ja: '機能を追加', id: 'Tambah Fitur' })}</span>
         </button>
       </div>
+
+      {isLocked && (
+        <div className="px-4 py-3 border border-[var(--theme-border-strong)] bg-[var(--theme-stage)] text-xs font-bold text-[var(--theme-ink-secondary)] flex items-center gap-2">
+          <Lock size={14} className="shrink-0" />
+          <span>
+            {pick({
+              ko: 'Chapter 3이 Spec Lock 상태입니다. 상태 전이 시뮬레이션은 계속 확인할 수 있으며, 잠금을 해제하면 기능·상태 템플릿·여정을 수정할 수 있습니다.',
+              en: 'Chapter 3 is locked via Spec Lock. You can still preview state transitions; unlock to modify features, templates, or journey steps.',
+            })}
+          </span>
+        </div>
+      )}
 
       {/* A. Feature to Screen Mapping */}
       <div className="space-y-6">
@@ -521,8 +541,9 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
                 <input
                   type="text"
                   value={f.title}
+                  disabled={isLocked}
                   onChange={(e) => handleUpdateFeature(f.id, 'title', e.target.value)}
-                  className="flex-1 min-w-[200px] bg-[var(--theme-canvas)] rounded-none px-4 py-3 text-[17px] sm:text-[18px] font-bold text-[var(--theme-ink-strong)] placeholder-[var(--theme-ink-muted)] outline-none border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] transition-colors"
+                  className="flex-1 min-w-[200px] bg-[var(--theme-canvas)] rounded-none px-4 py-3 text-[17px] sm:text-[18px] font-bold text-[var(--theme-ink-strong)] placeholder-[var(--theme-ink-muted)] outline-none border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                   placeholder={pick({
                     ko: '기능 명칭 (예: 원클릭 리소스 생성 및 필터링)',
                     en: 'Feature title (e.g., One-click resource creation & filtering)',
@@ -533,8 +554,9 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
 
                 <select
                   value={f.priority}
+                  disabled={isLocked}
                   onChange={(e) => handleUpdateFeature(f.id, 'priority', e.target.value as any)}
-                  className="bg-[var(--theme-canvas)] rounded-none px-3.5 py-3 text-[16px] font-bold text-[var(--theme-ink-strong)] outline-none border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] cursor-pointer transition-colors shrink-0"
+                  className="bg-[var(--theme-canvas)] rounded-none px-3.5 py-3 text-[16px] font-bold text-[var(--theme-ink-strong)] outline-none border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-colors shrink-0"
                 >
                   <option value="P0 필수">{pick({ ko: 'P0 필수', en: 'P0 Must', ja: 'P0 必須', id: 'P0 Wajib' })}</option>
                   <option value="P1 중요">{pick({ ko: 'P1 중요', en: 'P1 High', ja: 'P1 重要', id: 'P1 Penting' })}</option>
@@ -543,8 +565,9 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
 
                 <button
                   type="button"
+                  disabled={isLocked}
                   onClick={() => handleDeleteFeature(f.id)}
-                  className="inline-flex items-center justify-center h-11 w-11 text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:text-[var(--theme-hover-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] rounded-none transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center justify-center h-11 w-11 text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:text-[var(--theme-hover-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] rounded-none transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                   title={pick({ ko: '기능 삭제', en: 'Delete feature', ja: '機能を削除', id: 'Hapus fitur' })}
                   aria-label={pick({ ko: '기능 삭제', en: 'Delete feature', ja: '機能を削除', id: 'Hapus fitur' })}
                 >
@@ -558,8 +581,9 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
                   <input
                     type="text"
                     value={f.description}
+                    disabled={isLocked}
                     onChange={(e) => handleUpdateFeature(f.id, 'description', e.target.value)}
-                    className="w-full bg-[var(--theme-canvas)] rounded-none px-4 py-3 text-[16px] sm:text-[17px] text-[var(--theme-ink-body)] focus:text-[var(--theme-ink-strong)] placeholder-[var(--theme-ink-muted)] outline-none border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] transition-colors"
+                    className="w-full bg-[var(--theme-canvas)] rounded-none px-4 py-3 text-[16px] sm:text-[17px] text-[var(--theme-ink-body)] focus:text-[var(--theme-ink-strong)] placeholder-[var(--theme-ink-muted)] outline-none border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                     placeholder={pick({
                       ko: '기능에 대한 상세 동작 설명 (예: 3초 안에 빠르게 입력)',
                       en: 'Detailed behavior description (e.g., Quick entry within 3 seconds)',
@@ -571,8 +595,9 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
                 <div className="sm:col-span-1">
                   <select
                     value={f.targetScreen}
+                    disabled={isLocked}
                     onChange={(e) => handleUpdateFeature(f.id, 'targetScreen', e.target.value)}
-                    className="w-full bg-[var(--theme-canvas)] rounded-none px-3.5 py-3 text-[16px] text-[var(--theme-ink-body)] focus:text-[var(--theme-ink-strong)] outline-none border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] truncate cursor-pointer transition-colors"
+                    className="w-full bg-[var(--theme-canvas)] rounded-none px-3.5 py-3 text-[16px] text-[var(--theme-ink-body)] focus:text-[var(--theme-ink-strong)] outline-none border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] truncate cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
                   >
                     {availableScreens.map((s, i) => (
                       <option key={i} value={s}>{s}</option>
@@ -611,8 +636,9 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
               <button
                 key={idx}
                 type="button"
+                disabled={isLocked}
                 onClick={() => handleSelectStatusTemplate(idx)}
-                className={`px-4 py-2 rounded-none text-[15px] font-bold transition-colors cursor-pointer border ${
+                className={`px-4 py-2 rounded-none text-[15px] font-bold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed border ${
                   selectedStatusTpl === idx
                     ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                     : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] hover:border-[var(--theme-hover-bg)]'
@@ -721,8 +747,9 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
                 <input
                   type="text"
                   value={s.action}
+                  disabled={isLocked}
                   onChange={(e) => handleUpdateHappyPath(s.step, 'action', e.target.value)}
-                  className="flex-1 text-[17px] font-bold text-[var(--theme-ink-strong)] bg-transparent focus:bg-[var(--theme-canvas)] rounded-none border border-transparent focus:border-[var(--theme-ink-strong)] px-3 py-2 outline-none transition-colors"
+                  className="flex-1 text-[17px] font-bold text-[var(--theme-ink-strong)] bg-transparent focus:bg-[var(--theme-canvas)] rounded-none border border-transparent focus:border-[var(--theme-ink-strong)] px-3 py-2 outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                   placeholder={pick({
                     ko: `Step ${s.step} 사용자 행동`,
                     en: `Step ${s.step} User Action`,
@@ -736,8 +763,9 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
                 <input
                   type="text"
                   value={s.result}
+                  disabled={isLocked}
                   onChange={(e) => handleUpdateHappyPath(s.step, 'result', e.target.value)}
-                  className="w-full text-[16px] text-[var(--theme-ink-secondary)] focus:text-[var(--theme-ink-strong)] bg-transparent focus:bg-[var(--theme-canvas)] rounded-none border border-transparent focus:border-[var(--theme-ink-strong)] px-3 py-2 outline-none transition-colors"
+                  className="w-full text-[16px] text-[var(--theme-ink-secondary)] focus:text-[var(--theme-ink-strong)] bg-transparent focus:bg-[var(--theme-canvas)] rounded-none border border-transparent focus:border-[var(--theme-ink-strong)] px-3 py-2 outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                   placeholder={pick({
                     ko: '시스템의 즉각 반응 결과',
                     en: 'Immediate system outcome',

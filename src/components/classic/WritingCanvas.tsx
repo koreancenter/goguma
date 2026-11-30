@@ -405,6 +405,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
             setPlan={setPlan}
             onInputChange={onInputChange}
             largeTextMode={largeTextMode}
+            isLocked={isChapterLocked}
           />
         );
       }
@@ -417,6 +418,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
             formInputs={formInputs}
             onInputChange={onInputChange}
             largeTextMode={largeTextMode}
+            isLocked={isChapterLocked}
           />
         );
       }
@@ -429,6 +431,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
             formInputs={formInputs}
             onInputChange={onInputChange}
             largeTextMode={largeTextMode}
+            isLocked={isChapterLocked}
           />
         );
       }
@@ -442,6 +445,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
             setPlan={setPlan}
             onInputChange={onInputChange}
             largeTextMode={largeTextMode}
+            isLocked={isChapterLocked}
           />
         );
       }
@@ -453,6 +457,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
             setPlan={setPlan}
             onInputChange={onInputChange}
             largeTextMode={largeTextMode}
+            isLocked={isChapterLocked}
           />
         );
       }
@@ -486,6 +491,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
             formInputs={formInputs}
             onInputChange={onInputChange}
             largeTextMode={largeTextMode}
+            isLocked={isChapterLocked}
           />
         );
       }
@@ -893,11 +899,11 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
           })}
         </div>
 
-        {/* Unified Chapter Interactive Widget Section (Chapters 3, 4, 5, 6, 8) */}
+        {/* Unified Chapter Interactive Widget Section (Chapters 1-8) */}
         {chapterWidget && (
           <div
             aria-disabled={isChapterLocked}
-            className={`pt-12 border-t-2 border-t-[var(--theme-ink-strong)] ${isChapterLocked ? 'pointer-events-none opacity-80 select-none' : ''}`}
+            className="pt-12 border-t-2 border-t-[var(--theme-ink-strong)]"
           >
             {chapterWidget}
           </div>

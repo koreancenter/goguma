@@ -10,6 +10,7 @@ import {
   Bell,
   Tablet,
   Compass,
+  Lock,
 } from 'lucide-react';
 import {
   SitePlan,
@@ -26,6 +27,7 @@ interface ApplicationTypeInteractiveWidgetProps {
   setPlan: (plan: SitePlan) => void;
   onInputChange: (chapterId: number, sectionKey: string, text: string) => void;
   largeTextMode?: boolean;
+  isLocked?: boolean;
 }
 
 interface FormOptionMeta {
@@ -54,6 +56,7 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
   setPlan,
   onInputChange,
   largeTextMode = false,
+  isLocked = false,
 }) => {
   const { pick } = useLanguage();
 
@@ -335,6 +338,7 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
   );
 
   const syncProfileToWorkspace = (nextProfile: AppPlatformProfile, platformOverride?: 'WEB' | 'APP') => {
+    if (isLocked) return;
     const selectedForm = formOptions.find(f => f.id === nextProfile.formType) || formOptions[0];
     const selectedPwa = pwaOptions.find(p => p.id === nextProfile.pwaSupport) || pwaOptions[0];
     const nextPlatform = platformOverride || selectedForm.platformMap;
@@ -362,6 +366,7 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
   };
 
   const handleSelectForm = (opt: FormOptionMeta) => {
+    if (isLocked) return;
     const nextPwa: PwaSupportMode =
       opt.suggestedPwa && currentProfile.pwaSupport === 'none'
         ? opt.suggestedPwa
@@ -381,6 +386,7 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
   };
 
   const handleSelectPwa = (pwaId: PwaSupportMode) => {
+    if (isLocked) return;
     const nextFormType: ApplicationFormType =
       pwaId !== 'none' && currentProfile.formType === 'web_responsive'
         ? 'web_pwa'
@@ -393,6 +399,7 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
   };
 
   const handleToggleDevice = (deviceId: TargetDeviceType) => {
+    if (isLocked) return;
     const exists = currentProfile.targetDevices.includes(deviceId);
     const nextDevices = exists
       ? currentProfile.targetDevices.filter(d => d !== deviceId)
@@ -445,6 +452,18 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
         </p>
       </div>
 
+      {isLocked && (
+        <div className="px-4 py-3 border border-[var(--theme-border-strong)] bg-[var(--theme-stage)] text-xs font-bold text-[var(--theme-ink-secondary)] flex items-center gap-2">
+          <Lock size={14} className="shrink-0" />
+          <span>
+            {pick({
+              ko: 'Chapter 1이 Spec Lock 상태입니다. 잠금을 해제하면 애플리케이션 형태·PWA·타깃 기기를 변경할 수 있습니다.',
+              en: 'Chapter 1 is locked via Spec Lock. Unlock to modify platform, PWA, or device settings.',
+            })}
+          </span>
+        </div>
+      )}
+
       {/* Step A: Primary Application Form */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -476,9 +495,10 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
               <button
                 key={opt.id}
                 type="button"
+                disabled={isLocked}
                 onClick={() => handleSelectForm(opt)}
                 aria-pressed={isSelected}
-                className={`group w-full text-left p-5 sm:p-6 rounded-none transition-colors cursor-pointer flex flex-col gap-3.5 ${
+                className={`group w-full text-left p-5 sm:p-6 rounded-none transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex flex-col gap-3.5 ${
                   isSelected
                     ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)]'
                     : 'bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -563,9 +583,10 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
               <button
                 key={pwa.id}
                 type="button"
+                disabled={isLocked}
                 onClick={() => handleSelectPwa(pwa.id)}
                 aria-pressed={isSelected}
-                className={`w-full text-left p-5 sm:p-6 rounded-none transition-colors cursor-pointer flex flex-col gap-3 ${
+                className={`w-full text-left p-5 sm:p-6 rounded-none transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex flex-col gap-3 ${
                   isSelected
                     ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)]'
                     : 'bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -633,9 +654,10 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
               <button
                 key={dev.id}
                 type="button"
+                disabled={isLocked}
                 onClick={() => handleToggleDevice(dev.id)}
                 aria-pressed={isSelected}
-                className={`w-full px-5 py-3.5 rounded-none text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                className={`w-full px-5 py-3.5 rounded-none text-left flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                   isSelected
                     ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] font-extrabold'
                     : 'bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:border-[var(--theme-ink-strong)] hover:text-[var(--theme-ink-strong)] font-bold'
