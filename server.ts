@@ -84,8 +84,9 @@ async function startServer() {
         });
       }
 
+      const resolvedModel = !model || model === 'gemini-3.8-flash' ? 'gemini-4-hydrogen' : model;
       const response = await ai.models.generateContent({
-        model: model || "gemini-3.8-flash",
+        model: resolvedModel,
         contents,
         config
       });
@@ -130,8 +131,9 @@ async function startServer() {
       res.setHeader('Cache-Control', 'no-cache, no-transform');
       res.setHeader('Connection', 'keep-alive');
 
+      const resolvedModel = !model || model === 'gemini-3.8-flash' ? 'gemini-4-hydrogen' : model;
       const streamResponse = await ai.models.generateContentStream({
-        model: model || "gemini-3.8-flash",
+        model: resolvedModel,
         contents,
         config
       });

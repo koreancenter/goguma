@@ -39,7 +39,11 @@ const CHAPTERS_BY_LANG: Record<Language, LocalizedChapterText[]> = {
           key: 'project_name',
           title: '서비스 명칭 및 웹 서비스 정의',
           question: '구축하고자 하는 웹 애플리케이션의 공식 명칭과 핵심 목적을 입력하세요.',
-          placeholder: '웹 애플리케이션 명칭 및 주요 기능 요약',
+          placeholder: `1. 서비스 명칭 (예: 스마트 예약 관리 플랫폼)
+2. 서비스 목적 및 기대 효과 (예: 예약 접수·일정 관리 통합 자동화)
+3. 도메인 네임 / URL (예: booking.example.com)
+4. 서비스 유형 및 대상 (예: 소상공인·운영자용 B2B 반응형 웹)
+5. 핵심 기능 요약 (예: 실시간 예약, 고객 이력 조회, 상태 알림)`,
         },
         {
           key: 'problem_background',
@@ -215,7 +219,11 @@ const CHAPTERS_BY_LANG: Record<Language, LocalizedChapterText[]> = {
           key: 'project_name',
           title: 'Service Name & Web Definition',
           question: 'Enter the official name and core purpose of the application you want to build.',
-          placeholder: 'Application name and summary of primary capabilities',
+          placeholder: `1. Service Name (e.g., Smart Booking Studio)
+2. Core Purpose & Value (e.g., Unified scheduling and client management)
+3. Domain Name / URL (e.g., app.example.com)
+4. Service Type & Audience (e.g., Responsive B2B web app for operations teams)
+5. Key Capabilities Summary (e.g., Live booking, status tracking, alerts)`,
         },
         {
           key: 'problem_background',
@@ -391,7 +399,11 @@ const CHAPTERS_BY_LANG: Record<Language, LocalizedChapterText[]> = {
           key: 'project_name',
           title: 'サービス名および概要定義',
           question: '構築するアプリケーションの正式名称と中核目的を入力してください。',
-          placeholder: 'アプリケーション名称および主要機能の要約',
+          placeholder: `1. サービス名称 (例: スマート予約管理スタジオ)
+2. 開発目的・期待効果 (例: 予約受付と顧客対応の一元化)
+3. ドメイン名 / URL (例: app.example.com)
+4. サービス形態・対象 (例: 運用チーム向け B2B レスポンシブ Web)
+5. 主要機能サマリー (例: リアルタイム予約、顧客履歴、通知)`,
         },
         {
           key: 'problem_background',
@@ -567,7 +579,11 @@ const CHAPTERS_BY_LANG: Record<Language, LocalizedChapterText[]> = {
           key: 'project_name',
           title: 'Nama Layanan & Definisi Aplikasi',
           question: 'Masukkan nama resmi dan tujuan utama aplikasi yang ingin Anda bangun.',
-          placeholder: 'Nama aplikasi dan ringkasan kemampuan utama',
+          placeholder: `1. Nama Layanan (mis. Smart Booking Studio)
+2. Tujuan Inti & Nilai (mis. Otomatisasi jadwal dan manajemen pelanggan)
+3. Nama Domain / URL (mis. app.example.com)
+4. Tipe Layanan & Target (mis. Web responsif B2B untuk tim operasional)
+5. Ringkasan Fitur Utama (mis. Pemesanan langsung, pelacakan status, notifikasi)`,
         },
         {
           key: 'problem_background',

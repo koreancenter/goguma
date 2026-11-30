@@ -20,6 +20,7 @@ export interface PromptExtractionHubProps {
   largeTextMode?: boolean;
   lockedChapters?: number[];
   updatedChapters?: Set<number>;
+  cachedPrototypeHtml?: string;
 }
 
 export default function PromptExtractionHub({ 
@@ -27,6 +28,7 @@ export default function PromptExtractionHub({
   largeTextMode = false,
   lockedChapters = [],
   updatedChapters,
+  cachedPrototypeHtml,
 }: PromptExtractionHubProps) {
   const navigate = useNavigate();
   const { plan } = useSitePlan();
@@ -43,8 +45,8 @@ export default function PromptExtractionHub({
 
   // 1. Compile 11-Markdown bundle
   const bundle = useMemo(() => {
-    return compileMarkdownBundle(plan, formInputs, lockedChapters);
-  }, [plan, formInputs, lockedChapters]);
+    return compileMarkdownBundle(plan, formInputs, lockedChapters, cachedPrototypeHtml);
+  }, [plan, formInputs, lockedChapters, cachedPrototypeHtml]);
 
   // 2. Docs list with metadata (SSOT)
   const docsList = useMemo(() => {
@@ -65,8 +67,8 @@ export default function PromptExtractionHub({
 
   // Golden Prompt for Cursor / Claude Code / Windsurf (Prototype-as-Spec 1:1 reverse engineering)
   const goldenPromptText = useMemo(() => {
-    return generatePrototypePrompt(plan, formInputs, lockedChapters);
-  }, [plan, formInputs, lockedChapters]);
+    return generatePrototypePrompt(plan, formInputs, lockedChapters, Boolean(cachedPrototypeHtml));
+  }, [plan, formInputs, lockedChapters, cachedPrototypeHtml]);
 
   // Quick kickoff instruction prompt
   const firstPromptText = useMemo(() => {
@@ -87,7 +89,7 @@ export default function PromptExtractionHub({
     setIsDownloading(true);
     setDownloadError(null);
     try {
-      await downloadBlueprintZip(plan, formInputs, lockedChapters);
+      await downloadBlueprintZip(plan, formInputs, lockedChapters, cachedPrototypeHtml);
       setDownloadDone(true);
       setTimeout(() => setDownloadDone(false), 3000);
     } catch (e: any) {
@@ -151,7 +153,7 @@ export default function PromptExtractionHub({
 
   // Open standalone prototype in new tab safely without window.open
   const handleOpenPrototype = () => {
-    const html = compileStandalonePrototypeHtml(plan, { formInputs });
+    const html = compileStandalonePrototypeHtml(plan, { formInputs, cachedPrototypeHtml });
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -218,6 +220,7 @@ export default function PromptExtractionHub({
             </button>
 
             <button
+              id="dispatch-button"
               type="button"
               onClick={handleDownloadZip}
               disabled={isDownloading}

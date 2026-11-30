@@ -355,9 +355,116 @@ export function stripHtmlToPlainText(html: string): string {
   if (!/<[a-z][\s\S]*>/i.test(html)) {
     return html.trim();
   }
+  const normalizedHtml = html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h[1-6]|li|blockquote|tr)>/gi, '\n')
+    .replace(/<hr\s*\/?>/gi, '\n---\n');
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(normalizedHtml, 'text/html');
+  return (doc.body.textContent || '')
+    .replace(/\u00a0/g, ' ')
+    .split('\n')
+    .map(line => line.trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export function extractProjectTitleFromInput(htmlOrText: string): string {
+  const plain = stripHtmlToPlainText(htmlOrText);
+  if (!plain) return '';
+  const firstLine = plain.split('\n').map(l => l.trim()).find(Boolean) || plain;
+  return (
+    firstLine
+      .replace(/^\d+[.)]\s*(?:서비스\s*명칭|명칭|Service\s*Name|サービス名称|Nama\s*Layanan)\s*[:：-]?\s*/i, '')
+      .trim() || firstLine
+  );
+}
+
+function serializeInlineMarkdown(node: ChildNode): string {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent || '';
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return '';
+  const el = node as HTMLElement;
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'br') return '\n';
+  const inner = Array.from(el.childNodes).map(serializeInlineMarkdown).join('');
+  if (tag === 'strong' || tag === 'b') return inner.trim() ? `**${inner.trim()}**` : '';
+  if (tag === 'em' || tag === 'i') return inner.trim() ? `*${inner.trim()}*` : '';
+  if (tag === 'code') return inner.trim() ? `\`${inner.trim()}\`` : '';
+  if (tag === 'a') {
+    const href = el.getAttribute('href');
+    return href ? `[${inner}](${href})` : inner;
+  }
+  return inner;
+}
+
+export function htmlToCleanMarkdown(html: string): string {
+  if (!html) return '';
+  if (!/<[a-z][\s\S]*>/i.test(html)) {
+    return html.trim();
+  }
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, 'text/html');
-  return (doc.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+  const blocks: string[] = [];
+
+  const processNode = (node: ChildNode) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = (node.textContent || '').trim();
+      if (text) blocks.push(text);
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const el = node as HTMLElement;
+    const tag = el.tagName.toLowerCase();
+
+    if (/^h[1-6]$/.test(tag)) {
+      const level = Number(tag.slice(1));
+      const text = serializeInlineMarkdown(el).trim();
+      if (text) blocks.push(`${'#'.repeat(level)} ${text}`);
+    } else if (tag === 'ul') {
+      const items = Array.from(el.children)
+        .filter(c => c.tagName.toLowerCase() === 'li')
+        .map(li => `- ${serializeInlineMarkdown(li).replace(/\n+/g, ' ').trim()}`)
+        .filter(line => line.length > 2);
+      if (items.length > 0) blocks.push(items.join('\n'));
+    } else if (tag === 'ol') {
+      const items = Array.from(el.children)
+        .filter(c => c.tagName.toLowerCase() === 'li')
+        .map((li, idx) => `${idx + 1}. ${serializeInlineMarkdown(li).replace(/\n+/g, ' ').trim()}`)
+        .filter(Boolean);
+      if (items.length > 0) blocks.push(items.join('\n'));
+    } else if (tag === 'blockquote') {
+      const text = serializeInlineMarkdown(el).trim();
+      if (text) blocks.push(text.split('\n').map(l => `> ${l}`).join('\n'));
+    } else if (tag === 'hr') {
+      blocks.push('---');
+    } else if (tag === 'pre') {
+      const codeText = (el.textContent || '').trim();
+      if (codeText) blocks.push(`\`\`\`\n${codeText}\n\`\`\``);
+    } else if (tag === 'table') {
+      const rows = Array.from(el.querySelectorAll('tr'));
+      const mdRows: string[] = [];
+      rows.forEach((tr, rowIdx) => {
+        const cells = Array.from(tr.children)
+          .filter(c => c.tagName.toLowerCase() === 'th' || c.tagName.toLowerCase() === 'td')
+          .map(cell => serializeInlineMarkdown(cell).replace(/\n+/g, ' ').replace(/\|/g, '\\|').trim());
+        if (cells.length === 0) return;
+        mdRows.push(`| ${cells.join(' | ')} |`);
+        if (rowIdx === 0) {
+          mdRows.push(`| ${cells.map(() => '---').join(' | ')} |`);
+        }
+      });
+      if (mdRows.length > 0) blocks.push(mdRows.join('\n'));
+    } else {
+      const text = serializeInlineMarkdown(el).trim();
+      if (text) blocks.push(text);
+    }
+  };
+
+  Array.from(doc.body.childNodes).forEach(processNode);
+  return blocks.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function escapeHtml(raw: string): string {
@@ -379,8 +486,14 @@ function applyInlineFormatting(line: string): string {
  * into valid HTML blocks for TiptapThinkingCanvas.
  */
 export function markdownOrTextToHtml(input: string): string {
-  const trimmed = input.trim();
+  let trimmed = input.trim();
   if (!trimmed) return '';
+
+  // Unwrap accidental outer ```markdown ... ``` fence returned by an LLM
+  const outerFence = trimmed.match(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i);
+  if (outerFence) {
+    trimmed = outerFence[1].trim();
+  }
 
   // If the output is already HTML block markup, return directly
   if (/^\s*<(p|h[1-6]|ul|ol|blockquote|table|div)\b/i.test(trimmed)) {
@@ -403,10 +516,48 @@ export function markdownOrTextToHtml(input: string): string {
     }
   };
 
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
+  const parsePipeRow = (rowLine: string): string[] => {
+    let clean = rowLine.trim();
+    if (clean.startsWith('|')) clean = clean.slice(1);
+    if (clean.endsWith('|')) clean = clean.slice(0, -1);
+    return clean.split('|').map(cell => cell.trim());
+  };
+
+  const isTableSeparatorRow = (rowLine: string): boolean => {
+    const t = rowLine.trim();
+    if (!t.includes('|')) return false;
+    const cells = parsePipeRow(t);
+    return cells.length > 0 && cells.every(c => /^:?-{2,}:?$/.test(c));
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
     if (!line) {
       closeLists();
+      continue;
+    }
+
+    // Detect Markdown Table block: header row + separator row (+ 0 or more body rows)
+    if (line.includes('|') && i + 1 < lines.length && isTableSeparatorRow(lines[i + 1])) {
+      closeLists();
+      const headers = parsePipeRow(line);
+      i += 2; // advance past separator row
+      const bodyRows: string[][] = [];
+      while (i < lines.length) {
+        const nextLine = lines[i].trim();
+        if (!nextLine || !nextLine.includes('|') || isTableSeparatorRow(nextLine)) {
+          i -= 1;
+          break;
+        }
+        bodyRows.push(parsePipeRow(nextLine));
+        i += 1;
+      }
+
+      const theadHtml = `<thead><tr>${headers.map(h => `<th><p>${applyInlineFormatting(h)}</p></th>`).join('')}</tr></thead>`;
+      const tbodyHtml = bodyRows.length > 0
+        ? `<tbody>${bodyRows.map(cols => `<tr>${headers.map((_, colIdx) => `<td><p>${applyInlineFormatting(cols[colIdx] || '')}</p></td>`).join('')}</tr>`).join('')}</tbody>`
+        : '';
+      htmlBlocks.push(`<table>${theadHtml}${tbodyHtml}</table>`);
       continue;
     }
 

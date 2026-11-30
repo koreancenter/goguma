@@ -1,12 +1,14 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Plus, Trash2, CalendarRange, ShieldCheck, Layers } from 'lucide-react';
-import { SitePlan } from '../../types';
+import { SitePlan, FormInputEntity } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
 import RoadmapChart from '../preview/RoadmapChart';
 
 interface RoadmapInteractiveWidgetProps {
   plan: SitePlan;
   setPlan: (plan: SitePlan) => void;
+  formInputs?: Record<string, FormInputEntity>;
   onInputChange: (chapterId: number, sectionKey: string, text: string) => void;
   largeTextMode?: boolean;
 }
@@ -34,6 +36,7 @@ interface ReadinessGate {
 export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> = ({
   plan,
   setPlan,
+  formInputs,
   onInputChange,
   largeTextMode = false,
 }) => {
@@ -456,34 +459,143 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
     [pick]
   );
 
-  const [selectedPresetId, setSelectedPresetId] = useState<string>('web-saas');
-  const [milestones, setMilestones] = useState<MilestoneRow[]>(() => presets[0].milestones);
-  const [gates, setGates] = useState<ReadinessGate[]>(() => [
-    {
-      id: 'g_rfc',
-      label: pick({ ko: '아키텍처 RFC & 스키마 동결 승인', en: 'Architecture RFC & Schema Freeze', ja: '設計RFC＆スキーマ凍結承認', id: 'Persetujuan RFC & Bekukan Skema' }),
-      target: 'M0 Exit Gate',
-      checked: true,
-    },
-    {
-      id: 'g_perf',
-      label: pick({ ko: 'Core Web Vitals / Crash-Free SLA 통과', en: 'Core Web Vitals / Crash-Free SLA', ja: 'Core Web Vitals / Crash-Free SLA', id: 'Core Web Vitals / SLA Crash-Free' }),
-      target: 'LCP < 1.8s · P95 < 200ms',
-      checked: true,
-    },
-    {
-      id: 'g_sec',
-      label: pick({ ko: 'OWASP 보안·RBAC 권한 격리·WCAG AA 검증', en: 'OWASP Security, RBAC & WCAG AA Audit', ja: 'OWASP診断・RBAC権限・WCAG監査', id: 'Audit OWASP, Isolasi RBAC & WCAG AA' }),
-      target: '0 Sev-0/1 Bugs',
-      checked: true,
-    },
-    {
-      id: 'g_canary',
-      label: pick({ ko: 'Feature Flag 카나리 & 60초 자동 롤백 런북', en: 'Canary Feature Flag & 60s Kill-Switch', ja: 'カナリア公開＆60秒自動ロールバック', id: 'Canary Feature Flag & Kill-Switch 60dtk' }),
-      target: '5xx > 0.5% Auto-Revert',
-      checked: true,
-    },
-  ]);
+  const defaultGates = useMemo<ReadinessGate[]>(
+    () => [
+      {
+        id: 'g_rfc',
+        label: pick({ ko: '아키텍처 RFC & 스키마 동결 승인', en: 'Architecture RFC & Schema Freeze', ja: '設計RFC＆スキーマ凍結承認', id: 'Persetujuan RFC & Bekukan Skema' }),
+        target: 'M0 Exit Gate',
+        checked: true,
+      },
+      {
+        id: 'g_perf',
+        label: pick({ ko: 'Core Web Vitals / Crash-Free SLA 통과', en: 'Core Web Vitals / Crash-Free SLA', ja: 'Core Web Vitals / Crash-Free SLA', id: 'Core Web Vitals / SLA Crash-Free' }),
+        target: 'LCP < 1.8s · P95 < 200ms',
+        checked: true,
+      },
+      {
+        id: 'g_sec',
+        label: pick({ ko: 'OWASP 보안·RBAC 권한 격리·WCAG AA 검증', en: 'OWASP Security, RBAC & WCAG AA Audit', ja: 'OWASP診断・RBAC権限・WCAG監査', id: 'Audit OWASP, Isolasi RBAC & WCAG AA' }),
+        target: '0 Sev-0/1 Bugs',
+        checked: true,
+      },
+      {
+        id: 'g_canary',
+        label: pick({ ko: 'Feature Flag 카나리 & 60초 자동 롤백 런북', en: 'Canary Feature Flag & 60s Kill-Switch', ja: 'カナリア公開＆60秒自動ロールバック', id: 'Canary Feature Flag & Kill-Switch 60dtk' }),
+        target: '5xx > 0.5% Auto-Revert',
+        checked: true,
+      },
+    ],
+    [pick]
+  );
+
+  const parseMilestonesFromInput = (rawHtml: string | undefined): MilestoneRow[] | null => {
+    const plain = stripHtmlToPlainText(rawHtml || '');
+    if (!plain) return null;
+
+    // 1. Structured blocks emitted by widget or chapterData placeholder:
+    //    "[M0: Title] (P0 · Category) [1 - 2] {Owner}\n  - Deliverables: ...\n  - Exit Gate: ..."
+    const blocks = plain.split(/\n(?=\[[^\]:]+:)/).map(b => b.trim()).filter(Boolean);
+    const parsed: MilestoneRow[] = [];
+
+    for (const block of blocks) {
+      const headerMatch = block.match(
+        /^\[([^\]:]+):\s*([^\]]+)\]\s*(?:\(([^)]+)\))?\s*(.*?)\s*(?:\[([^\]]+)\])?\s*(?:\{([^}]*)\})?$/m
+      );
+      if (!headerMatch) continue;
+      const phaseCode = headerMatch[1].trim();
+      const title = headerMatch[2].trim();
+      const metaParen = headerMatch[3]?.trim() || '';
+      const inlineDeliverables = headerMatch[4]?.trim() || '';
+      const rangeStr = headerMatch[5]?.trim() || '';
+      const owner = headerMatch[6]?.trim() || 'Eng Lead';
+
+      let priority: 'P0' | 'P1' | 'P2' = 'P0';
+      let category = 'Core';
+      if (metaParen) {
+        if (metaParen.includes('P1')) priority = 'P1';
+        else if (metaParen.includes('P2')) priority = 'P2';
+        const parts = metaParen.split(/[·|]/).map(s => s.trim());
+        category = parts.find(p => !/^P[012]$/.test(p)) || category;
+      }
+
+      const monthNums = rangeStr.match(/\d+/g);
+      const startMonth = monthNums?.[0] ? Math.max(1, Math.min(12, Number(monthNums[0]))) : Math.min(12, parsed.length * 2 + 1);
+      const endMonth = monthNums?.[1] ? Math.max(startMonth, Math.min(12, Number(monthNums[1]))) : Math.min(12, startMonth + 1);
+
+      const delivMatch = block.match(/-\s*Deliverables:\s*(.+)/i);
+      const gateMatch = block.match(/-\s*Exit Gate:\s*(.+)/i);
+
+      parsed.push({
+        id: `ms_hyd_${parsed.length}`,
+        phaseCode,
+        category,
+        title,
+        priority,
+        startMonth,
+        endMonth,
+        owner,
+        deliverables: delivMatch?.[1]?.trim() || inlineDeliverables || '',
+        exitGate: gateMatch?.[1]?.trim() || '',
+      });
+    }
+
+    if (parsed.length > 0) return parsed;
+    return null;
+  };
+
+  const parseGatesFromInput = (rawHtml: string | undefined): ReadinessGate[] | null => {
+    const plain = stripHtmlToPlainText(rawHtml || '');
+    if (!plain) return null;
+
+    const gateRegex = /^-\s*\[([xX ])\]\s*\*{0,2}([^*\n—]+?)\*{0,2}\s*(?:—\s*Target:\s*`?([^`\n]+)`?)?$/gm;
+    const parsed: ReadinessGate[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = gateRegex.exec(plain)) !== null) {
+      parsed.push({
+        id: `g_hyd_${parsed.length}`,
+        label: match[2].trim(),
+        target: match[3]?.trim() || 'Verified',
+        checked: match[1].toLowerCase() === 'x',
+      });
+    }
+    return parsed.length > 0 ? parsed : null;
+  };
+
+  const rawMilestonesInput = formInputs?.['8_milestone_phases']?.userRawInput || '';
+  const rawRolloutInput = formInputs?.['8_rollout_readiness']?.userRawInput || '';
+
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(() => {
+    return parseMilestonesFromInput(rawMilestonesInput) ? 'custom' : 'web-saas';
+  });
+  const [milestones, setMilestones] = useState<MilestoneRow[]>(() => {
+    return parseMilestonesFromInput(rawMilestonesInput) || presets[0].milestones;
+  });
+  const [gates, setGates] = useState<ReadinessGate[]>(() => {
+    return parseGatesFromInput(rawRolloutInput) || defaultGates;
+  });
+
+  const lastEmittedMilestonesRef = useRef<string | null>(null);
+  const lastEmittedRolloutRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (rawMilestonesInput === lastEmittedMilestonesRef.current) return;
+    const parsed = parseMilestonesFromInput(rawMilestonesInput);
+    if (parsed && parsed.length > 0) {
+      setMilestones(parsed);
+      setSelectedPresetId('custom');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawMilestonesInput]);
+
+  useEffect(() => {
+    if (rawRolloutInput === lastEmittedRolloutRef.current) return;
+    const parsed = parseGatesFromInput(rawRolloutInput);
+    if (parsed && parsed.length > 0) {
+      setGates(parsed);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawRolloutInput]);
 
   const buildScheduleString = (rows: MilestoneRow[]): string =>
     rows
@@ -519,6 +631,8 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
       ...nextGates.map((g) => `- [${g.checked ? 'x' : ' '}] **${g.label}** — Target: \`${g.target}\``),
     ].join('\n');
 
+    lastEmittedMilestonesRef.current = phasesMarkdown;
+    lastEmittedRolloutRef.current = readinessMarkdown;
     onInputChange(8, 'milestone_phases', phasesMarkdown);
     onInputChange(8, 'rollout_readiness', readinessMarkdown);
 

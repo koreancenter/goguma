@@ -9,6 +9,8 @@ import {
 } from './businessRulesSerializer';
 import { GOGUMA_CHAPTERS } from './chapterData';
 import { generateExecutionPlaybook } from './executionPlaybook';
+import { stripHtmlToPlainText, htmlToCleanMarkdown } from './documentAttachmentParser';
+import { parseDataColumnsInput, translateColumnsToSchema } from './schemaTranslator';
 
 export interface GogumaMarkdownBundle {
   executionPlaybookMd: string;   // 00_EXECUTION_PLAYBOOK.md
@@ -48,7 +50,8 @@ export interface MarkdownDocInfo {
 export function compileMarkdownBundle(
   plan: SitePlan,
   formInputs?: Record<string, FormInputEntity>,
-  lockedChapters?: number[]
+  lockedChapters?: number[],
+  cachedPrototypeHtml?: string
 ): GogumaMarkdownBundle {
   const isChapLocked = (chapterId: number): boolean => {
     if (lockedChapters?.includes(chapterId)) return true;
@@ -57,9 +60,9 @@ export function compileMarkdownBundle(
     return ch.sections.some(s => Boolean(formInputs[`${chapterId}_${s.key}`]?.isLocked));
   };
 
-  // Helper to extract raw input with fallbacks and wrap locked sections
+  // Helper to extract raw input cleanly (HTML -> Markdown) with fallbacks and wrap locked sections
   const getRaw = (key: string, fallback: string = ''): string => {
-    const val = formInputs?.[key]?.userRawInput?.trim();
+    const val = htmlToCleanMarkdown(formInputs?.[key]?.userRawInput || '');
     const text = val || fallback;
     const [chStr, ...rest] = key.split('_');
     const chId = Number(chStr);
@@ -70,7 +73,10 @@ export function compileMarkdownBundle(
     return text;
   };
 
-  const projectName = plan.metadata?.projectName?.trim() || formInputs?.['1_project_name']?.userRawInput?.trim() || '모던 웹 서비스 기획서';
+  const projectName =
+    stripHtmlToPlainText(plan.metadata?.projectName || '') ||
+    stripHtmlToPlainText(formInputs?.['1_project_name']?.userRawInput || '') ||
+    '모던 웹 서비스 기획서';
   const platform = plan.metadata?.platform === 'APP' ? 'APP' : 'WEB';
   const appProfile = plan.metadata?.appProfile;
   const appFormLabelMap: Record<string, string> = {
@@ -89,19 +95,29 @@ export function compileMarkdownBundle(
   const resolvedAppForm = appProfile?.formType ? appFormLabelMap[appProfile.formType] || `${platform} Application` : `${platform} Application`;
   const resolvedPwa = appProfile?.pwaSupport ? pwaLabelMap[appProfile.pwaSupport] : '미적용';
   const resolvedTargets = appProfile?.targetDevices?.length ? appProfile.targetDevices.join(', ') : 'desktop, mobile';
-  const themeColor = plan.design?.themeColor || '#050505';
-  const accentColor = plan.design?.accentColor || '#FFFFFF';
+  const themeColor = plan.design?.themeColor || '#2563EB';
+  const accentColor = plan.design?.accentColor || '#38BDF8';
+  const bodyTextColor = plan.design?.bodyTextColor || '#F0F3F6';
+  const designAesthetic = plan.design?.aesthetic || 'Sumi Black & Sapphire Blue';
+  const isPorcelainLight =
+    designAesthetic.toLowerCase().includes('porcelain') ||
+    bodyTextColor.toLowerCase() === '#0f172a' ||
+    bodyTextColor.toLowerCase() === '#111111';
+  const canvasHex = isPorcelainLight ? '#F8FAFC' : designAesthetic.toLowerCase().includes('obsidian') ? '#07080B' : designAesthetic.toLowerCase().includes('midnight') ? '#0E1217' : '#0B0C10';
+  const surfaceHex = isPorcelainLight ? '#FFFFFF' : '#111318';
+  const borderToken = isPorcelainLight ? '#E2E8F0' : 'rgba(255, 255, 255, 0.08)';
+  const mutedTextHex = isPorcelainLight ? '#64748B' : '#94A3B8';
 
   // Ch 1 Inputs
   const projectNameRaw = getRaw('1_project_name', `${projectName} - 프로덕션 웹 애플리케이션 아키텍처 기획서`);
-  const problemBackground = getRaw('1_problem_background', plan.metadata?.projectOverview?.purpose || '고성능 반응형 웹 서비스 구축을 위한 요구사항을 명확히 정의하고, 엔지니어링 팀의 생산성을 극대화합니다.');
+  const problemBackground = getRaw('1_problem_background', stripHtmlToPlainText(plan.metadata?.projectOverview?.purpose || '') || '고성능 반응형 웹 서비스 구축을 위한 요구사항을 명확히 정의하고, 엔지니어링 팀의 생산성을 극대화합니다.');
   const appPlatformSummary = getRaw(
     '1_app_platform',
     `- **애플리케이션 형태**: ${resolvedAppForm}\n- **핵심 플랫폼 축**: ${platform}\n- **PWA 지원 여부**: ${resolvedPwa}\n- **지원 타깃 기기**: ${resolvedTargets}`
   );
 
   // Ch 2 Inputs
-  const targetPersona = getRaw('2_target_persona', plan.metadata?.projectOverview?.target || '데스크톱 및 모바일 웹 환경에서 웹 서비스를 이용하는 실무 사용자와 관리자');
+  const targetPersona = getRaw('2_target_persona', stripHtmlToPlainText(plan.metadata?.projectOverview?.target || '') || '데스크톱 및 모바일 웹 환경에서 웹 서비스를 이용하는 실무 사용자와 관리자');
   const userProblems = getRaw('2_user_problems', '1. 복잡한 인터페이스로 인한 조작 비효율\n2. 느린 반응 속도 및 데이터 로딩 병목\n3. 체계적인 권한 제어 및 실시간 상태 동기화 부재');
 
   // Ch 3 Inputs
@@ -109,9 +125,12 @@ export function compileMarkdownBundle(
   const happyPath = getRaw('3_happy_path', '접속 ➔ 인증 로그인 ➔ 메인 대시보드 진입 ➔ 데이터 작업 수행 ➔ 실시간 상태 반영 및 결과 확인');
 
   // Ch 4 Inputs
-  const dataColumnsRawPlain = formInputs?.['4_data_columns']?.userRawInput?.trim() || 'id, title, status, ownerId, metadata, createdAt';
-  const rawCols = dataColumnsRawPlain.split(/[,;\n]+/).map(c => c.trim()).filter(Boolean);
+  const rawCols = parseDataColumnsInput(formInputs?.['4_data_columns']?.userRawInput || '');
   const dataColumns = rawCols.length > 0 ? rawCols : ['id', 'title', 'status', 'ownerId', 'createdAt'];
+  const translatedFields = translateColumnsToSchema(dataColumns, {
+    reservedCamelKeys: ['id', 'createdAt', 'updatedAt', 'status', 'metadata'],
+    reservedSnakeKeys: ['id', 'created_at', 'updated_at', 'status', 'metadata'],
+  });
   const ch4StructuredRules = serializeSectionBusinessRulesToMarkdown(4, 'business_rules', formInputs, lockedChapters);
   const businessRulesProse = getRaw('4_business_rules', '');
   const businessRules = [
@@ -125,7 +144,7 @@ export function compileMarkdownBundle(
   const domainRuleAssertionsMd = serializeBusinessRulesToTestAssertions(formInputs, lockedChapters);
 
   // Ch 5 Inputs
-  const brandMood = getRaw('5_brand_mood', 'Luxury Monochrome: 칠흑의 딥 오닉스(#050505) + 고대비 순백(#FFFFFF) 미니멀리즘');
+  const brandMood = getRaw('5_brand_mood', `${designAesthetic}: Canvas(${canvasHex}) + Primary(${themeColor}) + Accent(${accentColor})`);
   const uiTone = getRaw('5_ui_tone', '시스템 산세리프 및 모노스페이스 타이포그래피, 8px 그리드 시스템, 0ms 인터랙션 피드백');
 
   // Ch 6 Inputs
@@ -140,8 +159,19 @@ export function compileMarkdownBundle(
   const pagesSummary = isChapLocked(6) ? wrapImmutableConstraint(pagesSummaryRaw) : pagesSummaryRaw;
   const navHierarchy = getRaw('6_nav_hierarchy', '글로벌 상단 바 ➔ 좌측 사이드바 내비게이션 ➔ 메인 컨텐츠 영역 ➔ 모달/드로어 상세 뷰');
 
-  // Ch 7 Inputs
-  const stackRequirements = getRaw('7_stack_requirements', 'React 19 + TypeScript + Tailwind CSS, Vite 번들러, RESTful API / GraphQL, Cloud Run 배포');
+  // Ch 7 Inputs & Dynamic Architecture Constitution Profile
+  const customStackPlain = stripHtmlToPlainText(formInputs?.['7_stack_requirements']?.userRawInput || '');
+  const formType = appProfile?.formType || (platform === 'APP' ? 'mobile_hybrid' : 'web_responsive');
+  const pwaSupport = appProfile?.pwaSupport || 'none';
+  const archProfile = resolveArchitectureProfile({
+    formType,
+    pwaSupport,
+    resolvedAppForm,
+    resolvedTargets,
+    customStackPlain,
+  });
+
+  const stackRequirements = getRaw('7_stack_requirements', `${archProfile.uiStack}, ${archProfile.buildTool}, ${archProfile.stateArch}`);
   const dataSovereignty = getRaw('7_data_sovereignty', '전송 구간 TLS 암호화, 안전한 세션 토큰 보관, 불필요한 서드파티 텔레메트리 스크립트 차단');
 
   // Ch 8 Inputs (Big-Tech Product & Engineering Roadmap)
@@ -167,7 +197,7 @@ export function compileMarkdownBundle(
   );
 
   // Ch 9 Inputs (with fallback to legacy 8_verification_checklist key)
-  const legacyVerificationRaw = formInputs?.['8_verification_checklist']?.userRawInput?.trim() || '';
+  const legacyVerificationRaw = htmlToCleanMarkdown(formInputs?.['8_verification_checklist']?.userRawInput || '');
   const verificationChecklist = getRaw(
     '9_verification_checklist',
     legacyVerificationRaw ||
@@ -270,28 +300,29 @@ ${happyPath}
   // --------------------------------------------------------------------------
   const designMd = `# ${projectName} - 디자인 시스템 및 UI 가이드라인 (03_DESIGN.md)
 
-> **디자인 원칙**: 하이엔드 럭셔리 미니멀리즘(Luxury Black & White), 고대비 타이포그래피, 8px 그리드 시스템, 불필요한 장식 배제.
+> **디자인 원칙**: ${designAesthetic}, 고대비 타이포그래피, 8px 그리드 시스템, 1px 헤어라인 및 불필요한 장식 배제.
 
 ---
 
-## 1. 컬러 팔레트 (Color Tokens - High Contrast & Monochrome)
-- **캔버스 배경 (Canvas Background)**: \`#050505\` (딥 오닉스)
-- **서브 패널 배경 (Surface Secondary)**: \`#0A0A0A\` / \`#0D0D0D\`
-- **카드 및 인풋 배경 (Input & Card Background)**: \`#111111\` / \`#141414\`
-- **경계선 토큰 (Borders & Dividers)**: \`rgba(255, 255, 255, 0.1)\` / \`rgba(255, 255, 255, 0.15)\`
-- **주 텍스트 (Primary Text)**: \`#FFFFFF\` (순백 고대비)
-- **보조 텍스트 (Muted Text)**: \`#A1A1AA\` (뉴트럴 그레이)
-- **포커스 링 (Focus Ring)**: \`rgba(255, 255, 255, 0.3)\`
+## 1. 컬러 팔레트 (Color Tokens - ${isPorcelainLight ? 'Porcelain Light Mode' : 'Quiet Luxury Dark Mode'})
+- **캔버스 배경 (Canvas Background)**: \`${canvasHex}\`
+- **서브 패널 및 카드 배경 (Surface / Card)**: \`${surfaceHex}\`
+- **브랜드 주조색 (Primary Color)**: \`${themeColor}\`
+- **보조 악센트 (Accent Color)**: \`${accentColor}\`
+- **경계선 토큰 (Borders & Dividers)**: \`${borderToken}\`
+- **주 텍스트 (Primary Text)**: \`${bodyTextColor}\`
+- **보조 텍스트 (Muted Text)**: \`${mutedTextHex}\`
 
 ## 2. 타이포그래피 (Typography System)
-- **헤딩 (Headings)**: \`font-sans font-bold tracking-tight\` (명확하고 정돈된 스위스 스타일 위계)
-- **본문 (Body Text)**: \`font-sans text-sm sm:text-base leading-relaxed text-neutral-300\`
+- **헤딩 (Headings)**: \`DM Sans & SUIT Variable Bold/SemiBold\`, \`tracking-tight\`
+- **본문 (Body Text)**: \`font-sans text-sm sm:text-base leading-relaxed\`
 - **코드 및 기술 데이터 (Technical Data)**: \`JetBrains Mono / monospace\`, \`text-xs sm:text-sm\`
-- **입력창 규격**: 불필요한 장식 테두리 대신 절제된 단색 보더와 즉각적인 포커스 피드백
+- **입력창 규격**: 불필요한 장식 테두리 대신 절제된 단색 보더(\`${borderToken}\`)와 즉각적인 포커스 피드백(\`${themeColor}\`)
 
 ## 3. 터치 및 인터랙션 규격 (Interaction Metrics)
-- **주요 액션 버튼**: \`h-10 px-5 text-sm font-semibold rounded-[2px]\`
-- **모달 및 드로어**: \`backdrop-blur-md bg-[#0D0D0D]/95 border border-white/10\`
+- **레이아웃 모드**: \`${plan.design?.layout || 'standard'}\`
+- **주요 액션 버튼**: \`h-10 px-5 text-sm font-semibold rounded-[2px]\` (\`${themeColor}\`)
+- **모달 및 드로어**: \`backdrop-blur-md bg-[${surfaceHex}]/95 border border-[${borderToken}]\`
 - **전환 애니메이션**: 과도한 바운스 효과 배제, 150ms 쾌속 페이드/슬라이드
 
 ## 4. 브랜드 무드 및 UI 톤앤매너 (Chapter 05 Spec)
@@ -311,7 +342,7 @@ ${uiTone}
   // --------------------------------------------------------------------------
   const specMd = `# ${projectName} - 시스템 기능 사양서 (04_SPEC.md)
 
-> **시스템 아키텍처**: 모던 웹 애플리케이션 / 반응형 SPA & SSR 호환 아키텍처
+> **시스템 아키텍처**: ${archProfile.systemArchSummary}
 
 ---
 
@@ -329,16 +360,16 @@ ${keyFeatures}
 ---
 
 ## 3. 성능 및 반응성 SLA (Performance SLA)
-1. **페이지 전환 지연**: 50ms 미만 (부드러운 클라이언트 라우팅)
+1. **화면 전환 지연**: 50ms 미만 (즉각적인 내비게이션 응답)
 2. **입력 반응 지연**: 16ms (60fps 유지)
-3. **초기 로딩 속도**: First Contentful Paint (FCP) 0.8초 이내
-4. **반응형 뷰포트**: 320px 모바일 뷰부터 2560px 4K 울트라와이드 디스플레이까지 완벽 대응
+3. **초기 로딩 속도**: 초기 진입 후 0.8초 이내 핵심 콘텐츠 표시
+4. **지원 타깃 환경**: ${resolvedAppForm} (${resolvedTargets}) 기준 뷰포트 및 기기 호환
 
 ---
 
 ## 4. 프로토타입 시각 기준 (Prototype-as-Spec Protocol)
 - 프로젝트 루트 디렉터리의 \`prototype.html\`은 화면 구조와 인터랙션의 시각적 기준점입니다.
-- 개발팀과 AI 에이전트는 \`prototype.html\`에 정의된 화면 컴포넌트 계층, 화면 전환 구조를 React + TypeScript 코드로 1:1 충실히 변환하여 구현합니다.${allDomainRulesMd ? `
+- 개발팀과 AI 에이전트는 \`prototype.html\`에 정의된 화면 컴포넌트 계층, 화면 전환 구조를 ${archProfile.targetPlatformCode} 코드로 1:1 충실히 변환하여 구현합니다.${allDomainRulesMd ? `
 
 ---
 
@@ -351,26 +382,27 @@ ${allDomainRulesMd}` : ''}
   // --------------------------------------------------------------------------
   const archConstitutionMd = `# ${projectName} - 시스템 아키텍처 헌법 (05_ARCH_CONSTITUTION.md)
 
-> **원칙**: 견고하고 확장 가능한 프로덕션 웹 코드베이스를 위한 불변의 기술 원칙
+> **원칙**: ${resolvedAppForm} 기반 프로덕션 코드베이스를 위한 불변의 기술 원칙
 
 ---
 
 ## 1. 기술 스택 규약 (Immutable Tech Stack)
-- **프론트엔드**: React 19 + TypeScript + Tailwind CSS
-- **빌드 도구**: Vite
-- **아이콘 시스템**: Lucide React
-- **상태 관리**: 리액트 내장 훅 및 모듈형 컨텍스트 기반 구조
+- **애플리케이션 형태**: ${resolvedAppForm} (${platform})${customStackPlain ? `\n- **사용자 확정 스택 (Chapter 07)**: ${customStackPlain.replace(/\n+/g, ' · ')}` : ''}
+- **UI 프레임워크**: ${archProfile.uiStack}
+- **빌드 · 패키징 도구**: ${archProfile.buildTool}
+- **아이콘 시스템**: ${archProfile.iconSystem}
+- **상태 관리**: ${archProfile.stateArch}
 
 ---
 
 ## 2. 엄격한 엔지니어링 제약 조건 (Engineering Constraints)
 1. **불필요한 무거운 의존성 추가 금지**:
-   - 무거운 글로벌 상태 라이브러리 남발 금지 (React 기본 상태 훅 우선).
-   - 네이티브 Fetch API를 사용하며 불필요한 HTTP 래퍼 설치 지양.
+   - 승인되지 않은 무거운 전역 상태 라이브러리 남발 금지 (${archProfile.stateArch} 우선).
+   - ${archProfile.httpRule}.
 2. **엄격한 타입 안전성**:
-   - \`any\` 타입 사용 금지, 모든 엔터티와 API 응답에 대해 엄격한 인터페이스 정의.
+   - \`any\` 타입 사용 금지, 모든 엔터티와 API 응답에 대해 엄격한 인터페이스/스키마 정의.
 3. **디자인 무결성**:
-   - \`03_DESIGN.md\`의 럭셔리 모노크롬 테마와 고대비 규약을 준수할 것.
+   - \`03_DESIGN.md\`의 **${designAesthetic}** 테마(\`${canvasHex}\` / \`${themeColor}\` / \`${accentColor}\`)와 고대비 규약을 준수할 것.
 `;
 
   // --------------------------------------------------------------------------
@@ -378,7 +410,7 @@ ${allDomainRulesMd}` : ''}
   // --------------------------------------------------------------------------
   const dataSchemaMd = `# ${projectName} - 데이터 모델 및 API 스키마 (06_DATA_SCHEMA.md)
 
-> **목적**: 웹 서비스 엔터티 모델 및 TypeScript 인터페이스 규약
+> **목적**: 서비스 엔터티 모델 및 TypeScript 인터페이스 규약
 
 ---
 
@@ -400,7 +432,7 @@ export interface MainResourceEntity {
   status: EntityStatus;     // 상태
   
   // 도메인 리소스 필드
-${dataColumns.map(col => `  ${translateColumnToProp(col)}: string;        // ${col}`).join('\n')}
+${translatedFields.map(f => `  ${f.camelCase}${f.isRequired ? '' : '?'}: ${f.tsType}; // ${f.label} (${f.snakeCase})`).join('\n')}
   
   metadata?: Record<string, unknown>; // 확장 메타데이터
 }
@@ -510,8 +542,8 @@ npm run build
 
 ## 1. 에이전트의 핵심 임무
 1. **사양서 기반 구현**: \`docs/\` 폴더의 사양서 11종을 기준으로 정확한 컴포넌트와 비즈니스 로직을 구현한다.
-2. **아키텍처 불변성 준수**: \`05_ARCH_CONSTITUTION.md\`의 기술 스택 원칙을 엄격히 준수한다.
-3. **디자인 시스템 가디언**: \`03_DESIGN.md\`의 럭셔리 모노크롬 톤앤매너와 고대비 규약을 절대 해치지 않는다.
+2. **아키텍처 불변성 준수**: \`05_ARCH_CONSTITUTION.md\`의 **${resolvedAppForm}** 기술 스택(${archProfile.targetPlatformCode}) 원칙을 엄격히 준수한다.
+3. **디자인 시스템 가디언**: \`03_DESIGN.md\`의 **${designAesthetic}** 톤앤매너와 고대비 규약을 절대 해치지 않는다.
 
 ---
 
@@ -530,17 +562,17 @@ ${allDomainRulesMd}` : ''}
   // --------------------------------------------------------------------------
   const systemInstructionsMd = `# [SYSTEM INSTRUCTION] - ${projectName} 개발 프롬프트 (11_system-instructions.md)
 
-당신은 '${projectName}' 웹 서비스를 구현하는 수석 소프트웨어 엔지니어입니다.
+당신은 '${projectName}' (${resolvedAppForm}) 서비스를 구현하는 수석 소프트웨어 엔지니어입니다.
 
 ## 📌 절대 준수 규칙 (CRITICAL)
 1. **문서 기반 개발 (Spec-Driven)**: 
    - \`docs/01_proposal.md\`부터 \`docs/10_agent.md\`까지의 사양서 11종을 기준으로 개발을 진행하십시오.
 2. **기술 스택 통제**:
-   - React 19 + TypeScript + Tailwind CSS를 사용하며, 승인되지 않은 외부 라이브러리를 임의 설치하지 마십시오.
+   - ${customStackPlain ? `${customStackPlain.replace(/\n+/g, ' · ')} (${archProfile.uiStack})` : archProfile.uiStack} 규약을 따르며, 승인되지 않은 외부 라이브러리를 임의 설치하지 마십시오.
 3. **디자인 규약 준수**:
-   - \`docs/03_DESIGN.md\`에 정의된 모노크롬 딥 오닉스(#050505) 테마와 고대비 UI를 적용하십시오.
+   - \`docs/03_DESIGN.md\`에 정의된 ${designAesthetic} (Canvas \`${canvasHex}\`, Primary \`${themeColor}\`, Accent \`${accentColor}\`, Text \`${bodyTextColor}\`) 테마와 고대비 UI를 적용하십시오.
 4. **타입 안전성**:
-   - 엄격한 TypeScript 인터페이스를 유지하고 \`any\` 타입을 배제하십시오.${allDomainRulesMd ? `
+   - 엄격한 타입 및 스키마 인터페이스를 유지하고 \`any\` 타입을 배제하십시오.${allDomainRulesMd ? `
 
 ## 🔒 Domain Rules & Constraints (Mandatory Invariants)
 ${allDomainRulesMd}` : ''}
@@ -552,13 +584,14 @@ ${allDomainRulesMd}` : ''}
   // 12. .cursorrules, .clinerules, CLAUDE.md & README.md
   // --------------------------------------------------------------------------
   const cursorrules = `# Cursor Rules for ${projectName}
-# Web Development Architecture & Specifications (Archival Paper & Sumuk Ink)
+# ${resolvedAppForm} Architecture & Specifications (${designAesthetic})
 
 - Ground Truth: Use prototype.html as the primary visual, navigational, and structural reference.
 - Specification First: Always read the docs/ folder before modifying code (specifically 03_DESIGN.md, 04_SPEC.md, 05_ARCH_CONSTITUTION.md, 06_DATA_SCHEMA.md).
-- Strict Design System: Follow the Archival Paper & Sumuk Ink palette (Canvas #FAF8F5, Surface #F3EFEA, Card #FCFBF9, Hairline #E5E0D8, Ink #191816, Accent #23392D).
-- Zero Dependency Slop: Do NOT install heavy unapproved third-party libraries (Redux, Axios, etc.). Use native fetch, React 19 hooks, and Lucide icons.
-- Strict Type Safety: Maintain clean, modular, and strictly typed TypeScript with zero any types.${allDomainRulesMd ? `
+- Target Stack: ${customStackPlain ? customStackPlain.replace(/\n+/g, ' / ') : archProfile.uiStack}.
+- Strict Design System: Follow the ${designAesthetic} palette (Canvas ${canvasHex}, Surface ${surfaceHex}, Border ${borderToken}, Ink ${bodyTextColor}, Primary ${themeColor}, Accent ${accentColor}).
+- Zero Dependency Slop: Do NOT install heavy unapproved third-party libraries (Redux, Axios, etc.). Use ${archProfile.agentNoSlopStack}.
+- Strict Type Safety: Maintain clean, modular, and strictly typed code with zero any types.${allDomainRulesMd ? `
 
 ## Domain Rules & Constraints
 ${allDomainRulesMd}` : ''}
@@ -574,7 +607,7 @@ ${allDomainRulesMd}` : ''}
    - \`docs/05_ARCH_CONSTITUTION.md\` (Engineering stack and constraints)
    - \`docs/06_DATA_SCHEMA.md\` (Data models and validation rules)
 2. **Visual SSOT**: \`prototype.html\` is the interactive reference. Reverse engineer its components 1:1.
-3. **Design System**: Archival Paper & Sumuk Ink (Warm paper #FAF8F5, hairline borders #E5E0D8, sumuk ink #191816, deep green #23392D).
+3. **Design System**: ${designAesthetic} (Canvas ${canvasHex}, Surface ${surfaceHex}, Ink ${bodyTextColor}, Primary ${themeColor}, Accent ${accentColor}).
 4. **Clean Code**: TypeScript strict mode, functional components, zero console errors.${allDomainRulesMd ? `
 
 ## Domain Rules & Constraints
@@ -612,7 +645,10 @@ ${allDomainRulesMd}` : ''}
   // --------------------------------------------------------------------------
   // 13. prototype.html & 00_EXECUTION_PLAYBOOK.md
   // --------------------------------------------------------------------------
-  const prototypeHtml = compileStandalonePrototypeHtml(plan, { formInputs });
+  const prototypeHtml = compileStandalonePrototypeHtml(plan, {
+    formInputs,
+    cachedPrototypeHtml,
+  });
   const executionPlaybookMd = generateExecutionPlaybook({
     plan,
     formInputs,
@@ -779,19 +815,90 @@ export function getMarkdownDocsList(bundle: GogumaMarkdownBundle): MarkdownDocIn
   ];
 }
 
-function translateColumnToProp(columnName: string): string {
-  const c = columnName.trim().toLowerCase();
-  if (c.includes('id') || c.includes('아이디') || c.includes('식별')) return 'id';
-  if (c.includes('제목') || c.includes('명칭') || c.includes('title')) return 'title';
-  if (c.includes('이름') || c.includes('성명') || c.includes('name')) return 'name';
-  if (c.includes('이메일') || c.includes('email')) return 'email';
-  if (c.includes('연락처') || c.includes('전화') || c.includes('phone')) return 'phone';
-  if (c.includes('상태') || c.includes('status')) return 'status';
-  if (c.includes('권한') || c.includes('role')) return 'role';
-  if (c.includes('카테고리') || c.includes('분류')) return 'category';
-  if (c.includes('금액') || c.includes('가격') || c.includes('price')) return 'price';
-  if (c.includes('설명') || c.includes('description')) return 'description';
-  if (c.includes('메타') || c.includes('metadata')) return 'metadata';
-  if (c.includes('일시') || c.includes('생성일') || c.includes('date')) return 'createdAt';
-  return 'fieldValue';
+interface ArchitectureProfileInput {
+  formType: string;
+  pwaSupport: string;
+  resolvedAppForm: string;
+  resolvedTargets: string;
+  customStackPlain: string;
+}
+
+function resolveArchitectureProfile({
+  formType,
+  pwaSupport,
+  resolvedAppForm,
+  resolvedTargets,
+  customStackPlain,
+}: ArchitectureProfileInput) {
+  const customFirstLine = customStackPlain.split('\n')[0]?.trim() || '';
+
+  switch (formType) {
+    case 'mobile_native':
+      return {
+        systemArchSummary: `네이티브 모바일 애플리케이션 (${resolvedTargets})`,
+        uiStack: customFirstLine || 'Swift / SwiftUI (iOS) · Kotlin / Jetpack Compose (Android)',
+        buildTool: 'Xcode / Gradle (Fastlane CI/CD)',
+        iconSystem: 'SF Symbols (iOS) & Material Symbols (Android)',
+        stateArch: '단방향 상태 아키텍처 (SwiftUI @Observable / Android ViewModel + StateFlow)',
+        httpRule: '네이티브 URLSession / Ktor 클라이언트 우선 사용 (불필요한 무거운 서드파티 래퍼 설치 지양)',
+        targetPlatformCode: '네이티브 모바일 (Swift / Kotlin)',
+        agentNoSlopStack: 'native platform SDKs, typed state stores, and system icons',
+      };
+    case 'mobile_hybrid':
+      return {
+        systemArchSummary: `크로스플랫폼 모바일 앱 (iOS & Android · ${pwaSupport === 'offline_first' ? '오프라인 우선 로컬 스토리지' : '네이티브 브릿지'})`,
+        uiStack: customFirstLine || 'React Native (Expo) + TypeScript 또는 Capacitor + React',
+        buildTool: 'Expo EAS / Vite + Capacitor',
+        iconSystem: 'Lucide React Native / Lucide Icons',
+        stateArch: '모듈형 훅/컨텍스트 + 로컬 영속 스토리지 (MMKV / IndexedDB)',
+        httpRule: '네이티브 Fetch API 기반 타입 안전 클라이언트 (불필요한 무거운 HTTP 래퍼 설치 지양)',
+        targetPlatformCode: '크로스플랫폼 모바일 (TypeScript)',
+        agentNoSlopStack: 'native fetch, modular TypeScript hooks, and cross-platform primitives',
+      };
+    case 'desktop_app':
+      return {
+        systemArchSummary: `크로스플랫폼 데스크톱 애플리케이션 (${resolvedTargets} · 로컬 퍼스트)`,
+        uiStack: customFirstLine || 'React 19 + TypeScript + Tailwind CSS (Tauri / Electron 셸)',
+        buildTool: 'Vite + Tauri / Electron Builder',
+        iconSystem: 'Lucide React',
+        stateArch: '로컬 파일/SQLite 영속 상태 + 모듈형 React 컨텍스트',
+        httpRule: '네이티브 Fetch 및 데스크톱 IPC 커맨드 우선 사용',
+        targetPlatformCode: 'Desktop Shell (Tauri/Electron) + TypeScript',
+        agentNoSlopStack: 'native fetch/IPC, React hooks, and Lucide icons',
+      };
+    case 'web_pwa':
+      return {
+        systemArchSummary: `프로그레시브 웹 앱 (${pwaSupport === 'offline_first' ? 'Offline-First Service Worker + IndexedDB' : 'Web Manifest + Responsive SPA'})`,
+        uiStack: customFirstLine || 'React 19 + TypeScript + Tailwind CSS + Web App Manifest / Service Worker',
+        buildTool: 'Vite (vite-plugin-pwa)',
+        iconSystem: 'Lucide React',
+        stateArch: '리액트 훅 + 로컬 영속 스토어(IndexedDB)',
+        httpRule: '네이티브 Fetch API 및 Cache Storage / Background Sync API 우선 사용',
+        targetPlatformCode: 'PWA + React + TypeScript',
+        agentNoSlopStack: 'native fetch, Service Worker cache strategies, React hooks, and Lucide icons',
+      };
+    case 'multi_platform':
+      return {
+        systemArchSummary: `웹 + 모바일 멀티 플랫폼 통합 아키텍처 (${resolvedTargets})`,
+        uiStack: customFirstLine || '공유 TypeScript 코어 + React 웹 / 모바일 클라이언트',
+        buildTool: 'Vite / Monorepo Workspace',
+        iconSystem: 'Lucide Icons',
+        stateArch: '공유 도메인 모델/규칙 계층 + 플랫폼별 얇은 UI 어댑터',
+        httpRule: '네이티브 Fetch API 기반 공유 API 클라이언트 우선 사용',
+        targetPlatformCode: '공유 TypeScript 코어 기반 멀티 플랫폼',
+        agentNoSlopStack: 'shared TypeScript domain modules, native fetch, and Lucide icons',
+      };
+    case 'web_responsive':
+    default:
+      return {
+        systemArchSummary: `모던 웹 애플리케이션 (${resolvedAppForm})`,
+        uiStack: customFirstLine || 'React 19 + TypeScript + Tailwind CSS',
+        buildTool: 'Vite',
+        iconSystem: 'Lucide React',
+        stateArch: '리액트 내장 훅 및 모듈형 컨텍스트 기반 구조',
+        httpRule: '네이티브 Fetch API를 사용하며 불필요한 HTTP 래퍼 설치 지양',
+        targetPlatformCode: 'React + TypeScript + Tailwind CSS',
+        agentNoSlopStack: 'native fetch, React 19 hooks, and Lucide icons',
+      };
+  }
 }

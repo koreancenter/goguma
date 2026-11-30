@@ -152,10 +152,10 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
       `${idx + 1}. [${p.type.toUpperCase()}] ${p.name} (${p.slug})\n   - ${p.script}`
     ).join('\n\n');
 
-    onInputChange(4, 'screen_list', pageListSummary);
+    onInputChange(6, 'pages_structure', pageListSummary);
     onInputChange(
-      4,
-      'interaction_flow',
+      6,
+      'nav_hierarchy',
       pick({
         ko: `내비게이션 패턴: ${patternText}\n총 ${updatedPages.length}개 화면 간 유기적 전환 플로우`,
         en: `Navigation Pattern: ${patternText}\nSeamless transition flow across ${updatedPages.length} screens`,

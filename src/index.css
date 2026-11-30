@@ -445,6 +445,7 @@ samp {
   content: attr(data-placeholder);
   float: left;
   color: var(--theme-ink-muted);
+  white-space: pre-wrap;
   pointer-events: none;
   height: 0;
 }

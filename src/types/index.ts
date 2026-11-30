@@ -271,13 +271,13 @@ export function normalizePlan(p: any): SitePlan {
       ...p.navigation
     },
     deploymentProfile: {
-      mode: 'PRODUCTION',
-      region: 'asia-northeast3',
+      mode: 'DEVELOPMENT',
+      region: '',
       ...p.deploymentProfile,
       infraConfig: {
-        provider: 'GOOGLE_CLOUD_RUN',
-        secretManagement: 'SECRET_MANAGER',
-        budgetLimit: '10',
+        provider: '',
+        secretManagement: '',
+        budgetLimit: '',
         ...p.deploymentProfile?.infraConfig
       },
       adminAudit: {

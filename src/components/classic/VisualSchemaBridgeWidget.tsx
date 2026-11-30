@@ -6,14 +6,17 @@ import {
 } from 'lucide-react';
 import { SitePlan } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { parseDataColumnsInput, translateColumnsToSchema } from '../../lib/schemaTranslator';
 
 export interface SchemaFieldMapping {
   id: string;
   domainName: string;
   fieldName: string;
+  snakeName: string;
   uiComponent: string;
   uiIcon: React.ElementType;
   tsType: string;
+  sqlType: string;
   sampleValue: string;
   validationRule: string;
   isRequired: boolean;
@@ -78,138 +81,135 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
     [pick]
   );
 
-  // Parse raw text input to infer schema fields dynamically
+  // Parse raw text input via SSOT schemaTranslator (no forced fallback sample fields)
   const detectedFields: SchemaFieldMapping[] = useMemo(() => {
-    const defaultTokens = pick({
-      ko: '고객명, 연락처, 예약일시, 예약인원, 상태, 요청메모',
-      en: 'Customer Name, Phone Number, Reservation Date, Guest Count, Status, Request Notes',
-      ja: '顧客名, 連絡先, 予約日時, 予約人数, 状態, 要望メモ',
-      id: 'Nama Pelanggan, Telepon, Tanggal Reservasi, Jumlah Tamu, Status, Catatan Permintaan',
+    const uniqueTokens = parseDataColumnsInput(rawInput).slice(0, 8);
+    if (uniqueTokens.length === 0) return [];
+    const translated = translateColumnsToSchema(uniqueTokens, {
+      reservedCamelKeys: ['id', 'createdAt', 'updatedAt'],
+      reservedSnakeKeys: ['id', 'created_at', 'updated_at'],
     });
-    const textToParse = rawInput.trim() || defaultTokens;
 
-    // Split by commas, newlines, slashes, or bullet points
-    const rawTokens = textToParse
-      .split(/[,;\n/·•\t]+/)
-      .map(t => t.trim().replace(/^[-*0-9.]+\s*/, ''))
-      .filter(t => t.length > 0 && t.length < 30);
-
-    // Dedup and take up to 8 fields
-    const uniqueTokens = Array.from(new Set(rawTokens)).slice(0, 8);
-
-    return uniqueTokens.map((token, index) => {
-      const lower = token.toLowerCase();
-
-      // Heuristic 1: Dates & Timestamps
-      if (lower.includes('일시') || lower.includes('날짜') || lower.includes('시간') || lower.includes('date') || lower.includes('time') || lower.includes('마감') || lower.includes('日時') || lower.includes('期日') || lower.includes('tanggal')) {
-        return {
-          id: `field_${index}`,
-          domainName: token,
-          fieldName: lower.includes('마감') || lower.includes('due') || lower.includes('tenggat') ? 'dueDate' : lower.includes('가입') ? 'joinedAt' : 'scheduledAt',
-          uiComponent: pick({ ko: '날짜/시간 선택기 (DateTime Picker)', en: 'Date/Time Picker', ja: '日時ピッカー (DateTime Picker)', id: 'Pemilih Tanggal/Waktu' }),
-          uiIcon: Calendar,
-          tsType: 'string (ISO8601)',
-          sampleValue: '2026-11-15T14:30:00',
-          validationRule: pick({ ko: '과거 날짜 불가, 유효한 타임스탬프', en: 'Valid ISO8601 timestamp', ja: '有効なタイムスタンプ形式', id: 'Timestamp ISO8601 valid' }),
-          isRequired: true,
-        };
+    return translated.map((field) => {
+      switch (field.uiKind) {
+        case 'datetime':
+          return {
+            id: field.id,
+            domainName: field.label,
+            fieldName: field.camelCase,
+            snakeName: field.snakeCase,
+            uiComponent: pick({ ko: '날짜/시간 선택기 (DateTime Picker)', en: 'Date/Time Picker', ja: '日時ピッカー (DateTime Picker)', id: 'Pemilih Tanggal/Waktu' }),
+            uiIcon: Calendar,
+            tsType: field.tsAnnotatedType,
+            sqlType: field.sqlType,
+            sampleValue: '2026-11-15T14:30:00',
+            validationRule: pick({ ko: '과거 날짜 불가, 유효한 타임스탬프', en: 'Valid ISO8601 timestamp', ja: '有効なタイムスタンプ形式', id: 'Timestamp ISO8601 valid' }),
+            isRequired: field.isRequired,
+          };
+        case 'status':
+          return {
+            id: field.id,
+            domainName: field.label,
+            fieldName: field.camelCase,
+            snakeName: field.snakeCase,
+            uiComponent: pick({ ko: '상태 선택 칩 (Toggle Chips)', en: 'Status Toggle Chips', ja: 'ステータス選択チップ (Toggle Chips)', id: 'Chip Pilihan Status' }),
+            uiIcon: ToggleLeft,
+            tsType: field.tsAnnotatedType,
+            sqlType: field.sqlType,
+            sampleValue: pick({ ko: '확정 (CONFIRMED)', en: 'CONFIRMED', ja: '確定 (CONFIRMED)', id: 'CONFIRMED' }),
+            validationRule: pick({ ko: '허용된 상태 목록 중 단일 선택', en: 'Single select from allowed states', ja: '許可された状態リストから単一選択', id: 'Pilih satu dari status yang diizinkan' }),
+            isRequired: field.isRequired,
+          };
+        case 'currency':
+          return {
+            id: field.id,
+            domainName: field.label,
+            fieldName: field.camelCase,
+            snakeName: field.snakeCase,
+            uiComponent: pick({ ko: '통화 금액 입력기 (Currency Input)', en: 'Currency Input', ja: '通貨金額入力 (Currency Input)', id: 'Input Mata Uang' }),
+            uiIcon: Hash,
+            tsType: field.tsAnnotatedType,
+            sqlType: field.sqlType,
+            sampleValue: pick({ ko: '45,000원', en: '$45.00', ja: '¥4,500', id: 'Rp 450.000' }),
+            validationRule: pick({ ko: '0 이상의 유효한 정수', en: 'Valid integer >= 0', ja: '0以上の有効な整数', id: 'Bilangan bulat >= 0' }),
+            isRequired: field.isRequired,
+          };
+        case 'number':
+          return {
+            id: field.id,
+            domainName: field.label,
+            fieldName: field.camelCase,
+            snakeName: field.snakeCase,
+            uiComponent: pick({ ko: '숫자 카운터 (Number Stepper)', en: 'Number Stepper', ja: '数値ステッパー (Number Stepper)', id: 'Penghitung Angka' }),
+            uiIcon: Hash,
+            tsType: field.tsAnnotatedType,
+            sqlType: field.sqlType,
+            sampleValue: pick({ ko: '2', en: '2', ja: '2', id: '2' }),
+            validationRule: pick({ ko: '0 이상의 유효한 정수', en: 'Valid integer >= 0', ja: '0以上の有効な整数', id: 'Bilangan bulat >= 0' }),
+            isRequired: field.isRequired,
+          };
+        case 'phone':
+          return {
+            id: field.id,
+            domainName: field.label,
+            fieldName: field.camelCase,
+            snakeName: field.snakeCase,
+            uiComponent: pick({ ko: '전화번호 전용 입력기 (Phone Input)', en: 'Phone Input Field', ja: '電話番号入力フィールド', id: 'Kolom Nomor Telepon' }),
+            uiIcon: Phone,
+            tsType: field.tsAnnotatedType,
+            sqlType: field.sqlType,
+            sampleValue: pick({ ko: '010-1234-5678', en: '+1-555-0148', ja: '090-1234-5678', id: '+62-812-3456-7890' }),
+            validationRule: pick({ ko: '유효한 전화번호 형식', en: 'Valid phone number pattern', ja: '有効な電話番号形式', id: 'Format nomor telepon valid' }),
+            isRequired: field.isRequired,
+          };
+        case 'email':
+          return {
+            id: field.id,
+            domainName: field.label,
+            fieldName: field.camelCase,
+            snakeName: field.snakeCase,
+            uiComponent: pick({ ko: '이메일 유효성 입력기 (Email Input)', en: 'Validated Email Input', ja: 'メール入力 (Email Input)', id: 'Input Email Tervalidasi' }),
+            uiIcon: Mail,
+            tsType: field.tsAnnotatedType,
+            sqlType: field.sqlType,
+            sampleValue: 'user@example.com',
+            validationRule: pick({ ko: '이메일 형식(@, 도메인 포함)', en: 'Valid email format', ja: 'メールアドレス形式', id: 'Format email valid' }),
+            isRequired: field.isRequired,
+          };
+        case 'textarea':
+          return {
+            id: field.id,
+            domainName: field.label,
+            fieldName: field.camelCase,
+            snakeName: field.snakeCase,
+            uiComponent: pick({ ko: '장문 서술 박스 (Multiline Textarea)', en: 'Multiline Textarea', ja: '複数行テキストエリア', id: 'Area Teks Multibaris' }),
+            uiIcon: AlignLeft,
+            tsType: field.tsAnnotatedType,
+            sqlType: field.sqlType,
+            sampleValue: pick({ ko: '요청 사항 및 상세 메모', en: 'Additional details & notes', ja: '詳細メモ', id: 'Catatan tambahan' }),
+            validationRule: pick({ ko: '최대 1000자 이하, 선택 입력', en: 'Max 1000 chars, optional', ja: '最大1000文字、任意入力', id: 'Maks 1000 karakter, opsional' }),
+            isRequired: field.isRequired,
+          };
+        case 'text':
+        default: {
+          const isNameField = field.camelCase === 'titleName' || field.camelCase === 'customerName';
+          return {
+            id: field.id,
+            domainName: field.label,
+            fieldName: field.camelCase,
+            snakeName: field.snakeCase,
+            uiComponent: pick({ ko: '단문 텍스트 입력창 (Text Input)', en: 'Single-line Text Input', ja: '一行テキスト入力', id: 'Input Teks Tunggal' }),
+            uiIcon: FileText,
+            tsType: field.tsAnnotatedType,
+            sqlType: field.sqlType,
+            sampleValue: isNameField
+              ? pick({ ko: '김서연', en: 'Alex Kim', ja: '佐藤 健', id: 'Budi Santoso' })
+              : pick({ ko: '등록 데이터', en: 'Sample Record', ja: '登録データ', id: 'Data Entri' }),
+            validationRule: pick({ ko: '1자 이상 필수 입력', en: 'Required, min 1 character', ja: '1文字以上必須', id: 'Wajib diisi, min 1 karakter' }),
+            isRequired: field.isRequired,
+          };
+        }
       }
-
-      // Heuristic 2: Status / State Enums
-      if (lower.includes('상태') || lower.includes('status') || lower.includes('등급') || lower.includes('우선순위') || lower.includes('priority') || lower.includes('단계') || lower.includes('状態') || lower.includes('優先度') || lower.includes('prioritas')) {
-        return {
-          id: `field_${index}`,
-          domainName: token,
-          fieldName: lower.includes('우선순위') || lower.includes('priority') || lower.includes('prioritas') || lower.includes('優先度') ? 'priority' : 'status',
-          uiComponent: pick({ ko: '상태 선택 칩 (Toggle Chips)', en: 'Status Toggle Chips', ja: 'ステータス選択チップ (Toggle Chips)', id: 'Chip Pilihan Status' }),
-          uiIcon: ToggleLeft,
-          tsType: 'Enum ("PENDING" | "ACTIVE" | "DONE")',
-          sampleValue: pick({ ko: '확정 (CONFIRMED)', en: 'CONFIRMED', ja: '確定 (CONFIRMED)', id: 'CONFIRMED' }),
-          validationRule: pick({ ko: '허용된 상태 목록 중 단일 선택', en: 'Single select from allowed states', ja: '許可された状態リストから単一選択', id: 'Pilih satu dari status yang diizinkan' }),
-          isRequired: true,
-        };
-      }
-
-      // Heuristic 3: Numbers / Price / Quantity
-      if (lower.includes('금액') || lower.includes('가격') || lower.includes('price') || lower.includes('수량') || lower.includes('인원') || lower.includes('qty') || lower.includes('count') || lower.includes('토큰') || lower.includes('token') || lower.includes('amount') || lower.includes('jumlah') || lower.includes('金額') || lower.includes('人数')) {
-        const isCurrency = lower.includes('금액') || lower.includes('가격') || lower.includes('price') || lower.includes('amount') || lower.includes('金額') || lower.includes('bayar');
-        return {
-          id: `field_${index}`,
-          domainName: token,
-          fieldName: isCurrency ? 'priceAmount' : 'quantity',
-          uiComponent: isCurrency
-            ? pick({ ko: '통화 금액 입력기 (Currency Input)', en: 'Currency Input', ja: '通貨金額入力 (Currency Input)', id: 'Input Mata Uang' })
-            : pick({ ko: '숫자 카운터 (Number Stepper)', en: 'Number Stepper', ja: '数値ステッパー (Number Stepper)', id: 'Penghitung Angka' }),
-          uiIcon: Hash,
-          tsType: 'number',
-          sampleValue: isCurrency
-            ? pick({ ko: '45,000원', en: '$45.00', ja: '¥4,500', id: 'Rp 450.000' })
-            : pick({ ko: '2명', en: '2', ja: '2名', id: '2' }),
-          validationRule: pick({ ko: '0 이상의 유효한 정수', en: 'Valid integer >= 0', ja: '0以上の有効な整数', id: 'Bilangan bulat >= 0' }),
-          isRequired: true,
-        };
-      }
-
-      // Heuristic 4: Contact / Phone
-      if (lower.includes('연락처') || lower.includes('전화') || lower.includes('휴대폰') || lower.includes('phone') || lower.includes('tel') || lower.includes('telepon') || lower.includes('連絡先')) {
-        return {
-          id: `field_${index}`,
-          domainName: token,
-          fieldName: 'phoneNumber',
-          uiComponent: pick({ ko: '전화번호 전용 입력기 (Phone Input)', en: 'Phone Input Field', ja: '電話番号入力フィールド', id: 'Kolom Nomor Telepon' }),
-          uiIcon: Phone,
-          tsType: 'string',
-          sampleValue: pick({ ko: '010-1234-5678', en: '+1-555-0148', ja: '090-1234-5678', id: '+62-812-3456-7890' }),
-          validationRule: pick({ ko: '유효한 전화번호 형식', en: 'Valid phone number pattern', ja: '有効な電話番号形式', id: 'Format nomor telepon valid' }),
-          isRequired: true,
-        };
-      }
-
-      // Heuristic 5: Email
-      if (lower.includes('이메일') || lower.includes('email') || lower.includes('메일') || lower.includes('メール')) {
-        return {
-          id: `field_${index}`,
-          domainName: token,
-          fieldName: 'emailAddress',
-          uiComponent: pick({ ko: '이메일 유효성 입력기 (Email Input)', en: 'Validated Email Input', ja: 'メール入力 (Email Input)', id: 'Input Email Tervalidasi' }),
-          uiIcon: Mail,
-          tsType: 'string',
-          sampleValue: 'user@example.com',
-          validationRule: pick({ ko: '이메일 형식(@, 도메인 포함)', en: 'Valid email format', ja: 'メールアドレス形式', id: 'Format email valid' }),
-          isRequired: true,
-        };
-      }
-
-      // Heuristic 6: Multiline Notes / Memo / Description
-      if (lower.includes('메모') || lower.includes('설명') || lower.includes('내용') || lower.includes('요청') || lower.includes('memo') || lower.includes('desc') || lower.includes('note') || lower.includes('catatan') || lower.includes('メモ')) {
-        return {
-          id: `field_${index}`,
-          domainName: token,
-          fieldName: 'notesDescription',
-          uiComponent: pick({ ko: '장문 서술 박스 (Multiline Textarea)', en: 'Multiline Textarea', ja: '複数行テキストエリア', id: 'Area Teks Multibaris' }),
-          uiIcon: AlignLeft,
-          tsType: 'string',
-          sampleValue: pick({ ko: '방문 시 주차 안내 요청드립니다.', en: 'Please prepare visitor pass at reception.', ja: '来訪時の駐車場案内をお願いします。', id: 'Mohon siapkan akses parkir tamu.' }),
-          validationRule: pick({ ko: '최대 500자 이하, 선택 입력', en: 'Max 500 chars, optional', ja: '最大500文字、任意入力', id: 'Maks 500 karakter, opsional' }),
-          isRequired: false,
-        };
-      }
-
-      // Default: Clean Text Field
-      const isName = lower.includes('명') || lower.includes('이름') || lower.includes('name') || lower.includes('제목') || lower.includes('title') || lower.includes('nama') || lower.includes('名');
-      return {
-        id: `field_${index}`,
-        domainName: token,
-        fieldName: isName ? 'titleName' : `itemProperty_${index + 1}`,
-        uiComponent: pick({ ko: '단문 텍스트 입력창 (Text Input)', en: 'Single-line Text Input', ja: '一行テキスト入力', id: 'Input Teks Tunggal' }),
-        uiIcon: FileText,
-        tsType: 'string',
-        sampleValue: isName
-          ? pick({ ko: '김서연', en: 'Alex Kim', ja: '佐藤 健', id: 'Budi Santoso' })
-          : pick({ ko: '등록 데이터', en: 'Sample Record', ja: '登録データ', id: 'Data Entri' }),
-        validationRule: pick({ ko: '1자 이상 필수 입력', en: 'Required, min 1 character', ja: '1文字以上必須', id: 'Wajib diisi, min 1 karakter' }),
-        isRequired: true,
-      };
     });
   }, [rawInput, pick]);
 
@@ -245,13 +245,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
   };
 
   const handleCopySqlDdl = async () => {
-    const sqlDefinition = `-- Goguma Production SQL DDL Migration (PostgreSQL / Cloudflare D1 / Supabase)\nCREATE TABLE app_records (\n  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n${detectedFields.map(f => {
-      let sqlType = 'VARCHAR(255)';
-      if (f.tsType.includes('number')) sqlType = 'INTEGER';
-      else if (f.tsType.includes('ISO8601')) sqlType = 'TIMESTAMPTZ';
-      else if (f.fieldName === 'notesDescription') sqlType = 'TEXT';
-      return `  ${f.fieldName} ${sqlType}${f.isRequired ? ' NOT NULL' : ''}, -- ${f.domainName}`;
-    }).join('\n')}\n  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n);\n\nCREATE INDEX idx_app_records_created_at ON app_records(created_at DESC);`;
+    const sqlDefinition = `-- Goguma Production SQL DDL Migration (PostgreSQL / Cloudflare D1 / Supabase)\nCREATE TABLE app_records (\n  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n${detectedFields.map(f => `  ${f.snakeName} ${f.sqlType}, -- ${f.domainName}`).join('\n')}\n  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n);\n\nCREATE INDEX idx_app_records_created_at ON app_records(created_at DESC);`;
     try {
       await navigator.clipboard.writeText(sqlDefinition);
       setCopiedNotification(
@@ -304,7 +298,8 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
           <button
             type="button"
             onClick={handleCopySqlDdl}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] text-[15px] font-bold text-[var(--theme-ink-primary)] transition-colors cursor-pointer whitespace-nowrap"
+            disabled={detectedFields.length === 0}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] text-[15px] font-bold text-[var(--theme-ink-primary)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
             title={pick({ ko: 'PostgreSQL / D1 SQL DDL 쿼리 복사', en: 'Copy PostgreSQL / D1 SQL DDL', ja: 'PostgreSQL / D1 SQL DDL をコピー', id: 'Salin SQL DDL PostgreSQL / D1' })}
           >
             <Table size={15} />
@@ -313,7 +308,8 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
           <button
             type="button"
             onClick={handleCopySchemaDefinition}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[15px] font-bold text-[var(--theme-btn-text)] transition-colors cursor-pointer whitespace-nowrap"
+            disabled={detectedFields.length === 0}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[15px] font-bold text-[var(--theme-btn-text)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
             title={pick({ ko: 'TypeScript 인터페이스 규격 복사', en: 'Copy TypeScript Interface', ja: 'TypeScript インターフェースをコピー', id: 'Salin Antarmuka TypeScript' })}
           >
             <Sparkles size={15} />
@@ -366,101 +362,124 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
 
           {/* Dynamic Mapping Rows */}
           <div className="divide-y divide-[var(--theme-border-hairline)]">
-            {detectedFields.map((field) => {
-              const Icon = field.uiIcon;
-              const isSelected = selectedFieldId === field.id;
+            {detectedFields.length === 0 ? (
+              <div className="px-6 py-10 text-center space-y-2">
+                <p className="text-[16px] font-bold text-[var(--theme-ink-strong)]">
+                  {pick({
+                    ko: '아직 입력된 데이터 항목이 없습니다.',
+                    en: 'No data fields entered yet.',
+                    ja: 'まだデータ項目が入力されていません。',
+                    id: 'Belum ada kolom data yang dimasukkan.',
+                  })}
+                </p>
+                <p className="text-[15px] text-[var(--theme-ink-muted)]">
+                  {pick({
+                    ko: '위 [핵심 데이터 항목] 입력란에 쉼표로 항목을 적거나 도메인 프리셋을 클릭하면 실제 UI와 SQL 타입으로 즉시 변환됩니다.',
+                    en: 'Type comma-separated fields above or choose a quick preset to translate them into UI widgets and SQL types.',
+                    ja: '上の入力欄にカンマ区切りで項目を書くかテンプレートをクリックすると、UIとSQL型へ即座に変換されます。',
+                    id: 'Ketik kolom dipisahkan koma di atas atau pilih templat preset untuk mengonversi menjadi widget UI dan tipe SQL.',
+                  })}
+                </p>
+              </div>
+            ) : (
+              detectedFields.map((field) => {
+                const Icon = field.uiIcon;
+                const isSelected = selectedFieldId === field.id;
 
-              return (
-                <div 
-                  key={field.id}
-                  onClick={() => setSelectedFieldId(isSelected ? null : field.id)}
-                  className={`px-5 py-4 grid grid-cols-12 items-center text-[16px] transition-colors cursor-pointer ${
-                    isSelected ? 'bg-[var(--theme-stage)]' : 'hover:bg-[var(--theme-stage)]/60'
-                  }`}
-                >
-                  {/* 1. Domain Term */}
-                  <div className="col-span-3 flex items-center gap-2 truncate pr-2">
-                    <span className="font-bold text-[var(--theme-ink-strong)] truncate">
-                      {field.domainName}
-                    </span>
-                    <span className="text-[14px] text-[var(--theme-ink-muted)] hidden md:inline truncate">
-                      ({field.fieldName})
-                    </span>
-                  </div>
+                return (
+                  <div 
+                    key={field.id}
+                    onClick={() => setSelectedFieldId(isSelected ? null : field.id)}
+                    className={`px-5 py-4 grid grid-cols-12 items-center text-[16px] transition-colors cursor-pointer ${
+                      isSelected ? 'bg-[var(--theme-stage)]' : 'hover:bg-[var(--theme-stage)]/60'
+                    }`}
+                  >
+                    {/* 1. Domain Term */}
+                    <div className="col-span-3 flex items-center gap-2 truncate pr-2">
+                      <span className="font-bold text-[var(--theme-ink-strong)] truncate">
+                        {field.domainName}
+                      </span>
+                      <span className="text-[14px] text-[var(--theme-ink-muted)] hidden md:inline truncate">
+                        ({field.fieldName})
+                      </span>
+                    </div>
 
-                  {/* 2. UI Component Representation */}
-                  <div className="col-span-4 flex items-center gap-2.5 truncate pr-2">
-                    <Icon size={15} className="text-[var(--theme-ink-strong)] shrink-0" />
-                    <span className="text-[var(--theme-ink-body)] truncate text-[15px] font-medium">
-                      {field.uiComponent}
-                    </span>
-                  </div>
+                    {/* 2. UI Component Representation */}
+                    <div className="col-span-4 flex items-center gap-2.5 truncate pr-2">
+                      <Icon size={15} className="text-[var(--theme-ink-strong)] shrink-0" />
+                      <span className="text-[var(--theme-ink-body)] truncate text-[15px] font-medium">
+                        {field.uiComponent}
+                      </span>
+                    </div>
 
-                  {/* 3. Software Type */}
-                  <div className="col-span-3 flex items-center gap-2 truncate pr-2">
-                    <span className="font-mono text-[14px] px-2.5 py-1 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-strong)] font-bold truncate">
-                      {field.tsType}
-                    </span>
-                    <span className="text-[14px] text-[var(--theme-ink-secondary)] font-medium hidden sm:inline">
-                      {field.isRequired
-                        ? pick({ ko: '필수', en: 'Req', ja: '必須', id: 'Wajib' })
-                        : pick({ ko: '선택', en: 'Opt', ja: '任意', id: 'Ops' })}
-                    </span>
-                  </div>
+                    {/* 3. Software Type */}
+                    <div className="col-span-3 flex items-center gap-2 truncate pr-2">
+                      <span className="font-mono text-[14px] px-2.5 py-1 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-strong)] font-bold truncate">
+                        {field.tsType}
+                      </span>
+                      <span className="text-[14px] text-[var(--theme-ink-secondary)] font-medium hidden sm:inline">
+                        {field.isRequired
+                          ? pick({ ko: '필수', en: 'Req', ja: '必須', id: 'Wajib' })
+                          : pick({ ko: '선택', en: 'Opt', ja: '任意', id: 'Ops' })}
+                      </span>
+                    </div>
 
-                  {/* 4. Realistic Spreadsheet Cell Preview */}
-                  <div className="col-span-2 text-right truncate">
-                    <span className="text-[15px] font-bold tabular-nums text-[var(--theme-ink-strong)] inline-block truncate max-w-full">
-                      {field.sampleValue}
-                    </span>
+                    {/* 4. Realistic Spreadsheet Cell Preview */}
+                    <div className="col-span-2 text-right truncate">
+                      <span className="text-[15px] font-bold tabular-nums text-[var(--theme-ink-strong)] inline-block truncate max-w-full">
+                        {field.sampleValue}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </div>
       </div>
 
       {/* Interactive Live Row Preview (Soft Tonal Callout) */}
-      <div className="bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] rounded-none p-6 sm:p-7 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[16px]">
-          <div className="flex items-center gap-2.5">
-            <Eye size={17} className="text-[var(--theme-ink-strong)]" />
-            <span className="font-extrabold text-[var(--theme-ink-strong)]">
+      {detectedFields.length > 0 && (
+        <div className="bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] rounded-none p-6 sm:p-7 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[16px]">
+            <div className="flex items-center gap-2.5">
+              <Eye size={17} className="text-[var(--theme-ink-strong)]" />
+              <span className="font-extrabold text-[var(--theme-ink-strong)]">
+                {pick({
+                  ko: '실제 서비스 화면 생성 시 시뮬레이션',
+                  en: 'Generated Service Form Simulation',
+                  ja: '実サービス画面生成シミュレーション',
+                  id: 'Simulasi Tampilan Formulir Layanan',
+                })}
+              </span>
+            </div>
+            <span className="text-[15px] font-bold text-[var(--theme-ink-secondary)]">
               {pick({
-                ko: '실제 서비스 화면 생성 시 시뮬레이션',
-                en: 'Generated Service Form Simulation',
-                ja: '実サービス画面生成シミュレーション',
-                id: 'Simulasi Tampilan Formulir Layanan',
+                ko: `${detectedFields.length}개 필드 자동 반영 중`,
+                en: `${detectedFields.length} fields synced automatically`,
+                ja: `${detectedFields.length}項目が自動反映中`,
+                id: `${detectedFields.length} kolom tersinkron otomatis`,
               })}
             </span>
           </div>
-          <span className="text-[15px] font-bold text-[var(--theme-ink-secondary)]">
-            {pick({
-              ko: `${detectedFields.length}개 필드 자동 반영 중`,
-              en: `${detectedFields.length} fields synced automatically`,
-              ja: `${detectedFields.length}項目が自動反映中`,
-              id: `${detectedFields.length} kolom tersinkron otomatis`,
-            })}
-          </span>
-        </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 pt-1">
-          {detectedFields.map((field) => (
-            <div key={field.id} className="bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] p-4 rounded-none space-y-1.5">
-              <span className="text-[14px] text-[var(--theme-ink-muted)] block truncate">
-                {field.domainName}
-              </span>
-              <span className="font-bold text-[16px] text-[var(--theme-ink-strong)] block truncate">
-                {field.sampleValue}
-              </span>
-              <span className="text-[14px] text-[var(--theme-ink-secondary)] block truncate font-medium">
-                {field.uiComponent.split('(')[0].trim()}
-              </span>
-            </div>
-          ))}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 pt-1">
+            {detectedFields.map((field) => (
+              <div key={field.id} className="bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] p-4 rounded-none space-y-1.5">
+                <span className="text-[14px] text-[var(--theme-ink-muted)] block truncate">
+                  {field.domainName}
+                </span>
+                <span className="font-bold text-[16px] text-[var(--theme-ink-strong)] block truncate">
+                  {field.sampleValue}
+                </span>
+                <span className="text-[14px] text-[var(--theme-ink-secondary)] block truncate font-medium">
+                  {field.uiComponent.split('(')[0].trim()}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

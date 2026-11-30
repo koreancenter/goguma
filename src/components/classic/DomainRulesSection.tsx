@@ -74,19 +74,24 @@ export const DomainRulesSection: React.FC<DomainRulesSectionProps> = ({
       {/* Section Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 pb-3 border-b border-[var(--theme-ink-strong)]">
         <div className="space-y-2 min-w-0">
-          <div className="flex items-baseline gap-3.5">
-            <span className="text-[16px] sm:text-[18px] font-extrabold tabular-nums text-[var(--theme-ink-secondary)] tracking-[0.08em]">
-              02
+          <div className="flex items-baseline gap-3">
+            <span className="text-[14px] font-extrabold font-mono uppercase tracking-[0.08em] px-2 py-0.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-ink-secondary)]">
+              WHEN / THEN
             </span>
-            <h2
+            <h3
               className={`font-extrabold text-[var(--theme-ink-strong)] tracking-[-0.02em] ${
-                largeTextMode ? 'text-[26px] sm:text-[30px]' : 'text-[22px] sm:text-[26px]'
+                largeTextMode ? 'text-[22px] sm:text-[24px]' : 'text-[19px] sm:text-[21px]'
               }`}
             >
-              Domain Rules &amp; Constraints
-            </h2>
+              {pick({
+                ko: '구조화된 도메인 규칙 빌더',
+                en: 'Structured Domain Rules Builder',
+                ja: '構造化ドメインルールビルダー',
+                id: 'Penyusun Aturan Domain Terstruktur',
+              })}
+            </h3>
             {rules.length > 0 && (
-              <span className="text-[16px] sm:text-[17px] font-bold tabular-nums text-[var(--theme-ink-muted)]">
+              <span className="text-[15px] font-bold tabular-nums text-[var(--theme-ink-muted)]">
                 {String(rules.length).padStart(2, '0')}
               </span>
             )}
@@ -224,7 +229,12 @@ export const DomainRulesSection: React.FC<DomainRulesSectionProps> = ({
                       readOnly={isLocked}
                       disabled={isLocked}
                       onChange={(e) => handleUpdateField(rule.id, 'when', e.target.value)}
-                      placeholder="A patient requests an appointment slot that is already booked"
+                      placeholder={pick({
+                        ko: '예: 이미 예약된 시간대에 중복 예약을 시도할 때',
+                        en: 'A patient requests an appointment slot that is already booked',
+                        ja: '例: すでに予約済みの時間帯に重複予約を試みたとき',
+                        id: 'Mis: Pengguna meminta slot jadwal yang sudah terisi',
+                      })}
                       className={`w-full rounded-none px-4 py-3.5 font-sans placeholder:text-[var(--theme-ink-muted)] outline-none transition-colors border ${
                         largeTextMode ? 'text-[20px]' : 'text-[18px]'
                       } ${
@@ -240,7 +250,7 @@ export const DomainRulesSection: React.FC<DomainRulesSectionProps> = ({
                       htmlFor={`${rule.id}_then`}
                       className="block text-[15px] font-extrabold tracking-[0.08em] text-[var(--theme-ink-strong)] uppercase"
                     >
-                      THEN (Expected Behavior)
+                      THEN ({pick({ ko: '기대 시스템 동작', en: 'Expected Behavior', ja: '期待される動作', id: 'Perilaku Sistem' })})
                     </label>
                     <input
                       id={`${rule.id}_then`}
@@ -249,7 +259,12 @@ export const DomainRulesSection: React.FC<DomainRulesSectionProps> = ({
                       readOnly={isLocked}
                       disabled={isLocked}
                       onChange={(e) => handleUpdateField(rule.id, 'then', e.target.value)}
-                      placeholder="Block double-booking and suggest the next 3 available slots"
+                      placeholder={pick({
+                        ko: '예: 저장을 즉시 차단하고 선택 가능한 다음 시간대 3개를 안내',
+                        en: 'Block double-booking and suggest the next 3 available slots',
+                        ja: '例: 重複登録をブロックし、空き枠候補3件を案内する',
+                        id: 'Mis: Blokir pemesanan ganda dan sarankan 3 slot terdekat',
+                      })}
                       className={`w-full rounded-none px-4 py-3.5 font-sans placeholder:text-[var(--theme-ink-muted)] outline-none transition-colors border ${
                         largeTextMode ? 'text-[20px]' : 'text-[18px]'
                       } ${
@@ -265,7 +280,7 @@ export const DomainRulesSection: React.FC<DomainRulesSectionProps> = ({
                       htmlFor={`${rule.id}_exception`}
                       className="block text-[15px] font-extrabold tracking-[0.08em] text-[var(--theme-ink-secondary)] uppercase"
                     >
-                      EXCEPT WHEN (Edge Case / Override)
+                      EXCEPT WHEN ({pick({ ko: '예외 및 관리자 허용 조건', en: 'Edge Case / Override', ja: '例外・管理者許可条件', id: 'Pengecualian / Override' })})
                     </label>
                     <input
                       id={`${rule.id}_exception`}
@@ -274,7 +289,12 @@ export const DomainRulesSection: React.FC<DomainRulesSectionProps> = ({
                       readOnly={isLocked}
                       disabled={isLocked}
                       onChange={(e) => handleUpdateField(rule.id, 'exception', e.target.value)}
-                      placeholder="Emergency triage override is enabled by an admin"
+                      placeholder={pick({
+                        ko: '예: 운영 관리자가 긴급 예외 승인을 활성화한 경우',
+                        en: 'Emergency triage override is enabled by an admin',
+                        ja: '例: 管理者が緊急例外オーバーライドを有効にした場合',
+                        id: 'Mis: Pengecualian darurat diaktifkan oleh admin',
+                      })}
                       className={`w-full rounded-none px-4 py-3.5 font-sans placeholder:text-[var(--theme-ink-muted)] outline-none transition-colors border ${
                         largeTextMode ? 'text-[20px]' : 'text-[18px]'
                       } ${

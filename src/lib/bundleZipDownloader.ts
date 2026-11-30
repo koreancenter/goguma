@@ -15,12 +15,13 @@ export interface ZipDownloadResult {
 export async function buildBlueprintZip(
   plan: SitePlan,
   formInputs?: Record<string, FormInputEntity>,
-  lockedChapters?: number[]
+  lockedChapters?: number[],
+  cachedPrototypeHtml?: string
 ): Promise<{ zipBlob: Blob; filename: string; fileCount: number }> {
   const JSZipModule = await import('jszip');
   const JSZip = (JSZipModule as any).default || JSZipModule;
   const zip = new JSZip();
-  const bundle = compileMarkdownBundle(plan, formInputs, lockedChapters);
+  const bundle = compileMarkdownBundle(plan, formInputs, lockedChapters, cachedPrototypeHtml);
   const docsList = getMarkdownDocsList(bundle);
 
   const projectName = plan.metadata?.projectName?.trim() || 'goguma-project';
@@ -66,9 +67,15 @@ export async function buildBlueprintZip(
 export async function downloadBlueprintZip(
   plan: SitePlan,
   formInputs?: Record<string, FormInputEntity>,
-  lockedChapters?: number[]
+  lockedChapters?: number[],
+  cachedPrototypeHtml?: string
 ): Promise<ZipDownloadResult> {
-  const { zipBlob, filename, fileCount } = await buildBlueprintZip(plan, formInputs, lockedChapters);
+  const { zipBlob, filename, fileCount } = await buildBlueprintZip(
+    plan,
+    formInputs,
+    lockedChapters,
+    cachedPrototypeHtml
+  );
 
   const url = URL.createObjectURL(zipBlob);
   const anchor = document.createElement('a');

@@ -13,6 +13,7 @@ interface ExportSpecPageProps {
   formInputs?: Record<string, FormInputEntity>;
   lockedChapters?: number[];
   updatedChapters?: Set<number>;
+  cachedPrototypeHtml?: string;
 }
 
 export default function ExportSpecPage({
@@ -20,6 +21,7 @@ export default function ExportSpecPage({
   formInputs,
   lockedChapters = [],
   updatedChapters,
+  cachedPrototypeHtml,
 }: ExportSpecPageProps) {
   const { pick } = useLanguage();
   const [selectedDocId, setSelectedDocId] = useState<string>('00_EXECUTION_PLAYBOOK');
@@ -29,8 +31,8 @@ export default function ExportSpecPage({
   const [zipDownloaded, setZipDownloaded] = useState(false);
 
   const bundle = useMemo(
-    () => compileMarkdownBundle(plan, formInputs, lockedChapters),
-    [plan, formInputs, lockedChapters]
+    () => compileMarkdownBundle(plan, formInputs, lockedChapters, cachedPrototypeHtml),
+    [plan, formInputs, lockedChapters, cachedPrototypeHtml]
   );
 
   const docsList = useMemo(() => getMarkdownDocsList(bundle), [bundle]);
@@ -80,7 +82,7 @@ export default function ExportSpecPage({
     if (isDownloadingZip) return;
     setIsDownloadingZip(true);
     try {
-      await downloadBlueprintZip(plan, formInputs, lockedChapters);
+      await downloadBlueprintZip(plan, formInputs, lockedChapters, cachedPrototypeHtml);
       setZipDownloaded(true);
       setTimeout(() => setZipDownloaded(false), 2500);
     } catch (e) {

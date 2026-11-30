@@ -45,6 +45,13 @@ export interface FormInputEntity {
   lastSavedAt: string;         // ISO timestamp
 }
 
+export interface CachedPrototypeArtifact {
+  html: string;
+  specSignature: string;
+  generatedAt: string;
+  modelLabel: string;
+}
+
 export interface CompiledArtifactEntity {
   projectId: string;           // Associated Project ID
   proposalMd: string;          // 01_proposal.md content
@@ -58,6 +65,8 @@ export interface CompiledArtifactEntity {
   envSetupMd: string;          // 09_ENV_SETUP.md content
   systemInstructionsMd: string;// 11_system-instructions.md content
   prototypeHtml: string;       // Standalone single-file prototype.html source
+  specSignature?: string;      // Signature of Ch1-Ch6 spec used to generate AI prototype
+  modelLabel?: string;         // AI model label used for on-demand domain prototype
   compiledAt: string;          // Compilation ISO timestamp
 }
 

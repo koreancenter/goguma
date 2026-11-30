@@ -61,16 +61,16 @@ export const INITIAL_SITE_PLAN: SitePlan = {
     menus: []
   },
   deploymentProfile: {
-    mode: 'PRODUCTION',
-    region: 'asia-northeast3',
+    mode: 'DEVELOPMENT',
+    region: '',
     infraConfig: {
-      provider: 'GOOGLE_CLOUD_RUN',
-      secretManagement: 'SECRET_MANAGER',
-      budgetLimit: '$100/mo'
+      provider: '',
+      secretManagement: '',
+      budgetLimit: ''
     },
     adminAudit: {
-      budgetCode: 'KR-ID-2026-EXP',
-      legalApproval: 'DONE',
+      budgetCode: '',
+      legalApproval: 'PENDING',
       institutionalSignOff: 'PENDING'
     }
   }

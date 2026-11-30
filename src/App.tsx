@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 
 // Domain Types strictly matching docs/06_DATA_SCHEMA.md
-import { ProjectEntity, FormInputEntity, DomainBusinessRule, SectionAttachment, SitePlan } from './types';
+import { ProjectEntity, FormInputEntity, DomainBusinessRule, SectionAttachment, SitePlan, CachedPrototypeArtifact, CompiledArtifactEntity } from './types';
 import { INITIAL_SITE_PLAN } from './lib/initialPlan';
 import { GOGUMA_CHAPTERS } from './lib/chapterData';
 import { normalizeBusinessRules, hasMeaningfulRuleContent } from './lib/businessRulesSerializer';
@@ -111,6 +111,7 @@ export default function App() {
   const [plan, setPlan] = useState<SitePlan>(INITIAL_SITE_PLAN);
   const [formInputs, setFormInputs] = useState<Record<string, FormInputEntity>>({});
   const [updatedChapters, setUpdatedChapters] = useState<Set<number>>(() => new Set());
+  const [cachedPrototype, setCachedPrototype] = useState<CachedPrototypeArtifact | null>(null);
 
   // Sync untitled/default starter project name when language changes unless customized
   useEffect(() => {
@@ -157,6 +158,8 @@ export default function App() {
   formInputsRef.current = formInputs;
   const projectRef = useRef(project);
   projectRef.current = project;
+  const cachedPrototypeRef = useRef(cachedPrototype);
+  cachedPrototypeRef.current = cachedPrototype;
 
   // --------------------------------------------------------------------------
   // 4. Initial Local Storage (IndexedDB) Hydration
@@ -243,6 +246,20 @@ export default function App() {
         if (planSnap.exists() && isMounted) {
           const loadedPlan = planSnap.data() as SitePlan;
           setPlan(loadedPlan);
+        }
+
+        // Load cached AI-generated domain prototype artifact if present
+        const artifactSnap = await getDoc(doc(db, 'compiled_artifacts', 'active_artifact'));
+        if (artifactSnap.exists() && isMounted) {
+          const loadedArtifact = artifactSnap.data() as Partial<CompiledArtifactEntity>;
+          if (typeof loadedArtifact.prototypeHtml === 'string' && loadedArtifact.prototypeHtml.trim().length > 0) {
+            setCachedPrototype({
+              html: loadedArtifact.prototypeHtml,
+              specSignature: loadedArtifact.specSignature || '',
+              generatedAt: loadedArtifact.compiledAt || new Date().toISOString(),
+              modelLabel: loadedArtifact.modelLabel || 'AI',
+            });
+          }
         }
       } catch (err) {
         console.warn('Local database hydration notice (first load or fresh browser session):', err);
@@ -349,29 +366,41 @@ export default function App() {
     // Auto-reflect to high-level SitePlan properties for immediate prototype responsiveness
     const plainText = stripHtmlToPlainText(text);
     if (chapterId === 1 && sectionKey === 'project_name' && plainText) {
+      const firstLine = plainText.split('\n').map(l => l.trim()).find(Boolean) || plainText;
+      const cleanedTitle = firstLine
+        .replace(/^\d+[.)]\s*(?:서비스\s*명칭|명칭|Service\s*Name|サービス名称|Nama\s*Layanan)\s*[:：-]?\s*/i, '')
+        .trim() || firstLine;
       setPlan(prev => ({
         ...prev,
         metadata: {
           ...prev.metadata,
-          projectName: plainText,
-          title: plainText,
+          projectName: cleanedTitle,
+          title: cleanedTitle,
         }
       }));
-      setProject(prev => ({ ...prev, name: plainText }));
-    } else if (chapterId === 1 && sectionKey === 'target_user' && plainText) {
+      setProject(prev => ({ ...prev, name: cleanedTitle }));
+    } else if (chapterId === 2 && sectionKey === 'target_persona' && plainText) {
       setPlan(prev => ({
         ...prev,
         metadata: {
           ...prev.metadata,
           targetAudience: plainText,
+          projectOverview: {
+            ...prev.metadata.projectOverview,
+            target: plainText,
+          },
         }
       }));
-    } else if (chapterId === 1 && sectionKey === 'primary_goal' && plainText) {
+    } else if (chapterId === 1 && sectionKey === 'problem_background' && plainText) {
       setPlan(prev => ({
         ...prev,
         metadata: {
           ...prev.metadata,
           description: plainText,
+          projectOverview: {
+            ...prev.metadata.projectOverview,
+            purpose: plainText,
+          },
         }
       }));
     } else if (chapterId === 8 && sectionKey === 'milestone_phases' && plainText && !plainText.includes('- Deliverables:')) {
@@ -526,6 +555,41 @@ export default function App() {
     schedulePersistence();
   }, [schedulePersistence]);
 
+  const handleSavePrototypeArtifact = useCallback(async (artifact: CachedPrototypeArtifact | null) => {
+    setCachedPrototype(artifact);
+    try {
+      const { compileMarkdownBundle } = await import('./lib/markdownBundleCompiler');
+      const bundle = compileMarkdownBundle(
+        planRef.current,
+        formInputsRef.current,
+        projectRef.current.lockedChapters,
+        artifact?.html
+      );
+
+      const entity: CompiledArtifactEntity = {
+        projectId: projectRef.current.id,
+        proposalMd: bundle.proposalMd,
+        roadmapMd: bundle.roadmapMd,
+        designMd: bundle.designMd,
+        specMd: bundle.specMd,
+        archConstitutionMd: bundle.archConstitutionMd,
+        dataSchemaMd: bundle.dataSchemaMd,
+        securityMd: bundle.securityMd,
+        testChecklistMd: bundle.testChecklistMd,
+        envSetupMd: bundle.envSetupMd,
+        systemInstructionsMd: bundle.systemInstructionsMd,
+        prototypeHtml: artifact?.html || '',
+        specSignature: artifact?.specSignature || '',
+        modelLabel: artifact?.modelLabel || '',
+        compiledAt: artifact?.generatedAt || new Date().toISOString(),
+      };
+
+      await setDoc(doc(db, 'compiled_artifacts', 'active_artifact'), entity);
+    } catch (err) {
+      console.error('Failed to persist compiled prototype artifact:', err);
+    }
+  }, []);
+
   // Navigate next / prev chapter directly (all sections of a chapter render on one page)
   const handleNavigateSection = useCallback((direction: 'prev' | 'next') => {
     if (direction === 'next') {
@@ -551,7 +615,12 @@ export default function App() {
       } else if (isCmdOrCtrl && e.key.toLowerCase() === 'e') {
         e.preventDefault();
         import('./lib/bundleZipDownloader').then(({ downloadBlueprintZip }) => {
-          downloadBlueprintZip(planRef.current, formInputsRef.current, projectRef.current.lockedChapters);
+          downloadBlueprintZip(
+            planRef.current,
+            formInputsRef.current,
+            projectRef.current.lockedChapters,
+            cachedPrototypeRef.current?.html
+          );
         });
       }
     };
@@ -603,8 +672,33 @@ export default function App() {
     }));
 
     if (template.formInputs) {
-      Object.entries(template.formInputs).forEach(([key, val]) => {
-        handleInputChange(1, key, val as string);
+      const legacyKeyMap: Record<string, [number, string]> = {
+        project_name: [1, 'project_name'],
+        core_value: [1, 'problem_background'],
+        target_user: [2, 'target_persona'],
+        pain_point: [2, 'user_problems'],
+        feature_list: [3, 'key_features'],
+        data_schema: [4, 'data_columns'],
+        ui_layout: [6, 'nav_hierarchy'],
+      };
+
+      Object.entries(template.formInputs).forEach(([rawKey, val]) => {
+        if (typeof val !== 'string') return;
+        const canonicalMatch = rawKey.match(/^(\d+)_(.+)$/);
+        if (canonicalMatch) {
+          const chapterId = Number(canonicalMatch[1]);
+          const sectionKey = canonicalMatch[2];
+          handleInputChange(chapterId, sectionKey, val);
+          return;
+        }
+        const mapped = legacyKeyMap[rawKey];
+        if (mapped) {
+          handleInputChange(mapped[0], mapped[1], val);
+          return;
+        }
+        // Fallback: locate matching sectionKey in GOGUMA_CHAPTERS
+        const matchedChapter = GOGUMA_CHAPTERS.find(c => c.sections.some(s => s.key === rawKey));
+        handleInputChange(matchedChapter ? matchedChapter.id : 1, rawKey, val);
       });
     }
 
@@ -666,6 +760,8 @@ export default function App() {
                   handleNavigateSection={handleNavigateSection}
                   schedulePersistence={schedulePersistence}
                   currentUser={currentUser}
+                  cachedPrototype={cachedPrototype}
+                  onSavePrototypeArtifact={handleSavePrototypeArtifact}
                 />
               </ProtectedRoute>
             } 
@@ -722,7 +818,11 @@ export default function App() {
               <div className="min-h-screen bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)] flex flex-col font-sans">
                 <Navbar />
                 <main className="flex-1">
-                  <BackupPage formInputs={formInputs} lockedChapters={project.lockedChapters} />
+                  <BackupPage
+                    formInputs={formInputs}
+                    lockedChapters={project.lockedChapters}
+                    cachedPrototypeHtml={cachedPrototype?.html}
+                  />
                 </main>
                 <Footer />
               </div>
@@ -739,6 +839,7 @@ export default function App() {
                     formInputs={formInputs}
                     lockedChapters={project.lockedChapters}
                     updatedChapters={updatedChapters}
+                    cachedPrototypeHtml={cachedPrototype?.html}
                   />
                 </main>
                 <Footer />

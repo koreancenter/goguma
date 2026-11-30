@@ -134,10 +134,21 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
     [pick]
   );
 
-  // Match active preset or fallback to Sumi Black & Sapphire Blue
-  const activePreset = THEME_PRESETS.find(
-    p => p.primaryColor.toLowerCase() === currentThemeColor.toLowerCase() || p.id === 'sumi-black-sapphire-blue'
-  ) || THEME_PRESETS[0];
+  // Match active preset accurately (distinguishing dark/light themes sharing #2563EB)
+  const activePreset =
+    THEME_PRESETS.find(
+      p => plan.design?.aesthetic && p.engName.toLowerCase() === plan.design.aesthetic.toLowerCase()
+    ) ||
+    THEME_PRESETS.find(
+      p =>
+        plan.design?.bodyTextColor &&
+        p.textColor.toLowerCase() === plan.design.bodyTextColor.toLowerCase() &&
+        p.primaryColor.toLowerCase() === currentThemeColor.toLowerCase()
+    ) ||
+    THEME_PRESETS.find(
+      p => p.primaryColor.toLowerCase() === currentThemeColor.toLowerCase()
+    ) ||
+    THEME_PRESETS[0];
   const activeLocale = presetLocaleMap[activePreset.id] || {
     name: activePreset.name,
     tag: activePreset.tag,
@@ -168,14 +179,14 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
     setHeadingWeight(weight);
     const weightDesc = weight === 'bold' ? 'DM Sans & SUIT Variable Bold 700 (강렬하고 정밀한 헤드라인 대비)' : 'DM Sans & SUIT Variable SemiBold 600 (단아하고 정제된 절제미)';
     const inputDesc = inputStyle === 'underline' ? '하단 1px 밑줄형 미니멀 인풋' : '정제된 미니멀 프레임 박스 인풋';
-    onInputChange(5, 'ui_tone', `DM Sans & SUIT Variable (${weightDesc}) + ${inputDesc} + 수미 블랙 & 럭셔리 사파이어 블루 모노크롬`);
+    onInputChange(5, 'ui_tone', `DM Sans & SUIT Variable (${weightDesc}) + ${inputDesc} + ${activeLocale.name} (${activePreset.engName})`);
   };
 
   const handleInputStyleChange = (style: 'underline' | 'box') => {
     setInputStyle(style);
     const weightDesc = headingWeight === 'bold' ? 'DM Sans & SUIT Variable Bold 700' : 'DM Sans & SUIT Variable SemiBold 600';
     const inputDesc = style === 'underline' ? '하단 1px 밑줄형 미니멀 인풋' : '정제된 미니멀 프레임 박스 인풋';
-    onInputChange(5, 'ui_tone', `DM Sans & SUIT Variable (${weightDesc}) + ${inputDesc} + 수미 블랙 & 럭셔리 사파이어 블루 모노크롬`);
+    onInputChange(5, 'ui_tone', `DM Sans & SUIT Variable (${weightDesc}) + ${inputDesc} + ${activeLocale.name} (${activePreset.engName})`);
   };
 
   const handleLayoutChange = (layout: 'standard' | 'sidebar' | 'dashboard') => {

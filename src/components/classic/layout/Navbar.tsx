@@ -278,7 +278,10 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
       className="no-print sticky top-0 shrink-0 z-40 select-none bg-[var(--theme-canvas)]"
     >
       {/* Tier 1: Editorial Utility Strip */}
-      <div className="relative z-[60] h-14 bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] border-b border-[var(--theme-border-hairline)]/40 pl-4 sm:pl-6 pr-0 flex items-center justify-between gap-3">
+      <div
+        id={isWorkspaceRoute ? 'workspace-header' : undefined}
+        className="relative z-[60] h-14 bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] border-b border-[var(--theme-border-hairline)]/40 pl-4 sm:pl-6 pr-0 flex items-center justify-between gap-3"
+      >
         {/* Left: Brand Mark + Editable Project Title */}
         <div className="flex items-center gap-3 sm:gap-4 h-full min-w-0">
           <button
@@ -314,6 +317,7 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
 
               <div className="min-w-0 max-w-[140px] sm:max-w-[240px] lg:max-w-[320px] flex items-center">
                 <input
+                  id="project-name-input"
                   type="text"
                   value={projectName}
                   onChange={(e) => onUpdateProjectName(e.target.value)}

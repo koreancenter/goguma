@@ -27,9 +27,10 @@ export type BackupTab = 'export' | 'import' | 'storage';
 interface BackupPageProps {
   formInputs?: Record<string, FormInputEntity>;
   lockedChapters?: number[];
+  cachedPrototypeHtml?: string;
 }
 
-export default function BackupPage({ formInputs, lockedChapters }: BackupPageProps) {
+export default function BackupPage({ formInputs, lockedChapters, cachedPrototypeHtml }: BackupPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { plan: currentPlan } = useSitePlan();
   const { pick } = useLanguage();
@@ -108,7 +109,7 @@ export default function BackupPage({ formInputs, lockedChapters }: BackupPagePro
     setActionError(null);
     setIsDownloadingZip(true);
     try {
-      await downloadBlueprintZip(currentPlan, formInputs, lockedChapters);
+      await downloadBlueprintZip(currentPlan, formInputs, lockedChapters, cachedPrototypeHtml);
       setZipSuccess(true);
       setTimeout(() => setZipSuccess(false), 3000);
     } catch (err: any) {

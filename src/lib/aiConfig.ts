@@ -4,7 +4,7 @@ export interface AISettings {
   provider: AIProvider;
   gemini: {
     apiKey: string; // Personal BYOK key
-    model: string;  // e.g. 'gemini-3.8-flash', 'gemini-2.5-flash'
+    model: string;  // e.g. 'gemini-4-hydrogen', 'gemini-3.1-flash-lite'
   };
   ollama: {
     endpoint: string; // default 'http://localhost:11434'
@@ -19,7 +19,7 @@ export const DEFAULT_AI_SETTINGS: AISettings = {
   provider: 'gemini',
   gemini: {
     apiKey: '',
-    model: 'gemini-3.8-flash',
+    model: 'gemini-4-hydrogen',
   },
   ollama: {
     endpoint: 'http://localhost:11434',
@@ -38,11 +38,10 @@ export function getActiveAILabel(settings: AISettings): string {
     return 'WebLLM In-Browser';
   }
   // Default: Gemini
-  const modelName = settings.gemini.model.includes('3.8') 
-    ? 'Gemini 3.8-Flash' 
-    : settings.gemini.model.includes('pro') 
-    ? 'Gemini 2.5-Pro' 
-    : 'Gemini 2.5-Flash';
+  const rawModel = settings.gemini.model || 'gemini-4-hydrogen';
+  const modelName = rawModel.includes('lite')
+    ? 'Gemini 3.1 Flash-Lite'
+    : 'Gemini 4 Hydrogen';
   const byokTag = settings.gemini.apiKey ? ' (BYOK)' : ' (Server)';
   return `${modelName}${byokTag}`;
 }
@@ -86,11 +85,17 @@ export function getAISettings(): AISettings {
       : 'gemini';
     const rawApiKey = parsed.gemini?.apiKey || '';
 
+    const rawModel = parsed.gemini?.model || '';
+    const normalizedModel =
+      !rawModel || rawModel === 'gemini-3.8-flash' || rawModel === 'gemini-2.5-flash' || rawModel === 'gemini-2.5-pro'
+        ? 'gemini-4-hydrogen'
+        : rawModel;
+
     return {
       provider,
       gemini: {
         apiKey: deobfuscateKey(rawApiKey),
-        model: parsed.gemini?.model || 'gemini-3.8-flash',
+        model: normalizedModel,
       },
       ollama: {
         endpoint: parsed.ollama?.endpoint || 'http://localhost:11434',

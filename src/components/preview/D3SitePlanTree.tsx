@@ -9,6 +9,7 @@ import {
 import { SitePlan, FormInputEntity } from '../../types';
 import { getSectionBusinessRules, hasMeaningfulRuleContent, serializeRulesToMarkdown } from '../../lib/businessRulesSerializer';
 import { getChapters } from '../../lib/chapterData';
+import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 
@@ -83,8 +84,8 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
 
   // 1. Build Tree Data linking user inputs to SitePlan in real time
   const treeData = useMemo<SitePlanTreeNode>(() => {
-    const rawProjectName = formInputs['1_project_name']?.userRawInput?.trim() 
-      || plan.metadata?.projectName 
+    const rawProjectName = stripHtmlToPlainText(formInputs['1_project_name']?.userRawInput || '')
+      || stripHtmlToPlainText(plan.metadata?.projectName || '')
       || 'GOGUMA 웹 서비스';
     const appProfile = plan.metadata?.appProfile;
     const rawPlatform = appProfile?.formType === 'web_pwa'
@@ -102,14 +103,14 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
       : appProfile?.pwaSupport && appProfile.pwaSupport !== 'none'
       ? 'Responsive Web + PWA'
       : 'Responsive Web';
-    const isProjectCustom = Boolean(formInputs['1_project_name']?.userRawInput?.trim());
+    const isProjectCustom = Boolean(stripHtmlToPlainText(formInputs['1_project_name']?.userRawInput || ''));
 
     // --- Branch 1: Site Pages & Screen Structure (Ch. 6 + SitePlan.navigation) ---
     const pageStructure = plan.navigation?.pageStructure || [];
     const pageChildren: SitePlanTreeNode[] = [];
 
     // Parse features from Ch. 3 to attach to pages
-    const featureText = formInputs['3_key_features']?.userRawInput || '';
+    const featureText = stripHtmlToPlainText(formInputs['3_key_features']?.userRawInput || '');
     const parsedFeaturesList: { name: string; targetScreen?: string; priority?: string }[] = [];
     if (plan.features?.list && plan.features.list.length > 0) {
       plan.features.list.forEach(f => {
@@ -156,7 +157,7 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
 
     pagesToRender.forEach((p, pIdx) => {
       const pageSlug = p.slug || (pIdx === 0 ? '/' : `/${p.name.toLowerCase().replace(/\s+/g, '-')}`);
-      const pageScript = p.script || formInputs['6_pages_structure']?.userRawInput || pick({ ko: '주요 기능 렌더링 화면', en: 'Primary feature rendering screen', ja: '主要機能レンダリング画面', id: 'Layar rendering fitur utama' });
+      const pageScript = p.script || stripHtmlToPlainText(formInputs['6_pages_structure']?.userRawInput || '') || pick({ ko: '주요 기능 렌더링 화면', en: 'Primary feature rendering screen', ja: '主要機能レンダリング画面', id: 'Layar rendering fitur utama' });
       const pageType: SitePlanNodeType = (p.depth && p.depth > 1) || pageSlug.includes('modal') || pageSlug.includes('detail') 
         ? 'subpage' 
         : 'page';
@@ -254,7 +255,7 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
 
     // --- Branch 2: Core Features & User Flows (Ch. 3) ---
     const featureChildren: SitePlanTreeNode[] = [];
-    const happyPathRaw = formInputs['3_happy_path']?.userRawInput || '';
+    const happyPathRaw = stripHtmlToPlainText(formInputs['3_happy_path']?.userRawInput || '');
 
     // Add Key Features
     const defaultFeatureItems = [
@@ -277,7 +278,7 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
         sectionKey: 'key_features',
         chapterTitle: chTitle(3, 'Ch.3'),
         sourceText: `${f.name} ➔ ${targetRoute}`,
-        isUserInput: Boolean(formInputs['3_key_features']?.userRawInput),
+        isUserInput: Boolean(featureText),
         children: [
           {
             id: `feat_${idx}_link`,
@@ -328,9 +329,9 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
     }
 
     // --- Branch 3: Target Persona & Needs (Ch. 2 & Ch. 1) ---
-    const targetPersonaRaw = formInputs['2_target_persona']?.userRawInput || '';
-    const userProblemsRaw = formInputs['2_user_problems']?.userRawInput || '';
-    const problemBackgroundRaw = formInputs['1_problem_background']?.userRawInput || '';
+    const targetPersonaRaw = stripHtmlToPlainText(formInputs['2_target_persona']?.userRawInput || '');
+    const userProblemsRaw = stripHtmlToPlainText(formInputs['2_user_problems']?.userRawInput || '');
+    const problemBackgroundRaw = stripHtmlToPlainText(formInputs['1_problem_background']?.userRawInput || '');
 
     const personaChildren: SitePlanTreeNode[] = [
       {
@@ -375,8 +376,8 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
     ];
 
     // --- Branch 4: Data Models & Business Rules (Ch. 4) ---
-    const dataColumnsRaw = formInputs['4_data_columns']?.userRawInput || '';
-    const businessRulesRaw = formInputs['4_business_rules']?.userRawInput || '';
+    const dataColumnsRaw = stripHtmlToPlainText(formInputs['4_data_columns']?.userRawInput || '');
+    const businessRulesRaw = stripHtmlToPlainText(formInputs['4_business_rules']?.userRawInput || '');
     const ch4Rules = getSectionBusinessRules(formInputs['4_business_rules']).filter(hasMeaningfulRuleContent);
     const ch4RulesSummary = ch4Rules.length > 0 ? serializeRulesToMarkdown(ch4Rules) : '';
     const combinedRulesText = [businessRulesRaw, ch4RulesSummary].filter(Boolean).join('\n\n');
@@ -427,8 +428,9 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
     ];
 
     // --- Branch 5: Architecture & Design System (Ch. 5 & Ch. 7) ---
-    const brandMoodRaw = formInputs['5_brand_mood']?.userRawInput || '';
-    const stackReqRaw = formInputs['7_stack_requirements']?.userRawInput || '';
+    const brandMoodRaw = stripHtmlToPlainText(formInputs['5_brand_mood']?.userRawInput || '');
+    const stackReqRaw = stripHtmlToPlainText(formInputs['7_stack_requirements']?.userRawInput || '');
+    const milestonePhasesRaw = stripHtmlToPlainText(formInputs['8_milestone_phases']?.userRawInput || '');
 
     const techChildren: SitePlanTreeNode[] = [
       {
@@ -467,15 +469,15 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
         sectionKey: 'milestone_phases',
         chapterTitle: chTitle(8, 'Ch.8'),
         sourceText:
-          formInputs['8_milestone_phases']?.userRawInput ||
+          milestonePhasesRaw ||
           pick({
             ko: 'RFC 동결(M0) → Alpha(M1) → Beta(M2) → Canary GA(M3) → 성장(M4) 및 Go/No-Go 게이트',
             en: 'RFC Lock(M0) → Alpha(M1) → Beta(M2) → Canary GA(M3) → Growth(M4) & Go/No-Go Gates',
             ja: 'RFC凍結(M0) → Alpha(M1) → Beta(M2) → Canary GA(M3) → 拡張(M4)＆承認ゲート',
             id: 'RFC Lock(M0) → Alpha(M1) → Beta(M2) → Kenari GA(M3) → Ekspansi(M4) & Gerbang Rilis',
           }),
-        charCount: (formInputs['8_milestone_phases']?.userRawInput || '').length,
-        isUserInput: Boolean(formInputs['8_milestone_phases']?.userRawInput),
+        charCount: milestonePhasesRaw.length,
+        isUserInput: Boolean(milestonePhasesRaw),
       },
       {
         id: 'tech_export_bundle',
@@ -503,7 +505,7 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
         chapterId: 1,
         sectionKey: 'project_name',
         chapterTitle: chTitle(1, 'Ch.1'),
-        sourceText: formInputs['1_project_name']?.userRawInput || rawProjectName,
+        sourceText: stripHtmlToPlainText(formInputs['1_project_name']?.userRawInput || '') || rawProjectName,
         isUserInput: isProjectCustom,
         children: pageChildren,
       };
@@ -567,7 +569,7 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
       chapterId: 1,
       sectionKey: 'project_name',
       chapterTitle: chTitle(1, 'Ch.1'),
-      sourceText: formInputs['1_project_name']?.userRawInput || rawProjectName,
+      sourceText: stripHtmlToPlainText(formInputs['1_project_name']?.userRawInput || '') || rawProjectName,
       isUserInput: isProjectCustom,
       children: [
         {
@@ -579,7 +581,7 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
           chapterId: 6,
           sectionKey: 'pages_structure',
           chapterTitle: chTitle(6, 'Ch.6'),
-          sourceText: formInputs['6_pages_structure']?.userRawInput || pick({ ko: '전체 화면 목록 및 라우팅 경로', en: 'Full screen directory and routing paths', ja: '全画面一覧およびルーティング経路', id: 'Daftar lengkap layar dan rute navigasi' }),
+          sourceText: stripHtmlToPlainText(formInputs['6_pages_structure']?.userRawInput || '') || pick({ ko: '전체 화면 목록 및 라우팅 경로', en: 'Full screen directory and routing paths', ja: '全画面一覧およびルーティング経路', id: 'Daftar lengkap layar dan rute navigasi' }),
           children: pageChildren,
         },
         {
@@ -591,7 +593,7 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
           chapterId: 3,
           sectionKey: 'key_features',
           chapterTitle: chTitle(3, 'Ch.3'),
-          sourceText: formInputs['3_key_features']?.userRawInput || pick({ ko: '필수 기능 요구사항 및 엔드투엔드 동선', en: 'Essential feature specs and end-to-end journeys', ja: '必須機能要件およびE2E導線', id: 'Kebutuhan fitur inti dan alur end-to-end' }),
+          sourceText: stripHtmlToPlainText(formInputs['3_key_features']?.userRawInput || '') || pick({ ko: '필수 기능 요구사항 및 엔드투엔드 동선', en: 'Essential feature specs and end-to-end journeys', ja: '必須機能要件およびE2E導線', id: 'Kebutuhan fitur inti dan alur end-to-end' }),
           children: featureChildren,
         },
         {
@@ -603,7 +605,7 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
           chapterId: 2,
           sectionKey: 'target_persona',
           chapterTitle: chTitle(2, 'Ch.2'),
-          sourceText: formInputs['2_target_persona']?.userRawInput || pick({ ko: '사용자 그룹 및 디바이스 환경 명세', en: 'Target user cohorts and device environments', ja: '対象ユーザー群および利用端末仕様', id: 'Kelompok pengguna & lingkungan perangkat' }),
+          sourceText: stripHtmlToPlainText(formInputs['2_target_persona']?.userRawInput || '') || pick({ ko: '사용자 그룹 및 디바이스 환경 명세', en: 'Target user cohorts and device environments', ja: '対象ユーザー群および利用端末仕様', id: 'Kelompok pengguna & lingkungan perangkat' }),
           children: personaChildren,
         },
         {
@@ -615,7 +617,7 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
           chapterId: 4,
           sectionKey: 'data_columns',
           chapterTitle: chTitle(4, 'Ch.4'),
-          sourceText: formInputs['4_data_columns']?.userRawInput || pick({ ko: '엔터티 구조 및 비즈니스 무결성 규칙', en: 'Entity schemas and business integrity rules', ja: 'エンティティ構造および整合性ルール', id: 'Struktur entitas dan aturan integritas bisnis' }),
+          sourceText: stripHtmlToPlainText(formInputs['4_data_columns']?.userRawInput || '') || pick({ ko: '엔터티 구조 및 비즈니스 무결성 규칙', en: 'Entity schemas and business integrity rules', ja: 'エンティティ構造および整合性ルール', id: 'Struktur entitas dan aturan integritas bisnis' }),
           children: dataChildren,
         },
         {
@@ -627,7 +629,7 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
           chapterId: 7,
           sectionKey: 'stack_requirements',
           chapterTitle: chTitle(7, 'Ch.7'),
-          sourceText: formInputs['7_stack_requirements']?.userRawInput || 'React 19 + TypeScript + Tailwind CSS',
+          sourceText: stripHtmlToPlainText(formInputs['7_stack_requirements']?.userRawInput || '') || 'React 19 + TypeScript + Tailwind CSS',
           children: techChildren,
         }
       ]

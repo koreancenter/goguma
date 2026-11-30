@@ -1,14 +1,16 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   Plus, Trash2, 
   Layers, RefreshCw, ArrowRightCircle
 } from 'lucide-react';
-import { SitePlan } from '../../types';
+import { SitePlan, FormInputEntity } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
 
 interface FeatureMappingInteractiveWidgetProps {
   plan: SitePlan;
   setPlan: (plan: SitePlan) => void;
+  formInputs?: Record<string, FormInputEntity>;
   onInputChange: (chapterId: number, sectionKey: string, text: string) => void;
   largeTextMode?: boolean;
 }
@@ -30,6 +32,7 @@ interface HappyPathStep {
 export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractiveWidgetProps> = ({
   plan,
   setPlan,
+  formInputs,
   onInputChange,
   largeTextMode = false,
 }) => {
@@ -68,148 +71,272 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
     [pick]
   );
 
-  const [features, setFeatures] = useState<FeatureItem[]>(() => [
-    {
-      id: 'f1',
-      title: pick({
-        ko: '사용자 인증 및 세션 관리 (JWT & SSO)',
-        en: 'User Auth & Session Management (JWT & SSO)',
-        ja: 'ユーザー認証とセッション管理 (JWT & SSO)',
-        id: 'Autentikasi Pengguna & Manajemen Sesi (JWT & SSO)',
-      }),
-      priority: 'P0 필수',
-      targetScreen: pick({
-        ko: '인증 게이트웨이 (/auth/login)',
-        en: 'Auth Gateway (/auth/login)',
-        ja: '認証ゲートウェイ (/auth/login)',
-        id: 'Gerbang Autentikasi (/auth/login)',
-      }),
-      description: pick({
-        ko: '토큰 기반 세션 관리 및 역할 기반 권한 제어(RBAC)',
-        en: 'Token-based session handling and Role-Based Access Control (RBAC)',
-        ja: 'トークンベースのセッション管理およびロールベース権限制御 (RBAC)',
-        id: 'Manajemen sesi berbasis token dan kontrol akses berbasis peran (RBAC)',
-      }),
-    },
-    {
-      id: 'f2',
-      title: pick({
-        ko: '실시간 메트릭 대시보드 (KPI Overview)',
-        en: 'Real-Time Metrics Dashboard (KPI Overview)',
-        ja: 'リアルタイムメトリクスダッシュボード (KPI Overview)',
-        id: 'Dasbor Metrik Real-Time (KPI Overview)',
-      }),
-      priority: 'P0 필수',
-      targetScreen: pick({
-        ko: '워크스페이스 대시보드 (/dashboard)',
-        en: 'Workspace Dashboard (/dashboard)',
-        ja: 'ワークスペースダッシュボード (/dashboard)',
-        id: 'Dasbor Workspace (/dashboard)',
-      }),
-      description: pick({
-        ko: '핵심 성능 지표, 최근 활동 로그 및 실시간 데이터 갱신',
-        en: 'Core performance metrics, recent activity log, and live data updates',
-        ja: '主要パフォーマンス指標、最近のアクティビティログ、リアルタイムデータ更新',
-        id: 'Indikator kinerja utama, log aktivitas terbaru, dan pembaruan data langsung',
-      }),
-    },
-    {
-      id: 'f3',
-      title: pick({
-        ko: '고성능 데이터 테이블 & 스마트 검색',
-        en: 'High-Performance Data Table & Smart Search',
-        ja: '高性能データテーブル & スマート検索',
-        id: 'Tabel Data Kinerja Tinggi & Pencarian Cerdas',
-      }),
-      priority: 'P1 중요',
-      targetScreen: pick({
-        ko: '프로젝트 및 리소스 관리 (/projects)',
-        en: 'Projects & Resource Management (/projects)',
-        ja: 'プロジェクト・リソース管理 (/projects)',
-        id: 'Manajemen Proyek & Sumber Daya (/projects)',
-      }),
-      description: pick({
-        ko: '대용량 데이터 가상화 스크롤, 다중 조건 필터링 및 즉시 검색',
-        en: 'Virtualized large datasets, multi-condition filtering, and instant search',
-        ja: '大容量データの仮想スクロール、複数条件フィルタリング、即時検索',
-        id: 'Gulir virtualisasi data besar, pemfilteran multi-kondisi, dan pencarian instan',
-      }),
-    },
-  ]);
+  // Available screens for dropdown
+  const availableScreens = useMemo(
+    () =>
+      plan.navigation?.pageStructure?.map(p => `${p.name} (${p.slug || p.route || '/'})`) || [
+        pick({ ko: '워크스페이스 대시보드 (/dashboard)', en: 'Workspace Dashboard (/dashboard)', ja: 'ワークスペースダッシュボード (/dashboard)', id: 'Dasbor Workspace (/dashboard)' }),
+        pick({ ko: '프로젝트 관리 (/projects)', en: 'Project Management (/projects)', ja: 'プロジェクト管理 (/projects)', id: 'Manajemen Proyek (/projects)' }),
+        pick({ ko: '설정 및 권한 (/settings)', en: 'Settings & Permissions (/settings)', ja: '設定と権限 (/settings)', id: 'Pengaturan & Izin (/settings)' }),
+      ],
+    [plan.navigation?.pageStructure, pick]
+  );
 
-  const [happyPathSteps, setHappyPathSteps] = useState<HappyPathStep[]>(() => [
-    {
-      step: 1,
-      action: pick({
-        ko: '웹 서비스 접속 및 SSO 간편 인증',
-        en: 'Open web app & sign in with SSO',
-        ja: 'WebサービスへアクセスしSSO簡易認証',
-        id: 'Buka aplikasi web & masuk cepat dengan SSO',
-      }),
-      result: pick({
-        ko: '세션 토큰 발급 및 워크스페이스 대시보드로 이동',
-        en: 'Session token issued and redirected to workspace dashboard',
-        ja: 'セッショントークンを発行しワークスペースダッシュボードへ遷移',
-        id: 'Token sesi diterbitkan dan diarahkan ke dasbor workspace',
-      }),
-    },
-    {
-      step: 2,
-      action: pick({
-        ko: '워크스페이스 대시보드에서 핵심 KPI 지표 확인',
-        en: 'Review core KPI metrics on workspace dashboard',
-        ja: 'ワークスペースダッシュボードで主要KPI指標を確認',
-        id: 'Periksa indikator KPI inti di dasbor workspace',
-      }),
-      result: pick({
-        ko: '실시간 차트 및 상태 위젯 0ms 렌더링',
-        en: 'Instant rendering of live charts and status widgets',
-        ja: 'リアルタイムチャートおよび状態ウィジェットを即時描画',
-        id: 'Grafik langsung dan widget status dirender seketika',
-      }),
-    },
-    {
-      step: 3,
-      action: pick({
-        ko: '신규 리소스 생성 및 속성 정의 후 저장',
-        en: 'Create new resource, define attributes, and save',
-        ja: '新規リソースを作成・属性定義して保存',
-        id: 'Buat sumber daya baru, atur atribut, dan simpan',
-      }),
-      result: pick({
-        ko: 'REST/GraphQL API 연동 및 데이터베이스 즉각 반영',
-        en: 'Synced with REST/GraphQL API and persisted to database immediately',
-        ja: 'REST/GraphQL API連携およびデータベースへ即時反映',
-        id: 'Tersinkron ke REST/GraphQL API dan langsung tersimpan di basis data',
-      }),
-    },
-    {
-      step: 4,
-      action: pick({
-        ko: '데이터 파이프라인 상태 전이 및 배포 완료',
-        en: 'Transition pipeline state and complete deployment',
-        ja: 'データパイプラインの状態遷移とデプロイ完了',
-        id: 'Transisikan status pipeline data dan selesaikan deploy',
-      }),
-      result: pick({
-        ko: '결과 감사 로그 기록 및 시스템 지표 동기화',
-        en: 'Audit log recorded and system metrics synchronized',
-        ja: '結果監査ログを記録しシステム指標を同期',
-        id: 'Log audit hasil tercatat dan metrik sistem tersinkronisasi',
-      }),
-    },
-  ]);
+  const defaultFeatures = useMemo<FeatureItem[]>(
+    () => [
+      {
+        id: 'f1',
+        title: pick({
+          ko: '사용자 인증 및 세션 관리 (JWT & SSO)',
+          en: 'User Auth & Session Management (JWT & SSO)',
+          ja: 'ユーザー認証とセッション管理 (JWT & SSO)',
+          id: 'Autentikasi Pengguna & Manajemen Sesi (JWT & SSO)',
+        }),
+        priority: 'P0 필수',
+        targetScreen: availableScreens[0] || pick({ ko: '인증 게이트웨이 (/auth/login)', en: 'Auth Gateway (/auth/login)', ja: '認証ゲートウェイ (/auth/login)', id: 'Gerbang Autentikasi (/auth/login)' }),
+        description: pick({
+          ko: '토큰 기반 세션 관리 및 역할 기반 권한 제어(RBAC)',
+          en: 'Token-based session handling and Role-Based Access Control (RBAC)',
+          ja: 'トークンベースのセッション管理およびロールベース権限制御 (RBAC)',
+          id: 'Manajemen sesi berbasis token dan kontrol akses berbasis peran (RBAC)',
+        }),
+      },
+      {
+        id: 'f2',
+        title: pick({
+          ko: '실시간 메트릭 대시보드 (KPI Overview)',
+          en: 'Real-Time Metrics Dashboard (KPI Overview)',
+          ja: 'リアルタイムメトリクスダッシュボード (KPI Overview)',
+          id: 'Dasbor Metrik Real-Time (KPI Overview)',
+        }),
+        priority: 'P0 필수',
+        targetScreen: availableScreens[0] || pick({ ko: '워크스페이스 대시보드 (/dashboard)', en: 'Workspace Dashboard (/dashboard)', ja: 'ワークスペースダッシュボード (/dashboard)', id: 'Dasbor Workspace (/dashboard)' }),
+        description: pick({
+          ko: '핵심 성능 지표, 최근 활동 로그 및 실시간 데이터 갱신',
+          en: 'Core performance metrics, recent activity log, and live data updates',
+          ja: '主要パフォーマンス指標、最近のアクティビティログ、リアルタイムデータ更新',
+          id: 'Indikator kinerja utama, log aktivitas terbaru, dan pembaruan data langsung',
+        }),
+      },
+      {
+        id: 'f3',
+        title: pick({
+          ko: '고성능 데이터 테이블 & 스마트 검색',
+          en: 'High-Performance Data Table & Smart Search',
+          ja: '高性能データテーブル & スマート検索',
+          id: 'Tabel Data Kinerja Tinggi & Pencarian Cerdas',
+        }),
+        priority: 'P1 중요',
+        targetScreen: availableScreens[1] || availableScreens[0] || pick({ ko: '프로젝트 및 리소스 관리 (/projects)', en: 'Projects & Resource Management (/projects)', ja: 'プロジェクト・リソース管理 (/projects)', id: 'Manajemen Proyek & Sumber Daya (/projects)' }),
+        description: pick({
+          ko: '대용량 데이터 가상화 스크롤, 다중 조건 필터링 및 즉시 검색',
+          en: 'Virtualized large datasets, multi-condition filtering, and instant search',
+          ja: '大容量データの仮想スクロール、複数条件フィルタリング、即時検索',
+          id: 'Gulir virtualisasi data besar, pemfilteran multi-kondisi, dan pencarian instan',
+        }),
+      },
+    ],
+    [availableScreens, pick]
+  );
 
+  const defaultHappyPathSteps = useMemo<HappyPathStep[]>(
+    () => [
+      {
+        step: 1,
+        action: pick({
+          ko: '웹 서비스 접속 및 SSO 간편 인증',
+          en: 'Open web app & sign in with SSO',
+          ja: 'WebサービスへアクセスしSSO簡易認証',
+          id: 'Buka aplikasi web & masuk cepat dengan SSO',
+        }),
+        result: pick({
+          ko: '세션 토큰 발급 및 워크스페이스 대시보드로 이동',
+          en: 'Session token issued and redirected to workspace dashboard',
+          ja: 'セッショントークンを発行しワークスペースダッシュボードへ遷移',
+          id: 'Token sesi diterbitkan dan diarahkan ke dasbor workspace',
+        }),
+      },
+      {
+        step: 2,
+        action: pick({
+          ko: '워크스페이스 대시보드에서 핵심 KPI 지표 확인',
+          en: 'Review core KPI metrics on workspace dashboard',
+          ja: 'ワークスペースダッシュボードで主要KPI指標を確認',
+          id: 'Periksa indikator KPI inti di dasbor workspace',
+        }),
+        result: pick({
+          ko: '실시간 차트 및 상태 위젯 0ms 렌더링',
+          en: 'Instant rendering of live charts and status widgets',
+          ja: 'リアルタイムチャートおよび状態ウィジェットを即時描画',
+          id: 'Grafik langsung dan widget status dirender seketika',
+        }),
+      },
+      {
+        step: 3,
+        action: pick({
+          ko: '신규 리소스 생성 및 속성 정의 후 저장',
+          en: 'Create new resource, define attributes, and save',
+          ja: '新規リソースを作成・属性定義して保存',
+          id: 'Buat sumber daya baru, atur atribut, dan simpan',
+        }),
+        result: pick({
+          ko: 'REST/GraphQL API 연동 및 데이터베이스 즉각 반영',
+          en: 'Synced with REST/GraphQL API and persisted to database immediately',
+          ja: 'REST/GraphQL API連携およびデータベースへ即時反映',
+          id: 'Tersinkron ke REST/GraphQL API dan langsung tersimpan di basis data',
+        }),
+      },
+      {
+        step: 4,
+        action: pick({
+          ko: '데이터 파이프라인 상태 전이 및 배포 완료',
+          en: 'Transition pipeline state and complete deployment',
+          ja: 'データパイプラインの状態遷移とデプロイ完了',
+          id: 'Transisikan status pipeline data dan selesaikan deploy',
+        }),
+        result: pick({
+          ko: '결과 감사 로그 기록 및 시스템 지표 동기화',
+          en: 'Audit log recorded and system metrics synchronized',
+          ja: '結果監査ログを記録しシステム指標を同期',
+          id: 'Log audit hasil tercatat dan metrik sistem tersinkronisasi',
+        }),
+      },
+    ],
+    [pick]
+  );
+
+  const parseFeaturesFromInput = (rawHtml: string | undefined): FeatureItem[] | null => {
+    const plain = stripHtmlToPlainText(rawHtml || '');
+    if (!plain) return null;
+
+    // 1. Structured format emitted by this widget: "1. [P0 필수] Title (Screen)\n   - Description"
+    const structuredRegex = /^\s*\d+\.\s*\[(P[012][^\]]*)\]\s*(.+?)(?:\s*\(([^()]+)\))?\s*(?:\n\s*-\s*(.+))?$/gm;
+    const structuredMatches: FeatureItem[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = structuredRegex.exec(plain)) !== null) {
+      const rawPri = match[1].trim();
+      const priority: FeatureItem['priority'] = rawPri.startsWith('P0')
+        ? 'P0 필수'
+        : rawPri.startsWith('P1')
+        ? 'P1 중요'
+        : 'P2 부가';
+      const title = match[2].trim();
+      const matchedScreen = match[3]?.trim();
+      const targetScreen =
+        (matchedScreen && availableScreens.find(s => s.includes(matchedScreen))) ||
+        matchedScreen ||
+        availableScreens[0] ||
+        '/';
+      const description = match[4]?.trim() || '';
+      if (title) {
+        structuredMatches.push({
+          id: `f_hyd_${structuredMatches.length + 1}`,
+          title,
+          priority,
+          targetScreen,
+          description,
+        });
+      }
+    }
+    if (structuredMatches.length > 0) return structuredMatches;
+
+    // 2. Fallback: flat lines or comma-separated list from templates / user typing
+    const lines = plain.includes('\n')
+      ? plain.split(/\n+/)
+      : plain.split(/[,;]+/);
+    const cleanLines = lines
+      .map(l => l.replace(/^[-*•\d.)\s]+/, '').trim())
+      .filter(l => l.length > 1 && !l.startsWith('| ---') && !l.startsWith('#'));
+
+    if (cleanLines.length === 0) return null;
+    return cleanLines.slice(0, 10).map((line, idx) => ({
+      id: `f_hyd_${idx + 1}`,
+      title: line,
+      priority: idx < 2 ? 'P0 필수' : 'P1 중요',
+      targetScreen: availableScreens[idx % availableScreens.length] || availableScreens[0] || '/',
+      description: '',
+    }));
+  };
+
+  const hydrateFeatures = (): FeatureItem[] => {
+    const parsed = parseFeaturesFromInput(formInputs?.['3_key_features']?.userRawInput);
+    if (parsed && parsed.length > 0) return parsed;
+
+    if (plan.features?.list && plan.features.list.length > 0) {
+      return plan.features.list.map((f, idx) => ({
+        id: f.id || `f_plan_${idx + 1}`,
+        title: f.name,
+        priority: f.priority === 'P0' ? 'P0 필수' : f.priority === 'P1' ? 'P1 중요' : 'P2 부가',
+        targetScreen: f.mappedScreens?.[0] || availableScreens[0] || '/',
+        description: f.description || '',
+      }));
+    }
+    return defaultFeatures;
+  };
+
+  const parseHappyPathFromInput = (rawHtml: string | undefined): { steps: HappyPathStep[]; statuses: string[] | null } => {
+    const plain = stripHtmlToPlainText(rawHtml || '');
+    if (!plain) return { steps: defaultHappyPathSteps, statuses: null };
+
+    // Extract lifecycle section if present
+    let statuses: string[] | null = null;
+    const lifecycleMatch = plain.match(/\[(?:상태 순환 수명주기|State Lifecycle|状態循環ライフサイクル|Siklus Hidup Status)\]\s*\n([^\n]+)/i);
+    if (lifecycleMatch && lifecycleMatch[1]) {
+      const parsedStatuses = lifecycleMatch[1]
+        .split(/\s*(?:➔|→|->)\s*/)
+        .map(s => s.trim())
+        .filter(Boolean);
+      if (parsedStatuses.length >= 2) statuses = parsedStatuses;
+    }
+
+    // Extract "Step N: action -> result"
+    const stepRegex = /Step\s*(\d+)\s*[:.]\s*(.+?)\s*(?:➔|→|->)\s*(.+)/gi;
+    const parsedSteps: HappyPathStep[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = stepRegex.exec(plain)) !== null) {
+      parsedSteps.push({
+        step: Number(match[1]) || parsedSteps.length + 1,
+        action: match[2].trim(),
+        result: match[3].trim(),
+      });
+    }
+    if (parsedSteps.length > 0) {
+      return { steps: parsedSteps, statuses };
+    }
+
+    return { steps: defaultHappyPathSteps, statuses };
+  };
+
+  const rawFeaturesInput = formInputs?.['3_key_features']?.userRawInput || '';
+  const rawHappyPathInput = formInputs?.['3_happy_path']?.userRawInput || '';
+
+  const [features, setFeatures] = useState<FeatureItem[]>(hydrateFeatures);
+  const [happyPathSteps, setHappyPathSteps] = useState<HappyPathStep[]>(() => parseHappyPathFromInput(rawHappyPathInput).steps);
   const [selectedStatusTpl, setSelectedStatusTpl] = useState(0);
-  const [customStatuses, setCustomStatuses] = useState<string[]>(statusTemplates[0].steps);
+  const [customStatuses, setCustomStatuses] = useState<string[]>(() => parseHappyPathFromInput(rawHappyPathInput).statuses || statusTemplates[0].steps);
   const [activeSimulationStatus, setActiveSimulationStatus] = useState<number>(0);
 
-  // Available screens for dropdown
-  const availableScreens = plan.navigation?.pageStructure?.map(p => `${p.name} (${p.slug})`) || [
-    pick({ ko: '워크스페이스 대시보드 (/dashboard)', en: 'Workspace Dashboard (/dashboard)', ja: 'ワークスペースダッシュボード (/dashboard)', id: 'Dasbor Workspace (/dashboard)' }),
-    pick({ ko: '프로젝트 관리 (/projects)', en: 'Project Management (/projects)', ja: 'プロジェクト管理 (/projects)', id: 'Manajemen Proyek (/projects)' }),
-    pick({ ko: '설정 및 권한 (/settings)', en: 'Settings & Permissions (/settings)', ja: '設定と権限 (/settings)', id: 'Pengaturan & Izin (/settings)' }),
-  ];
+  const lastEmittedFeaturesRef = useRef<string | null>(null);
+  const lastEmittedHappyPathRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (rawFeaturesInput === lastEmittedFeaturesRef.current) return;
+    const parsed = parseFeaturesFromInput(rawFeaturesInput);
+    if (parsed && parsed.length > 0) {
+      setFeatures(parsed);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawFeaturesInput]);
+
+  useEffect(() => {
+    if (rawHappyPathInput === lastEmittedHappyPathRef.current) return;
+    const { steps, statuses } = parseHappyPathFromInput(rawHappyPathInput);
+    if (rawHappyPathInput.trim()) {
+      setHappyPathSteps(steps);
+      if (statuses) setCustomStatuses(statuses);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawHappyPathInput]);
 
   const syncToBundle = (
     updatedFeatures: FeatureItem[], 
@@ -220,9 +347,10 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
     const featuresSummary = updatedFeatures
       .map((f, i) => `${i + 1}. [${f.priority}] ${f.title} (${f.targetScreen})\n   - ${f.description}`)
       .join('\n\n');
-    onInputChange(3, 'core_features', featuresSummary);
+    lastEmittedFeaturesRef.current = featuresSummary;
+    onInputChange(3, 'key_features', featuresSummary);
 
-    // 3_user_journey (Happy Path):
+    // 3_happy_path (Happy Path):
     const journeySummary = updatedSteps
       .map(s => `Step ${s.step}: ${s.action} ➔ ${s.result}`)
       .join('\n');
@@ -233,24 +361,24 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
       id: '[Siklus Hidup Status]',
     });
     const lifecycleText = `\n\n${lifecycleLabel}\n${statuses.join(' ➔ ')}`;
-    onInputChange(3, 'user_journey', `${journeySummary}${lifecycleText}`);
+    const happyPathFull = `${journeySummary}${lifecycleText}`;
+    lastEmittedHappyPathRef.current = happyPathFull;
+    onInputChange(3, 'happy_path', happyPathFull);
 
-    // 2. Also keep plan.features synced if applicable
-    if (plan.features) {
-      setPlan({
-        ...plan,
-        features: {
-          ...plan.features,
-          list: updatedFeatures.map(f => ({
-            id: f.id,
-            name: f.title,
-            priority: (f.priority || '').startsWith('P0') ? 'P0' : (f.priority || '').startsWith('P1') ? 'P1' : 'P2',
-            description: `${f.description} (${f.targetScreen})`,
-            mappedScreens: [f.targetScreen],
-          }))
-        }
-      });
-    }
+    // 2. Always keep plan.features synced
+    setPlan({
+      ...plan,
+      features: {
+        ...(plan.features || {}),
+        list: updatedFeatures.map(f => ({
+          id: f.id,
+          name: f.title,
+          priority: (f.priority || '').startsWith('P0') ? 'P0' : (f.priority || '').startsWith('P1') ? 'P1' : 'P2',
+          description: `${f.description} (${f.targetScreen})`,
+          mappedScreens: [f.targetScreen],
+        })),
+      },
+    });
   };
 
   const handleAddFeature = () => {

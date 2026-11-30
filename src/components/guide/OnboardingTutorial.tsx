@@ -16,7 +16,7 @@ export const OnboardingTutorial: React.FC = () => {
         const element = document.getElementById(currentStep.targetId);
         if (element) {
           setTargetRect(element.getBoundingClientRect());
-        } else if (currentStep.position === 'center') {
+        } else {
           setTargetRect(null);
         }
       };

@@ -151,24 +151,22 @@ export default function VisualSitemap({
   return (
     <div className="w-full h-full flex flex-col overflow-hidden text-[var(--theme-ink-primary)] bg-[var(--theme-canvas)]">
       {/* Compact View Switcher Bar */}
-      <div className="px-5 py-2.5 bg-[var(--theme-stage)] border-b border-[var(--theme-border-hairline)] flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 bg-[var(--theme-subtle)] text-[var(--theme-ink-strong)] rounded-[2px] flex items-center justify-center font-bold text-[10px]">
-            <Network size={12} />
-          </div>
-          <span className="text-xs font-sans font-semibold text-[var(--theme-ink-strong)] tracking-tight">
-            {pick({ ko: '사이트 구조도 (SitePlan Tree)', en: 'Site Structure (SitePlan Tree)', ja: 'サイト構造図 (SitePlan Tree)', id: 'Struktur Situs (SitePlan Tree)' })}
+      <div className="px-4 sm:px-5 py-2.5 bg-[var(--theme-stage)] border-b border-[var(--theme-border-hairline)] flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xs font-sans font-semibold text-[var(--theme-ink-strong)] tracking-tight truncate">
+            {pick({ ko: '화면 및 기획 구조도', en: 'Architecture & Screen Map', ja: '画面・企画構造図', id: 'Peta Arsitektur & Layar' })}
           </span>
-          <span className="hidden sm:inline text-[11px] font-sans text-[var(--theme-ink-secondary)]">
-            · {pick({ ko: '실시간 기획 연계 시각화', en: 'Live Spec Traceability Map', ja: 'リアルタイム企画連携可視化', id: 'Visualisasi Keterkaitan Spek Langsung' })}
+          <span className="hidden sm:inline text-[11px] font-sans text-[var(--theme-ink-muted)] truncate">
+            · {pick({ ko: '노드 클릭 시 해당 챕터로 이동', en: 'Click any node to jump to its chapter', ja: 'ノードクリックで該当章へ移動', id: 'Klik node untuk menuju bab terkait' })}
           </span>
         </div>
 
         {/* Display Mode Toggle */}
-        <div className="flex items-center gap-1 bg-[var(--theme-canvas)] p-0.5 rounded-[2px] border border-[var(--theme-border-hairline)] text-xs">
+        <div className="flex items-center gap-0.5 bg-[var(--theme-canvas)] p-0.5 rounded-[2px] border border-[var(--theme-border-hairline)] text-xs shrink-0">
           <button
+            type="button"
             onClick={() => setDisplayMode('d3')}
-            className={`px-2.5 py-1 rounded-[2px] text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors ${
+            className={`px-2.5 py-1 rounded-[2px] text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
               displayMode === 'd3'
                 ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
                 : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
@@ -176,11 +174,12 @@ export default function VisualSitemap({
             title={pick({ ko: 'D3.js 인터랙티브 기획 연결 트리 보기', en: 'View interactive D3.js spec tree', ja: 'D3.js インタラクティブ企画連携ツリーを表示', id: 'Lihat pohon spek interaktif D3.js' })}
           >
             <GitGraph size={12} />
-            <span>{pick({ ko: 'D3 트리', en: 'D3 Tree', ja: 'D3 ツリー', id: 'Pohon D3' })}</span>
+            <span>{pick({ ko: '관계 트리', en: 'Tree Map', ja: '関係ツリー', id: 'Pohon Relasi' })}</span>
           </button>
           <button
+            type="button"
             onClick={() => setDisplayMode('list')}
-            className={`px-2.5 py-1 rounded-[2px] text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors ${
+            className={`px-2.5 py-1 rounded-[2px] text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
               displayMode === 'list'
                 ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
                 : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
@@ -188,7 +187,7 @@ export default function VisualSitemap({
             title={pick({ ko: '목록형 사이트맵 계층 보기', en: 'View hierarchical list sitemap', ja: 'リスト形式サイトマップ階層を表示', id: 'Lihat daftar hierarki peta situs' })}
           >
             <ListTree size={12} />
-            <span>{pick({ ko: '목록형', en: 'List View', ja: 'リスト表示', id: 'Tampilan Daftar' })}</span>
+            <span>{pick({ ko: '계층 목록', en: 'Hierarchy', ja: '階層リスト', id: 'Hierarki' })}</span>
           </button>
         </div>
       </div>

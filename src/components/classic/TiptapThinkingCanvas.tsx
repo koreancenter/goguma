@@ -140,7 +140,7 @@ export const TiptapThinkingCanvas: React.FC<TiptapThinkingCanvasProps> = ({
       Placeholder.configure({
         placeholder: () => placeholderRef.current,
         emptyEditorClass:
-          'is-editor-empty before:content-[attr(data-placeholder)] before:text-[var(--theme-ink-muted)] before:float-left before:pointer-events-none before:h-0',
+          'is-editor-empty before:content-[attr(data-placeholder)] before:text-[var(--theme-ink-muted)] before:whitespace-pre-wrap before:float-left before:pointer-events-none before:h-0',
       }),
       Underline,
       ImageExtension.configure({
@@ -181,8 +181,8 @@ export const TiptapThinkingCanvas: React.FC<TiptapThinkingCanvasProps> = ({
           readOnly ? 'text-[var(--theme-ink-secondary)] cursor-not-allowed select-text' : 'text-[var(--theme-ink-body)]'
         } ${
           largeTextMode
-            ? 'text-[21px] sm:text-[23px] leading-[1.85] tracking-[-0.01em] min-h-[240px]'
-            : 'text-[19px] sm:text-[20px] font-normal leading-[1.85] tracking-[-0.01em] min-h-[200px]'
+            ? 'text-[21px] sm:text-[23px] leading-[1.85] tracking-[-0.01em] min-h-[250px]'
+            : 'text-[19px] sm:text-[20px] font-normal leading-[1.85] tracking-[-0.01em] min-h-[220px]'
         }`,
       },
       handlePaste: (view, event) => {

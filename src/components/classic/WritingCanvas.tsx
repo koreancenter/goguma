@@ -1,16 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { 
   ArrowRight, ArrowLeft,
-  Undo2, Check, Lock, Unlock
+  Undo2, Check, Lock, Unlock, AlertTriangle, X
 } from 'lucide-react';
 import { getChapters, ChapterDef, SectionDef } from '../../lib/chapterData';
 import { FormInputEntity, DomainBusinessRule, SectionAttachment, SitePlan } from '../../types';
 import { getAISettings } from '../../lib/aiConfig';
 import { useLanguage } from '../../contexts/LanguageContext';
-import {
-  buildChapterAIContext,
-  serializeSectionBusinessRulesToMarkdown,
-} from '../../lib/businessRulesSerializer';
+import { buildChapterAIContext, normalizeBusinessRules } from '../../lib/businessRulesSerializer';
+import { buildSectionRefinementSystemInstruction } from '../../lib/sectionSpecPrompts';
 import {
   normalizeAttachments,
   stripHtmlToPlainText,
@@ -23,6 +21,7 @@ import { DesignSystemInteractiveWidget } from './DesignSystemInteractiveWidget';
 import { NavigationArchitectureInteractiveWidget } from './NavigationArchitectureInteractiveWidget';
 import { VisualSchemaBridgeWidget } from './VisualSchemaBridgeWidget';
 import { RoadmapInteractiveWidget } from './RoadmapInteractiveWidget';
+import { DomainRulesSection } from './DomainRulesSection';
 import { TiptapThinkingCanvas } from './TiptapThinkingCanvas';
 
 export interface WritingCanvasProps {
@@ -41,6 +40,7 @@ export interface WritingCanvasProps {
   lockedChapters?: number[];
   updatedChapters?: Set<number>;
   onToggleChapterLock?: (chapterId: number) => void;
+  cachedPrototypeHtml?: string;
 }
 
 export const WritingCanvas: React.FC<WritingCanvasProps> = ({
@@ -48,6 +48,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
   currentSection,
   formInputs,
   onInputChange,
+  onBusinessRulesChange,
   onAttachmentsChange,
   onNavigateSection,
   plan,
@@ -56,6 +57,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
   lockedChapters = [],
   updatedChapters,
   onToggleChapterLock,
+  cachedPrototypeHtml,
 }) => {
   const { language, pick } = useLanguage();
   const chapters = getChapters(language);
@@ -70,12 +72,14 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
   // Per-section Inline AI Co-pilot State
   const [previousValuesBySection, setPreviousValuesBySection] = useState<Record<string, string | null>>({});
   const [notificationsBySection, setNotificationsBySection] = useState<Record<string, string | null>>({});
+  const [errorsBySection, setErrorsBySection] = useState<Record<string, string | null>>({});
   const [refiningBySection, setRefiningBySection] = useState<Record<string, boolean>>({});
 
   // Reset per-section refine state and scroll to top when switching chapters
   useEffect(() => {
     setPreviousValuesBySection({});
     setNotificationsBySection({});
+    setErrorsBySection({});
     setRefiningBySection({});
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
@@ -94,90 +98,17 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
   const isFirstChapter = currentChapter === 1;
   const isNextReleaseHub = currentChapter === chapters.length - 1;
 
-  // 1. Inline AI Refinement: synthesizes editor text + attached documents + domain rules into crisp spec prose
-  const buildDeterministicRefinement = (
-    targetSection: SectionDef,
-    rawPlain: string,
-    attachments: SectionAttachment[]
-  ): string => {
-    const rulesMarkdown = serializeSectionBusinessRulesToMarkdown(currentChapter, targetSection.key, formInputs);
-    const lines: string[] = [];
-
-    if (rawPlain) {
-      if (currentChapter === 1 && targetSection.key === 'project_name') {
-        lines.push(`서비스 공식 명칭: ${rawPlain} (시스템 식별자: ${rawPlain.replace(/\s+/g, '-').toLowerCase()})`);
-      } else if (
-        currentChapter === 1 &&
-        (targetSection.key === 'target_user' ||
-          targetSection.key === 'primary_goal' ||
-          targetSection.key === 'problem_background')
-      ) {
-        lines.push(`## 핵심 정의`);
-        lines.push(`- **핵심 내용**: ${rawPlain}`);
-        lines.push(`- **충족 가치**: 직관적인 실시간 데이터 매핑 및 무설치 로컬 퍼스트 사용자 경험 제공`);
-        lines.push(`- **성공 지표**: 업무 소요 시간 단축 및 데이터 입력 오류 0건 달성`);
-      } else if (currentChapter === 4) {
-        const tokens = rawPlain.split(/[,;\n/·]+/).map(t => t.trim()).filter(Boolean);
-        lines.push(`## 데이터 구조 요구사항`);
-        tokens.forEach((t, i) => {
-          lines.push(`${i + 1}. **${t}**: 필수 입력값 유효성 검증 및 스키마 1:1 매핑`);
-        });
-      } else if (currentChapter === 3) {
-        lines.push(`## 기능 상세 명세`);
-        lines.push(`- **핵심 기능**: ${rawPlain}`);
-        lines.push(`- **실행 주체**: 인증된 시스템 사용자`);
-        lines.push(`- **사전 조건**: 필수 항목 유효성 검증 통과`);
-        lines.push(`- **사후 결과**: 로컬 IndexedDB 즉시 반영 및 상태 동기화`);
-      } else if (currentChapter === 8) {
-        lines.push(`## 빅테크 표준 제품/엔지니어링 로드맵 (${targetSection.title})`);
-        lines.push(`- **단계별 실행 기준**: ${rawPlain}`);
-        lines.push(`- **스코프 분류**: P0 (Must-Ship Blocker) / P1 (Fast-Follow) / P2 (Backlog)`);
-        lines.push(`- **출시 승인 게이트 (LRR)**: 5xx < 0.1%, Core Web Vitals LCP < 1.8s, Feature Flag 카나리 롤백 < 60s`);
-      } else {
-        lines.push(`## 공식 규격 명세`);
-        lines.push(`- **핵심 내용**: ${rawPlain}`);
-        lines.push(`- **기술 규약**: 100% 무설치 로컬 퍼스트 아키텍처 준수`);
-        lines.push(`- **무결성 원칙**: 즉각 반응 및 브라우저 IndexedDB 영구 보존`);
-      }
-    }
-
-    if (attachments.length > 0) {
-      lines.push(`## 첨부 문서 기반 정제 명세 (${targetSection.title})`);
-      for (const att of attachments) {
-        const extractedLines = (att.extractedText || '')
-          .split(/\r?\n/)
-          .map(l => l.replace(/^#+\s*/, '').trim())
-          .filter(l => l.length > 0 && !/^\[(Page|Slide|Sheet)\s+\d+\]$/i.test(l));
-
-        lines.push(`### ${att.name} (${att.extension})`);
-        if (extractedLines.length > 0) {
-          const highlights = extractedLines.slice(0, 12);
-          highlights.forEach(item => {
-            const cleanItem = item.replace(/^[-*•]\s+/, '');
-            lines.push(`- ${cleanItem}`);
-          });
-          if (extractedLines.length > 12) {
-            lines.push(`- 외 ${extractedLines.length - 12}개 세부 항목 문서 참조`);
-          }
-        } else {
-          lines.push(`- 첨부 문서(${att.name})가 참조 사양으로 연결되었습니다. 텍스트 추출 가능한 원고나 Gemini API 연동 시 본문 전체가 자동 정제됩니다.`);
-        }
-      }
-    }
-
-    if (rulesMarkdown && !lines.join('\n').includes('WHEN:')) {
-      lines.push(`## 적용된 도메인 제약 요약`);
-      lines.push(rulesMarkdown);
-    }
-
-    return lines.join('\n\n');
-  };
-
-  const setSectionNotification = (sectionKey: string, message: string, durationMs = 3200) => {
+  const setSectionNotification = (sectionKey: string, message: string, durationMs = 3600) => {
+    setErrorsBySection(prev => ({ ...prev, [sectionKey]: null }));
     setNotificationsBySection(prev => ({ ...prev, [sectionKey]: message }));
     setTimeout(() => {
       setNotificationsBySection(prev => (prev[sectionKey] === message ? { ...prev, [sectionKey]: null } : prev));
     }, durationMs);
+  };
+
+  const setSectionError = (sectionKey: string, message: string) => {
+    setNotificationsBySection(prev => ({ ...prev, [sectionKey]: null }));
+    setErrorsBySection(prev => ({ ...prev, [sectionKey]: message }));
   };
 
   const handleInlineRefine = async (targetSection: SectionDef) => {
@@ -189,147 +120,179 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
     const hasAttachments = secAttachments.length > 0;
 
     if (!rawPlain && !hasAttachments) {
-      const defaultStarter =
-        targetSection.placeholder ||
-        pick({
-          ko: `${targetSection.title}에 대한 요구사항 명세`,
-          en: `Requirements specification for ${targetSection.title}`,
-          ja: `${targetSection.title}に関する要件定義`,
-          id: `Spesifikasi kebutuhan untuk ${targetSection.title}`,
-        });
-      onInputChange(
-        currentChapter,
+      setSectionError(
         targetSection.key,
-        markdownOrTextToHtml(
-          `${pick({ ko: '[요구사항 정의]', en: '[Requirements]', ja: '[要件定義]', id: '[Kebutuhan]' })} ${defaultStarter}`
-        )
+        pick({
+          ko: '정제할 원고를 한 줄 이상 입력하거나 참고 문서를 먼저 첨부해 주세요.',
+          en: 'Please write at least one line or attach a reference document before running AI Refine.',
+          ja: '精製するテキストを1行以上入力するか、参考資料を添付してください。',
+          id: 'Silakan tulis minimal satu baris atau lampirkan dokumen referensi terlebih dahulu.',
+        })
       );
       return;
     }
 
-    setPreviousValuesBySection(prev => ({ ...prev, [targetSection.key]: secValue }));
+    const aiSettings = getAISettings();
+    if (aiSettings.provider === 'webllm') {
+      setSectionError(
+        targetSection.key,
+        pick({
+          ko: '현재 환경 설정에서 WebLLM이 선택되어 있습니다. 브라우저 내장 런타임이 연결되지 않아 환경 설정에서 Gemini 또는 Ollama를 선택해 주세요.',
+          en: 'WebLLM is currently selected in Preferences. Please select Gemini or Ollama in Preferences to run AI refinement.',
+          ja: '環境設定でWebLLMが選択されています。環境設定からGeminiまたはOllamaを選択してください。',
+          id: 'WebLLM saat ini dipilih di Preferensi. Silakan pilih Gemini atau Ollama di Preferensi.',
+        })
+      );
+      return;
+    }
 
     const chapterContext = buildChapterAIContext(
       currentChapter,
       targetSection.key,
       formInputs,
       plan.metadata?.projectName,
-      lockedChapters
+      lockedChapters,
+      plan
     );
-    const aiSettings = getAISettings();
-    const canUseRemoteGemini = aiSettings.provider === 'gemini';
-    const canUseLocalOllama = aiSettings.provider === 'ollama';
+    const systemInstruction = buildSectionRefinementSystemInstruction({
+      chapterId: currentChapter,
+      sectionKey: targetSection.key,
+      sectionTitle: targetSection.title,
+      language,
+    });
 
-    if (canUseRemoteGemini || canUseLocalOllama) {
-      setRefiningBySection(prev => ({ ...prev, [targetSection.key]: true }));
-      try {
-        const promptText = [
-          `You are refining a software engineering PRD section ("${targetSection.title}").`,
-          'Synthesize both the user narrative draft and ALL Attached Reference Documents below into one clean, structured, unambiguous Korean engineering specification.',
-          'Strictly enforce all Domain Rules & Constraints below.',
-          'Output clean Korean Markdown using headings (##, ###) and bullet lists (- ) without extra conversational preamble.',
-          '',
-          chapterContext,
-        ].join('\n');
+    const userPrompt = [
+      `Refine Chapter 0${currentChapter} section "${targetSection.title}" into an implementation-ready technical specification.`,
+      'Synthesize the Narrative Specification, Attached Reference Documents, Application Form & Platform Spec, Cross-Chapter Context, and all Domain Rules below.',
+      '',
+      chapterContext,
+    ].join('\n');
 
-        let aiText = '';
+    setErrorsBySection(prev => ({ ...prev, [targetSection.key]: null }));
+    setRefiningBySection(prev => ({ ...prev, [targetSection.key]: true }));
 
-        if (canUseRemoteGemini) {
-          const pdfParts = secAttachments
-            .filter(att => att.base64Pdf && (!att.extractedText || att.extractedText.trim().length < 200))
-            .slice(0, 2)
-            .map(att => ({
-              inlineData: {
-                mimeType: 'application/pdf',
-                data: att.base64Pdf as string,
-              },
-            }));
+    try {
+      let aiText = '';
 
-          const contentsPayload =
-            pdfParts.length > 0
-              ? { parts: [...pdfParts, { text: promptText }] }
-              : promptText;
+      if (aiSettings.provider === 'gemini') {
+        const pdfParts = secAttachments
+          .filter(att => att.base64Pdf && (!att.extractedText || att.extractedText.trim().length < 200))
+          .slice(0, 3)
+          .map(att => ({
+            inlineData: {
+              mimeType: 'application/pdf',
+              data: att.base64Pdf as string,
+            },
+          }));
 
-          const modelName =
-            !aiSettings.gemini.model || aiSettings.gemini.model === 'gemini-3.8-flash'
-              ? 'gemini-4-hydrogen'
-              : aiSettings.gemini.model;
+        const contentsPayload =
+          pdfParts.length > 0
+            ? { parts: [...pdfParts, { text: userPrompt }] }
+            : userPrompt;
 
-          const res = await fetch('/api/gemini', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              model: modelName,
-              contents: contentsPayload,
-              apiKey: aiSettings.gemini.apiKey?.trim() || undefined,
-            }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            aiText = (data.text || '').trim();
-          }
-        } else if (canUseLocalOllama) {
-          const res = await fetch('/api/ollama/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              endpoint: aiSettings.ollama.endpoint,
-              model: aiSettings.ollama.model,
-              messages: [{ role: 'user', content: promptText }],
-              stream: false,
-            }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            aiText = (data.text || '').trim();
-          }
-        }
+        const modelName =
+          !aiSettings.gemini.model || aiSettings.gemini.model === 'gemini-3.8-flash'
+            ? 'gemini-4-hydrogen'
+            : aiSettings.gemini.model;
 
-        if (aiText) {
-          onInputChange(currentChapter, targetSection.key, markdownOrTextToHtml(aiText));
-          setSectionNotification(
-            targetSection.key,
-            hasAttachments
-              ? pick({
-                  ko: 'AI가 첨부 문서와 원고 내용을 통합해 명세를 정제했습니다.',
-                  en: 'AI refined the specification combining your draft and attached documents.',
-                  ja: 'AIが添付資料と下書きを統合して仕様書を精製しました。',
-                  id: 'AI menyempurnakan spesifikasi dengan menggabungkan draf dan dokumen terlampir.',
-                })
-              : pick({
-                  ko: 'AI가 도메인 규칙 제약을 반영해 명세를 정제했습니다.',
-                  en: 'AI refined the specification with domain rule constraints.',
-                  ja: 'AIがドメインルール制約を反映して仕様書を精製しました。',
-                  id: 'AI menyempurnakan spesifikasi berdasarkan aturan domain.',
-                })
+        const res = await fetch('/api/gemini', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: modelName,
+            contents: contentsPayload,
+            config: {
+              systemInstruction,
+            },
+            apiKey: aiSettings.gemini.apiKey?.trim() || undefined,
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            data?.error ||
+              pick({
+                ko: `AI 정제 요청이 실패했습니다 (HTTP ${res.status}).`,
+                en: `AI refinement request failed (HTTP ${res.status}).`,
+                ja: `AI精製リクエストが失敗しました (HTTP ${res.status})。`,
+                id: `Permintaan penyempurnaan AI gagal (HTTP ${res.status}).`,
+              })
           );
-          return;
         }
-      } catch {
-        // Fallback seamlessly to local deterministic refinement
-      } finally {
-        setRefiningBySection(prev => ({ ...prev, [targetSection.key]: false }));
+        aiText = (data.text || '').trim();
+      } else if (aiSettings.provider === 'ollama') {
+        const res = await fetch('/api/ollama/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            endpoint: aiSettings.ollama.endpoint,
+            model: aiSettings.ollama.model,
+            messages: [
+              { role: 'system', content: systemInstruction },
+              { role: 'user', content: userPrompt },
+            ],
+            stream: false,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            data?.error ||
+              pick({
+                ko: `로컬 Ollama 연결이 실패했습니다 (HTTP ${res.status}).`,
+                en: `Local Ollama connection failed (HTTP ${res.status}).`,
+                ja: `ローカルOllamaへの接続に失敗しました (HTTP ${res.status})。`,
+                id: `Koneksi Ollama lokal gagal (HTTP ${res.status}).`,
+              })
+          );
+        }
+        aiText = (data.text || '').trim();
       }
-    }
 
-    const refined = buildDeterministicRefinement(targetSection, rawPlain, secAttachments);
-    onInputChange(currentChapter, targetSection.key, markdownOrTextToHtml(refined));
-    setSectionNotification(
-      targetSection.key,
-      hasAttachments
-        ? pick({
-            ko: '첨부 문서의 핵심 내용을 포함해 전문 명세 어조로 정제되었습니다.',
-            en: 'Refined into engineering spec prose including attached documents.',
-            ja: '添付資料の要点を含めて技術仕様書トーンに整理されました。',
-            id: 'Disempurnakan ke gaya spesifikasi teknis termasuk dokumen terlampir.',
+      if (!aiText) {
+        throw new Error(
+          pick({
+            ko: 'AI 응답 본문이 비어 있습니다. 입력 내용이나 모델 연결 상태를 확인 후 다시 시도해 주세요.',
+            en: 'AI returned an empty response. Please check your input or model connection and retry.',
+            ja: 'AIの応答が空でした。入力内容やモデル接続を確認して再試行してください。',
+            id: 'AI mengembalikan respons kosong. Periksa input atau koneksi model lalu coba lagi.',
           })
-        : pick({
-            ko: '전문 엔지니어링 명세 어조로 정제되었습니다.',
-            en: 'Refined into clean engineering specification prose.',
-            ja: '技術仕様書フォーマットに整理されました。',
-            id: 'Disempurnakan ke gaya spesifikasi teknis profesional.',
+        );
+      }
+
+      setPreviousValuesBySection(prev => ({ ...prev, [targetSection.key]: secValue }));
+      onInputChange(currentChapter, targetSection.key, markdownOrTextToHtml(aiText));
+      setSectionNotification(
+        targetSection.key,
+        hasAttachments
+          ? pick({
+              ko: 'AI가 입력 원고·첨부 문서·프로젝트 규격을 통합해 구현 명세로 정제했습니다.',
+              en: 'AI refined your draft, attached documents, and project specs into an implementation specification.',
+              ja: 'AIが下書き・添付資料・プロジェクト仕様を統合し、実装仕様へと精製しました。',
+              id: 'AI menyempurnakan draf, dokumen terlampir, dan spesifikasi proyek menjadi spesifikasi teknis.',
+            })
+          : pick({
+              ko: 'AI가 프로젝트 맥락과 도메인 규칙을 반영해 구현 가능한 기술 명세로 정제했습니다.',
+              en: 'AI refined your draft into an implementation-ready technical specification.',
+              ja: 'AIがプロジェクト文脈とドメインルールを反映し、実装可能な技術仕様へ精製しました。',
+              id: 'AI menyempurnakan draf menjadi spesifikasi teknis yang siap diimplementasikan.',
+            })
+      );
+    } catch (err: any) {
+      setSectionError(
+        targetSection.key,
+        err?.message ||
+          pick({
+            ko: 'AI 정제 중 오류가 발생했습니다. 환경 설정의 API 연결 상태를 확인해 주세요.',
+            en: 'An error occurred during AI refinement. Please verify your API connection in Preferences.',
+            ja: 'AI精製中にエラーが発生しました。環境設定でAPI接続状態を確認してください。',
+            id: 'Terjadi kesalahan saat penyempurnaan AI. Periksa koneksi API di Preferensi.',
           })
-    );
+      );
+    } finally {
+      setRefiningBySection(prev => ({ ...prev, [targetSection.key]: false }));
+    }
   };
 
   // 2. Undo Refine
@@ -375,6 +338,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
           <FeatureMappingInteractiveWidget
             plan={plan}
             setPlan={setPlan}
+            formInputs={formInputs}
             onInputChange={onInputChange}
             largeTextMode={largeTextMode}
           />
@@ -424,6 +388,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
           <RoadmapInteractiveWidget
             plan={plan}
             setPlan={setPlan}
+            formInputs={formInputs}
             onInputChange={onInputChange}
             largeTextMode={largeTextMode}
           />
@@ -451,6 +416,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
             largeTextMode={largeTextMode}
             lockedChapters={lockedChapters}
             updatedChapters={updatedChapters}
+            cachedPrototypeHtml={cachedPrototypeHtml}
           />
         </div>
       </section>
@@ -540,6 +506,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
             const isSecRefining = Boolean(refiningBySection[sec.key]);
             const prevSecValue = previousValuesBySection[sec.key] ?? null;
             const secNotification = notificationsBySection[sec.key] ?? null;
+            const secError = errorsBySection[sec.key] ?? null;
 
             return (
               <div
@@ -550,7 +517,10 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
                 }`}
               >
                 {/* Section Writing Area */}
-                <div className="space-y-6">
+                <div
+                  id={chapter.id === 1 && secIdx === 0 ? 'vision-context-section' : undefined}
+                  className="space-y-6"
+                >
                   <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[var(--theme-ink-strong)]">
                     <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex items-baseline gap-3.5">
@@ -610,9 +580,26 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
                   </div>
 
                   {secNotification && (
-                    <div className="px-5 py-3.5 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] text-[17px] font-bold flex items-center gap-2.5">
+                    <div className="px-5 py-3.5 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] text-[16px] font-bold flex items-center gap-2.5">
                       <Check size={17} className="stroke-[2.5] shrink-0" />
                       <span>{secNotification}</span>
+                    </div>
+                  )}
+
+                  {secError && (
+                    <div className="px-5 py-3.5 rounded-none bg-[var(--theme-danger-bg)] border border-[var(--theme-danger)] text-[var(--theme-danger)] text-[15px] font-bold flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <AlertTriangle size={17} className="shrink-0" />
+                        <span className="leading-snug">{secError}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setErrorsBySection(prev => ({ ...prev, [sec.key]: null }))}
+                        className="p-1 text-[var(--theme-danger)] hover:opacity-75 cursor-pointer shrink-0"
+                        aria-label={pick({ ko: '오류 닫기', en: 'Dismiss error', ja: 'エラーを閉じる', id: 'Tutup pesan galat' })}
+                      >
+                        <X size={16} />
+                      </button>
                     </div>
                   )}
 
@@ -636,6 +623,17 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
                       }
                     />
                   </div>
+
+                  {currentChapter === 4 && sec.key === 'business_rules' && (
+                    <div className="pt-4">
+                      <DomainRulesSection
+                        rules={normalizeBusinessRules(formInputs[secKey]?.businessRules)}
+                        onChange={(nextRules) => onBusinessRulesChange?.(currentChapter, sec.key, nextRules)}
+                        largeTextMode={largeTextMode}
+                        isParentLocked={isChapterLocked}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             );

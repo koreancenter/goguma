@@ -6,6 +6,8 @@ import {
   isChapterOrSectionLocked,
   wrapImmutableConstraint,
 } from './businessRulesSerializer';
+import { stripHtmlToPlainText, htmlToCleanMarkdown } from './documentAttachmentParser';
+import { parseDataColumnsInput } from './schemaTranslator';
 
 export interface ExecutionPlaybookInput {
   plan: SitePlan;
@@ -54,8 +56,8 @@ function collectProjectRules(
 }
 
 function getRawInput(formInputs: Record<string, FormInputEntity> | undefined, key: string, fallback = ''): string {
-  const raw = formInputs?.[key]?.userRawInput?.trim();
-  return raw || fallback;
+  const cleaned = htmlToCleanMarkdown(formInputs?.[key]?.userRawInput || '');
+  return cleaned || fallback;
 }
 
 /**
@@ -66,9 +68,10 @@ function getRawInput(formInputs: Record<string, FormInputEntity> | undefined, ke
 export function generateExecutionPlaybook(projectData: ExecutionPlaybookInput): string {
   const { plan, formInputs, lockedChapters = [] } = projectData;
   const projectName =
-    projectData.projectName?.trim() ||
-    plan.metadata?.projectName?.trim() ||
-    getRawInput(formInputs, '1_project_name', 'GOGUMA Project');
+    stripHtmlToPlainText(projectData.projectName || '') ||
+    stripHtmlToPlainText(plan.metadata?.projectName || '') ||
+    stripHtmlToPlainText(formInputs?.['1_project_name']?.userRawInput || '') ||
+    'GOGUMA Project';
   const appProfile = plan.metadata?.appProfile;
   const formLabelMap: Record<string, string> = {
     web_responsive: 'Responsive Web App (WEB)',
@@ -101,10 +104,24 @@ export function generateExecutionPlaybook(projectData: ExecutionPlaybookInput): 
   );
 
   const dataColumnsRaw = getRawInput(formInputs, '4_data_columns', 'id, title, status, ownerId, createdAt');
-  const dataColumns = dataColumnsRaw
-    .split(/[,;\n/·]+/)
-    .map(c => c.trim())
-    .filter(Boolean);
+  const parsedCols = parseDataColumnsInput(dataColumnsRaw);
+  const dataColumns = parsedCols.length > 0 ? parsedCols : ['id', 'title', 'status', 'ownerId', 'createdAt'];
+
+  const customStackFirstLine = stripHtmlToPlainText(formInputs?.['7_stack_requirements']?.userRawInput || '')
+    .split('\n')[0]
+    ?.trim();
+  const stackDefaultByForm: Record<string, string> = {
+    web_responsive: 'React 19 + TypeScript + Tailwind CSS',
+    web_pwa: 'React 19 + TypeScript + Tailwind CSS + Service Worker PWA',
+    mobile_hybrid: 'React Native / Capacitor + TypeScript',
+    mobile_native: 'Swift / SwiftUI (iOS) · Kotlin / Jetpack Compose (Android)',
+    desktop_app: 'Tauri / Electron + TypeScript',
+    multi_platform: 'Shared TypeScript Core + Multi-Platform UI',
+  };
+  const resolvedStackSummary =
+    customStackFirstLine ||
+    (appProfile?.formType && stackDefaultByForm[appProfile.formType]) ||
+    'React 19 + TypeScript + Tailwind CSS';
 
   const keyFeaturesRaw = getRawInput(
     formInputs,
@@ -217,7 +234,7 @@ Feed these foundational artifacts to your AI coding agent **first** before writi
 1. \`.cursorrules\` / \`CLAUDE.md\` — Global engineering rules and library constraints.
 2. \`docs/01_proposal.md\` — Product scope, target users, and problem framing.
 3. \`docs/03_DESIGN.md\` — Visual tokens, typography, and layout discipline.
-4. \`docs/05_ARCH_CONSTITUTION.md\` — Non-negotiable tech stack (React 19 + TypeScript + Tailwind CSS).
+4. \`docs/05_ARCH_CONSTITUTION.md\` — Non-negotiable tech stack (${resolvedStackSummary}).
 5. \`prototype.html\` — Visual & structural ground truth.
 
 ### Locked Chapters

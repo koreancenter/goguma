@@ -316,7 +316,7 @@ export default function PreferencesPage({
                   </span>
                 </div>
                 <div>
-                  <div className="text-[22px] font-extrabold">Gemini 3.8</div>
+                  <div className="text-[22px] font-extrabold">Gemini 4</div>
                   <div className={`text-[17px] mt-1.5 ${settings.provider === 'gemini' ? 'opacity-85' : 'text-[var(--theme-ink-secondary)]'}`}>
                     {pick({ ko: '서버 프록시 / 개인 키(BYOK)', en: 'Server Proxy / Personal Key (BYOK)', ja: 'サーバープロキシ / BYOK', id: 'Proksi Server / Kunci Pribadi (BYOK)' })}
                   </div>
@@ -419,9 +419,8 @@ export default function PreferencesPage({
                     }
                     className="w-full px-4 py-3.5 bg-[var(--theme-elevated)] border border-[var(--theme-border-strong)] focus:border-[var(--theme-ink-strong)] rounded-none text-[18px] text-[var(--theme-ink-primary)] outline-none cursor-pointer"
                   >
-                    <option value="gemini-3.8-flash">{pick({ ko: 'gemini-3.8-flash (권장 · 균형형)', en: 'gemini-3.8-flash (Recommended · Balanced)', ja: 'gemini-3.8-flash（推奨・バランス型）', id: 'gemini-3.8-flash (Disarankan · Seimbang)' })}</option>
-                    <option value="gemini-2.5-flash">{pick({ ko: 'gemini-2.5-flash (고속 응답)', en: 'gemini-2.5-flash (Fast Response)', ja: 'gemini-2.5-flash（高速応答）', id: 'gemini-2.5-flash (Respons Cepat)' })}</option>
-                    <option value="gemini-2.5-pro">{pick({ ko: 'gemini-2.5-pro (심층 아키텍처 추론)', en: 'gemini-2.5-pro (Deep Architecture Reasoning)', ja: 'gemini-2.5-pro（詳細アーキテクチャ推論）', id: 'gemini-2.5-pro (Penalaran Arsitektur Mendalam)' })}</option>
+                    <option value="gemini-4-hydrogen">{pick({ ko: 'gemini-4-hydrogen (기본 · 균형형)', en: 'gemini-4-hydrogen (Default · Balanced)', ja: 'gemini-4-hydrogen（標準・バランス型）', id: 'gemini-4-hydrogen (Standar · Seimbang)' })}</option>
+                    <option value="gemini-3.1-flash-lite">{pick({ ko: 'gemini-3.1-flash-lite (고속 경량)', en: 'gemini-3.1-flash-lite (Fast Lite)', ja: 'gemini-3.1-flash-lite（高速軽量）', id: 'gemini-3.1-flash-lite (Cepat & Ringan)' })}</option>
                   </select>
                 </div>
               </div>

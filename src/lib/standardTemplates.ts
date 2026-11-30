@@ -110,13 +110,13 @@ export const STANDARD_PRD_TEMPLATES: StandardPrdTemplate[] = [
       }
     },
     formInputs: {
-      'project_name': '모던 클라우드 SaaS 웹 플랫폼',
-      'target_user': '복잡한 데이터를 빠르고 정확하게 제어해야 하는 기업 실무자',
-      'pain_point': '느린 데이터 로딩과 비직관적인 UI로 인한 업무 생산성 저하',
-      'core_value': '0ms 수준의 즉각적인 응답성과 군더더기 없는 미니멀 워크스페이스',
-      'feature_list': 'JWT 인증, 실시간 지표 갱신, 가상화 데이터 테이블, 키보드 단축키',
-      'data_schema': 'id, title, status, ownerId, priority, metadata, createdAt',
-      'ui_layout': '좌측 슬림 사이드바, 상단 커맨드 팔레트, 메인 데이터 그리드'
+      '1_project_name': '모던 클라우드 SaaS 웹 플랫폼',
+      '1_problem_background': '0ms 수준의 즉각적인 응답성과 군더더기 없는 미니멀 워크스페이스',
+      '2_target_persona': '복잡한 데이터를 빠르고 정확하게 제어해야 하는 기업 실무자',
+      '2_user_problems': '느린 데이터 로딩과 비직관적인 UI로 인한 업무 생산성 저하',
+      '3_key_features': 'JWT 인증, 실시간 지표 갱신, 가상화 데이터 테이블, 키보드 단축키',
+      '4_data_columns': 'id, title, status, ownerId, priority, metadata, createdAt',
+      '6_nav_hierarchy': '좌측 슬림 사이드바, 상단 커맨드 팔레트, 메인 데이터 그리드',
     }
   },
   {
@@ -202,13 +202,13 @@ export const STANDARD_PRD_TEMPLATES: StandardPrdTemplate[] = [
       }
     },
     formInputs: {
-      'project_name': '반응형 프리미엄 이커머스 웹',
-      'target_user': '모바일 웹으로 빠르게 상품을 탐색하고 결제하는 소비자',
-      'pain_point': '복잡한 팝업과 느린 결제 단계로 인한 구매 이탈',
-      'core_value': '0단계 불필요한 단계 삭제, 3터치 내 결제 완료',
-      'feature_list': '다중 속성 필터, 미니 장바구니 드로어, 간편결제 연동',
-      'data_schema': 'productId, name, price, stock, images, category, status',
-      'ui_layout': '화면 전체 폭을 활용하는 반응형 그리드 및 하단 고정 액션바'
+      '1_project_name': '반응형 프리미엄 이커머스 웹',
+      '1_problem_background': '0단계 불필요한 단계 삭제, 3터치 내 결제 완료',
+      '2_target_persona': '모바일 웹으로 빠르게 상품을 탐색하고 결제하는 소비자',
+      '2_user_problems': '복잡한 팝업과 느린 결제 단계로 인한 구매 이탈',
+      '3_key_features': '다중 속성 필터, 미니 장바구니 드로어, 간편결제 연동',
+      '4_data_columns': 'productId, name, price, stock, images, category, status',
+      '6_nav_hierarchy': '화면 전체 폭을 활용하는 반응형 그리드 및 하단 고정 액션바',
     }
   },
   {
@@ -294,13 +294,13 @@ export const STANDARD_PRD_TEMPLATES: StandardPrdTemplate[] = [
       }
     },
     formInputs: {
-      'project_name': '기업용 통합 관리자 포털 & 어드민',
-      'target_user': '전사 리소스와 데이터를 안전하게 통제해야 하는 시스템 관리자',
-      'pain_point': '부서별로 흩어진 시스템과 감사 로그 누락으로 인한 보안 위험',
-      'core_value': '단일 통합 콘솔에서 전사 권한 통제 및 100% 무결점 감사 추적',
-      'feature_list': '2FA 인증, RBAC 권한 분리, 실시간 감사 로그, 데이터 일괄 변경',
-      'data_schema': 'userId, email, role, lastLoginAt, status, permissions',
-      'ui_layout': '3단 분할 전문 운영 콘솔 레이아웃 및 콤팩트 데이터 테이블'
+      '1_project_name': '기업용 통합 관리자 포털 & 어드민',
+      '1_problem_background': '단일 통합 콘솔에서 전사 권한 통제 및 100% 무결점 감사 추적',
+      '2_target_persona': '전사 리소스와 데이터를 안전하게 통제해야 하는 시스템 관리자',
+      '2_user_problems': '부서별로 흩어진 시스템과 감사 로그 누락으로 인한 보안 위험',
+      '3_key_features': '2FA 인증, RBAC 권한 분리, 실시간 감사 로그, 데이터 일괄 변경',
+      '4_data_columns': 'userId, email, role, lastLoginAt, status, permissions',
+      '6_nav_hierarchy': '3단 분할 전문 운영 콘솔 레이아웃 및 콤팩트 데이터 테이블',
     }
   },
   {
@@ -385,13 +385,13 @@ export const STANDARD_PRD_TEMPLATES: StandardPrdTemplate[] = [
       }
     },
     formInputs: {
-      'project_name': '디지털 퍼블리싱 & 미디어 웹',
-      'target_user': '장문의 글을 집중해서 읽고 공유하려는 지식 독자 및 필진',
-      'pain_point': '지나친 광고와 산만한 UI로 인한 독서 몰입 방해',
-      'core_value': '시각적 소음을 100% 제거한 순수한 활자와 에디토리얼 레이아웃',
-      'feature_list': '마크다운 에디터, 목차 네비게이터, 소셜 공유 카드, 풀텍스트 검색',
-      'data_schema': 'postId, title, content, author, tags, publishedAt, readTime',
-      'ui_layout': '황금비율 1단 중앙 집중형 독서 레이아웃'
+      '1_project_name': '디지털 퍼블리싱 & 미디어 웹',
+      '1_problem_background': '시각적 소음을 100% 제거한 순수한 활자와 에디토리얼 레이아웃',
+      '2_target_persona': '장문의 글을 집중해서 읽고 공유하려는 지식 독자 및 필진',
+      '2_user_problems': '지나친 광고와 산만한 UI로 인한 독서 몰입 방해',
+      '3_key_features': '마크다운 에디터, 목차 네비게이터, 소셜 공유 카드, 풀텍스트 검색',
+      '4_data_columns': 'postId, title, content, author, tags, publishedAt, readTime',
+      '6_nav_hierarchy': '황금비율 1단 중앙 집중형 독서 레이아웃',
     }
   }
 ];
@@ -699,10 +699,10 @@ export function getLocalizedTemplates(language: Language): StandardPrdTemplate[]
       },
       formInputs: {
         ...tmpl.formInputs,
-        project_name: patch.name,
-        target_user: patch.targetUser,
-        core_value: patch.slogan || tmpl.formInputs.core_value,
-        feature_list: patch.keyFeatures.join(', '),
+        '1_project_name': patch.name,
+        '1_problem_background': patch.slogan || tmpl.formInputs['1_problem_background'],
+        '2_target_persona': patch.targetUser,
+        '3_key_features': patch.keyFeatures.join(', '),
       },
     };
   });

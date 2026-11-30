@@ -1,6 +1,6 @@
-import { DomainBusinessRule, FormInputEntity } from '../types/schema';
+import { DomainBusinessRule, FormInputEntity, SitePlan } from '../types';
 import { GOGUMA_CHAPTERS } from './chapterData';
-import { normalizeAttachments, stripHtmlToPlainText } from './documentAttachmentParser';
+import { normalizeAttachments, stripHtmlToPlainText, htmlToCleanMarkdown } from './documentAttachmentParser';
 
 /**
  * Safely normalizes any raw or legacy businessRules value to a valid array.
@@ -188,13 +188,14 @@ export function buildChapterAIContext(
   sectionKey: string,
   formInputs?: Record<string, FormInputEntity>,
   projectName?: string,
-  lockedChapters?: number[]
+  lockedChapters?: number[],
+  plan?: SitePlan
 ): string {
   const chapter = GOGUMA_CHAPTERS.find(c => c.id === chapterId) || GOGUMA_CHAPTERS[0];
   const section = chapter.sections.find(s => s.key === sectionKey) || chapter.sections[0];
   const key = `${chapter.id}_${section.key}`;
   const entity = formInputs?.[key];
-  const rawProse = stripHtmlToPlainText(entity?.userRawInput || '');
+  const rawProse = htmlToCleanMarkdown(entity?.userRawInput || '');
   const attachments = normalizeAttachments(entity?.attachments);
   const isCurrentLocked = isChapterOrSectionLocked(chapter.id, section.key, formInputs, lockedChapters);
   const rulesBlock = serializeSectionBusinessRulesToMarkdown(
@@ -213,6 +214,21 @@ export function buildChapterAIContext(
     parts.push(`Project: ${projectName.trim()}`);
   }
 
+  // Include Application Form & Platform Specification (Chapter 01 Widget 03)
+  if (plan?.metadata) {
+    const appProfile = plan.metadata.appProfile;
+    const platformLines = [
+      `- Platform Category: ${plan.metadata.platform || 'WEB'}`,
+      appProfile?.formType ? `- Application Form: ${appProfile.formType}` : '',
+      appProfile?.pwaSupport ? `- PWA Mode: ${appProfile.pwaSupport}` : '',
+      appProfile?.targetDevices?.length ? `- Target Devices: ${appProfile.targetDevices.join(', ')}` : '',
+      appProfile?.distributionChannel ? `- Distribution Channel: ${appProfile.distributionChannel}` : '',
+    ].filter(Boolean);
+    if (platformLines.length > 0) {
+      parts.push(`### Application Form & Platform Spec\n${platformLines.join('\n')}`);
+    }
+  }
+
   const narrativeText = rawProse || '(No narrative prose provided yet)';
   parts.push(
     `### Narrative Specification\n${
@@ -221,9 +237,14 @@ export function buildChapterAIContext(
   );
 
   if (attachments.length > 0) {
+    const totalCharBudget = 24000;
+    const perAttachmentBudget = Math.max(4000, Math.floor(totalCharBudget / attachments.length));
     const attachmentBlocks = attachments.map((att, idx) => {
-      const contentPreview = att.extractedText?.trim()
-        ? att.extractedText.trim().slice(0, 12000)
+      const trimmedText = att.extractedText?.trim() || '';
+      const contentPreview = trimmedText
+        ? trimmedText.length > perAttachmentBudget
+          ? `${trimmedText.slice(0, perAttachmentBudget)}\n... (Truncated to ${perAttachmentBudget} chars)`
+          : trimmedText
         : '(Binary/scanned document attached without plain text stream)';
       return `#### Attachment ${idx + 1}: ${att.name} (${att.extension})\n${contentPreview}`;
     });
@@ -234,9 +255,10 @@ export function buildChapterAIContext(
     parts.push(`### Domain Rules & Constraints (Deterministic Guardrails)\n${rulesBlock}`);
   }
 
-  // Cross-chapter locked spec guardrails to prevent AI context drift across iterative edits
+  // Cross-chapter context: both locked constraints AND unlocked architectural context summaries
   if (formInputs) {
     const lockedProjectConstraints: string[] = [];
+    const unlockedContextSummaries: string[] = [];
 
     for (const ch of GOGUMA_CHAPTERS) {
       for (const sec of ch.sections) {
@@ -244,14 +266,18 @@ export function buildChapterAIContext(
         if (secKey === key) continue;
         const secEntity = formInputs[secKey];
         const secLocked = isChapterOrSectionLocked(ch.id, sec.key, formInputs, lockedChapters);
-        const secProse = secEntity?.userRawInput?.trim() || '';
+        const secProse = stripHtmlToPlainText(secEntity?.userRawInput || '');
         const secRules = getSectionBusinessRules(secEntity).filter(hasMeaningfulRuleContent);
         const lockedSecRules = secLocked ? secRules : secRules.filter(r => Boolean(r.isLocked));
 
         const secLines: string[] = [];
         if (secLocked && secProse) {
           secLines.push(wrapImmutableConstraint(`#### Chapter 0${ch.id} · ${sec.title} (\`${secKey}\`)\n${secProse}`));
+        } else if (secProse) {
+          const compactSummary = secProse.length > 480 ? `${secProse.slice(0, 480)}...` : secProse;
+          unlockedContextSummaries.push(`- **Ch.0${ch.id} ${sec.title}** (\`${secKey}\`): ${compactSummary.replace(/\n+/g, ' / ')}`);
         }
+
         if (lockedSecRules.length > 0) {
           secLines.push(
             `#### Chapter 0${ch.id} · ${sec.title} Locked Rules\n${serializeRulesToMarkdown(lockedSecRules, {
@@ -263,6 +289,12 @@ export function buildChapterAIContext(
           lockedProjectConstraints.push(secLines.join('\n\n'));
         }
       }
+    }
+
+    if (unlockedContextSummaries.length > 0) {
+      parts.push(
+        `### Cross-Chapter Context (Related User Inputs)\n${unlockedContextSummaries.join('\n')}`
+      );
     }
 
     if (lockedProjectConstraints.length > 0) {

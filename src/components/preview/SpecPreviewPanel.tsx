@@ -1,27 +1,45 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { 
   FileCode, RefreshCw, ExternalLink, 
-  Copy, Check, ChevronLeft, ChevronRight, ChevronDown,
+  Copy, Check, ChevronLeft, ChevronRight,
   Monitor, Tablet, Smartphone, Search, FileDown,
-  Code, Database, Layers, CheckCheck, Bot, RotateCcw, Network
+  Code, Database, Layers, CheckCheck, Bot, RotateCcw,
+  SlidersHorizontal, ArrowRight, Sparkles, Trash2, AlertTriangle
 } from 'lucide-react';
 import CodeMirror, { EditorView } from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import { html as htmlLang } from '@codemirror/lang-html';
-import { SitePlan, FormInputEntity } from '../../types';
+import { SitePlan, FormInputEntity, CachedPrototypeArtifact } from '../../types';
 import {
   compileStandalonePrototypeHtml,
   generatePrototypePrompt,
   PreviewStateMode,
   PreviewRoleMode,
 } from '../../lib/prototypeCompiler';
+import {
+  generateDomainPrototypeWithAi,
+  computePrototypeSpecSignature,
+  checkPrototypeReadiness,
+} from '../../lib/domainPrototypeGenerator';
 import { compileMarkdownBundle, getMarkdownDocsList, MarkdownDocInfo } from '../../lib/markdownBundleCompiler';
 import { generatePlaybookVibePrompt } from '../../lib/executionPlaybook';
+import {
+  IMMUTABLE_CONSTRAINT_START,
+  IMMUTABLE_CONSTRAINT_END,
+  getSectionBusinessRules,
+  hasMeaningfulRuleContent,
+} from '../../lib/businessRulesSerializer';
+import { GOGUMA_CHAPTERS } from '../../lib/chapterData';
 import { getDocImpactStatus } from '../../lib/specImpact';
+import { stripHtmlToPlainText, extractProjectTitleFromInput } from '../../lib/documentAttachmentParser';
+import { parseDataColumnsInput, translateColumnsToSchema } from '../../lib/schemaTranslator';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import VisualSitemap from './VisualSitemap';
+import LiveBlueprintView from './LiveBlueprintView';
 
 interface SpecPreviewPanelProps {
   plan: SitePlan;
@@ -33,9 +51,11 @@ interface SpecPreviewPanelProps {
   onSelectSection?: (sectionKey: string) => void;
   lockedChapters?: number[];
   updatedChapters?: Set<number>;
+  cachedPrototype?: CachedPrototypeArtifact | null;
+  onSavePrototypeArtifact?: (artifact: CachedPrototypeArtifact | null) => void;
 }
 
-type PreviewTab = 'prototype' | 'docs' | 'devhub' | 'sitemap';
+type PreviewTab = 'blueprint' | 'prototype' | 'docs' | 'sitemap' | 'devhub';
 type ViewportMode = 'desktop' | 'tablet' | 'mobile';
 type DevHubSubTab = 'typescript' | 'html' | 'sql' | 'api' | 'prompt';
 
@@ -49,43 +69,49 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
   onSelectSection,
   lockedChapters = [],
   updatedChapters,
+  cachedPrototype = null,
+  onSavePrototypeArtifact,
 }) => {
   const navigate = useNavigate();
   const { theme } = useTheme();
   const { language, pick } = useLanguage();
-  const [activeTab, setActiveTab] = useState<PreviewTab>('prototype');
-  const [viewportMode, setViewportMode] = useState<ViewportMode>(() => 
+  const [activeTab, setActiveTab] = useState<PreviewTab>('blueprint');
+  const [viewportMode, setViewportMode] = useState<ViewportMode>(() =>
     plan.metadata?.platform === 'APP' ? 'mobile' : 'desktop'
   );
+  useEffect(() => {
+    const formType = plan.metadata?.appProfile?.formType;
+    if (formType === 'mobile_hybrid' || formType === 'mobile_native' || plan.metadata?.platform === 'APP') {
+      setViewportMode('mobile');
+    } else if (formType === 'desktop_app' || formType === 'web_responsive' || formType === 'web_pwa' || plan.metadata?.platform === 'WEB') {
+      setViewportMode('desktop');
+    }
+  }, [plan.metadata?.platform, plan.metadata?.appProfile?.formType]);
   const [devHubSubTab, setDevHubSubTab] = useState<DevHubSubTab>('typescript');
   const [codeOverrides, setCodeOverrides] = useState<Partial<Record<DevHubSubTab, string>>>({});
   const [copiedDevHub, setCopiedDevHub] = useState<string | null>(null);
   const [selectedDocId, setSelectedDocId] = useState<string>('00_EXECUTION_PLAYBOOK');
   const [docFilterQuery, setDocFilterQuery] = useState<string>('');
+  const [docViewMode, setDocViewMode] = useState<'formatted' | 'raw'>('formatted');
   const [copiedDoc, setCopiedDoc] = useState(false);
   const [copiedVibePrompt, setCopiedVibePrompt] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
   const [previewState, setPreviewState] = useState<PreviewStateMode>('default');
   const [previewRole, setPreviewRole] = useState<PreviewRoleMode>('user');
-  const [isStateMenuOpen, setIsStateMenuOpen] = useState(false);
-  const stateMenuRef = useRef<HTMLDivElement>(null);
+  const [showStateTester, setShowStateTester] = useState(false);
+  const [isGeneratingPrototype, setIsGeneratingPrototype] = useState(false);
+  const [prototypeError, setPrototypeError] = useState<string | null>(null);
+  const [localGeneratedPrototype, setLocalGeneratedPrototype] = useState<CachedPrototypeArtifact | null>(null);
   const iframeRef = React.useRef<HTMLIFrameElement>(null);
   const previewStateRef = React.useRef<PreviewStateMode>(previewState);
   previewStateRef.current = previewState;
   const previewRoleRef = React.useRef<PreviewRoleMode>(previewRole);
   previewRoleRef.current = previewRole;
+  const currentChapterRef = React.useRef<number>(currentChapter);
+  currentChapterRef.current = currentChapter;
 
-  useEffect(() => {
-    if (!isStateMenuOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (stateMenuRef.current && !stateMenuRef.current.contains(e.target as Node)) {
-        setIsStateMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [isStateMenuOpen]);
+  const activeCachedPrototype = cachedPrototype ?? localGeneratedPrototype;
 
   // Trigger pulse glow animation inside the prototype when plan updates
   React.useEffect(() => {
@@ -109,6 +135,33 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
     }
   }, [previewState, previewRole]);
 
+  // Sync active left chapter into the live prototype without full iframe reload
+  React.useEffect(() => {
+    if (iframeRef.current?.contentWindow) {
+      iframeRef.current.contentWindow.postMessage(
+        { type: 'GOGUMA_SET_ACTIVE_CHAPTER', currentChapter },
+        '*'
+      );
+    }
+  }, [currentChapter]);
+
+  // Allow clicking empty prompt blocks inside the prototype to jump straight to the matching left section
+  React.useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'GOGUMA_FOCUS_CHAPTER') {
+        const chId = Number(event.data.chapterId);
+        if (!Number.isNaN(chId) && chId >= 1) {
+          onSelectChapter?.(chId);
+          if (typeof event.data.sectionKey === 'string' && event.data.sectionKey.trim()) {
+            setTimeout(() => onSelectSection?.(event.data.sectionKey), 0);
+          }
+        }
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [onSelectChapter, onSelectSection]);
+
   const handleIframeLoad = () => {
     if (iframeRef.current?.contentWindow) {
       iframeRef.current.contentWindow.postMessage(
@@ -119,22 +172,92 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
         },
         '*'
       );
+      iframeRef.current.contentWindow.postMessage(
+        {
+          type: 'GOGUMA_SET_ACTIVE_CHAPTER',
+          currentChapter: currentChapterRef.current,
+        },
+        '*'
+      );
     }
   };
 
-  // 1. Compile standalone prototype HTML (uses refs for initial boot state; postMessage handles instant switching)
+  const currentSpecSignature = useMemo(
+    () => computePrototypeSpecSignature(plan, formInputs),
+    [plan, formInputs]
+  );
+
+  const prototypeReadiness = useMemo(
+    () => checkPrototypeReadiness(plan, formInputs),
+    [plan, formInputs]
+  );
+
+  const isPrototypeStale = Boolean(
+    activeCachedPrototype?.html &&
+      activeCachedPrototype.specSignature &&
+      activeCachedPrototype.specSignature !== currentSpecSignature
+  );
+
+  const handleGenerateAiPrototype = async () => {
+    if (isGeneratingPrototype) return;
+    setPrototypeError(null);
+    setIsGeneratingPrototype(true);
+    try {
+      const result = await generateDomainPrototypeWithAi({
+        plan,
+        formInputs,
+        lockedChapters,
+        language,
+      });
+      setLocalGeneratedPrototype(result);
+      onSavePrototypeArtifact?.(result);
+      setCodeOverrides((prev) => {
+        const next = { ...prev };
+        delete next.html;
+        return next;
+      });
+      setReloadKey((k) => k + 1);
+    } catch (err: any) {
+      setPrototypeError(
+        err?.message ||
+          pick({
+            ko: '도메인 프로토타입 생성 중 오류가 발생했습니다.',
+            en: 'Failed to generate domain prototype.',
+            ja: 'ドメインプロトタイプ生成中にエラーが発生しました。',
+            id: 'Gagal membuat prototipe domain.',
+          })
+      );
+    } finally {
+      setIsGeneratingPrototype(false);
+    }
+  };
+
+  const handleClearAiPrototype = () => {
+    setLocalGeneratedPrototype(null);
+    onSavePrototypeArtifact?.(null);
+    setPrototypeError(null);
+    setCodeOverrides((prev) => {
+      const next = { ...prev };
+      delete next.html;
+      return next;
+    });
+  };
+
+  // 1. Compile standalone prototype HTML (uses cached AI prototype if generated, else zero-sample blueprint HTML)
   const prototypeHtml = useMemo(() => {
     return compileStandalonePrototypeHtml(plan, {
       formInputs,
       previewState: previewStateRef.current,
       previewRole: previewRoleRef.current,
+      currentChapter: currentChapterRef.current,
+      cachedPrototypeHtml: activeCachedPrototype?.html,
     });
-  }, [plan, formInputs, reloadKey]);
+  }, [plan, formInputs, reloadKey, activeCachedPrototype?.html]);
 
   // 2. Compile full 11-markdown bundle in real time
   const bundle = useMemo(() => {
-    return compileMarkdownBundle(plan, formInputs, lockedChapters);
-  }, [plan, formInputs, lockedChapters]);
+    return compileMarkdownBundle(plan, formInputs, lockedChapters, activeCachedPrototype?.html);
+  }, [plan, formInputs, lockedChapters, activeCachedPrototype?.html]);
 
   // 3. Document list for the 11-doc switcher (SSOT)
   const docsList = useMemo(() => {
@@ -152,12 +275,21 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
   }, [docsList, docFilterQuery]);
 
   const activeDoc: MarkdownDocInfo = useMemo(() => {
-    return docsList.find(d => d.id === selectedDocId) || docsList[0];
-  }, [docsList, selectedDocId]);
+    return filteredDocs.find(d => d.id === selectedDocId) || filteredDocs[0] || docsList[0];
+  }, [filteredDocs, docsList, selectedDocId]);
 
   const activeDocIndex = useMemo(() => {
-    return docsList.findIndex(d => d.id === selectedDocId);
-  }, [docsList, selectedDocId]);
+    return docsList.findIndex(d => d.id === activeDoc.id);
+  }, [docsList, activeDoc.id]);
+
+  const formattedDocContent = useMemo(() => {
+    const raw = activeDoc?.content || '';
+    return raw
+      .replaceAll(IMMUTABLE_CONSTRAINT_START, '')
+      .replaceAll(IMMUTABLE_CONSTRAINT_END, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }, [activeDoc?.content]);
 
   // Handle previous/next doc navigation
   const handlePrevDoc = () => {
@@ -172,33 +304,127 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
     }
   };
 
-  // 4. Dynamic Dev Hub Code Synthesizers for Web/App Architecture
-  const generatedTypeScript = useMemo(() => {
+  // 4. Dynamic Dev Hub Code Synthesizers for Web/App Architecture (using SSOT schemaTranslator, zero fake fallback)
+  const parsedSchemaFields = useMemo(() => {
+    const rawFields = parseDataColumnsInput(formInputs?.['4_data_columns']?.userRawInput || '');
+    if (rawFields.length === 0) return [];
+    return translateColumnsToSchema(rawFields, {
+      reservedCamelKeys: ['id', 'status', 'createdAt', 'updatedAt'],
+      reservedSnakeKeys: ['id', 'status', 'created_at', 'updated_at'],
+    });
+  }, [formInputs]);
+
+  const domainContext = useMemo(() => {
+    const projectName =
+      extractProjectTitleFromInput(formInputs?.['1_project_name']?.userRawInput || '') ||
+      extractProjectTitleFromInput(plan.metadata?.projectName || '') ||
+      'App';
+    const appProfile = plan.metadata?.appProfile;
+    const formType = appProfile?.formType || (plan.metadata?.platform === 'APP' ? 'mobile_hybrid' : 'web_responsive');
+    const pwaSupport = appProfile?.pwaSupport || 'none';
+    const rawStack = stripHtmlToPlainText(formInputs?.['7_stack_requirements']?.userRawInput || '');
+    const rawSecurity = stripHtmlToPlainText(formInputs?.['7_data_sovereignty']?.userRawInput || '');
+    const rawMilestones = stripHtmlToPlainText(formInputs?.['8_milestone_phases']?.userRawInput || '');
+    const rawRollout = stripHtmlToPlainText(formInputs?.['8_rollout_readiness']?.userRawInput || '');
     const pages = plan.navigation?.pageStructure || [];
-    const projectName = plan.metadata?.projectName || 'App';
-    const rawDataColumns = formInputs?.['4_data_columns']?.userRawInput || '고객명, 연락처, 상태, 금액, 메모';
-    const fields = rawDataColumns.split(/[,;\n/·•\t]+/).map(f => f.trim().replace(/^[-*0-9.]+\s*/, '')).filter(Boolean);
+
+    const isLocalFirst =
+      pwaSupport === 'offline_first' ||
+      formType === 'desktop_app' ||
+      rawStack.toLowerCase().includes('indexeddb') ||
+      rawStack.toLowerCase().includes('local-first') ||
+      rawStack.toLowerCase().includes('로컬 우선');
+
+    const stackSummary =
+      rawStack.split('\n')[0]?.trim() ||
+      (isLocalFirst
+        ? 'React + TypeScript + IndexedDB (Local-First)'
+        : 'React + TypeScript + RESTful API');
+
+    const securitySummary =
+      rawSecurity.split('\n')[0]?.trim() ||
+      'TLS Encryption · RBAC Access Control';
+
+    const milestoneLines = rawMilestones
+      .split(/\n+/)
+      .map(l => l.replace(/^[-*•\d.)\s]+/, '').trim())
+      .filter(Boolean)
+      .slice(0, 5);
+
+    const collectedRules: Array<{ sectionTitle: string; when: string; then: string }> = [];
+    if (formInputs) {
+      for (const ch of GOGUMA_CHAPTERS) {
+        for (const sec of ch.sections) {
+          const rules = getSectionBusinessRules(formInputs[`${ch.id}_${sec.key}`]).filter(hasMeaningfulRuleContent);
+          for (const r of rules) {
+            collectedRules.push({
+              sectionTitle: sec.title,
+              when: stripHtmlToPlainText(r.when),
+              then: stripHtmlToPlainText(r.then),
+            });
+          }
+        }
+      }
+    }
+
+    const domainCorpus = `${projectName} ${pages.map(p => `${p.name} ${p.route || ''}`).join(' ')} ${parsedSchemaFields.map(f => f.label).join(' ')}`.toLowerCase();
+    let resourceSlug = 'items';
+    if (domainCorpus.includes('예약') || domainCorpus.includes('booking') || domainCorpus.includes('reservation')) resourceSlug = 'bookings';
+    else if (domainCorpus.includes('주문') || domainCorpus.includes('order')) resourceSlug = 'orders';
+    else if (domainCorpus.includes('고객') || domainCorpus.includes('회원') || domainCorpus.includes('customer') || domainCorpus.includes('crm')) resourceSlug = 'customers';
+    else if (domainCorpus.includes('일정') || domainCorpus.includes('스케줄') || domainCorpus.includes('schedule')) resourceSlug = 'schedules';
+    else if (domainCorpus.includes('상담') || domainCorpus.includes('문의') || domainCorpus.includes('ticket')) resourceSlug = 'tickets';
+    else if (domainCorpus.includes('재고') || domainCorpus.includes('상품') || domainCorpus.includes('inventory')) resourceSlug = 'inventories';
+    else if (domainCorpus.includes('정산') || domainCorpus.includes('결제') || domainCorpus.includes('invoice')) resourceSlug = 'invoices';
+
+    return {
+      projectName,
+      formType,
+      pwaSupport,
+      isLocalFirst,
+      stackSummary,
+      securitySummary,
+      milestoneLines,
+      hasRolloutGate: rawRollout.trim().length > 0,
+      collectedRules,
+      resourceSlug,
+      pages,
+    };
+  }, [plan, formInputs, parsedSchemaFields]);
+
+  const generatedTypeScript = useMemo(() => {
+    const {
+      projectName,
+      formType,
+      pwaSupport,
+      stackSummary,
+      securitySummary,
+      milestoneLines,
+      collectedRules,
+      pages,
+    } = domainContext;
+
+    const escJs = (value: string) =>
+      value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ');
+
+    const milestoneSection = milestoneLines.length > 0
+      ? `\nexport const ROADMAP_MILESTONES: readonly string[] = [\n${milestoneLines.map(m => `  '${escJs(m)}',`).join('\n')}\n];\n`
+      : '';
 
     return `/**
  * @file ${projectName} - Core Domain Types & Zod Runtime Schema
- * @architecture Local-First React 19 + TypeScript + Cloud-Native API
+ * @platform ${formType}${pwaSupport !== 'none' ? ` (${pwaSupport})` : ''}
+ * @stack ${stackSummary}
+ * @security ${securitySummary}
+ * @domainRules ${collectedRules.length} active constraint(s)
  */
 import { z } from 'zod';
 
-export type EntityStatus = 'BACKLOG' | 'IN_PROGRESS' | 'DONE' | 'ARCHIVED';
+export type EntityStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'ARCHIVED';
 
 export const MainRecordSchema = z.object({
   id: z.string().uuid(),
-${fields.map(f => {
-  const lower = f.toLowerCase();
-  let zType = 'z.string()';
-  if (lower.includes('금액') || lower.includes('price') || lower.includes('수량') || lower.includes('count')) zType = 'z.number().nonnegative()';
-  else if (lower.includes('이메일') || lower.includes('email')) zType = 'z.string().email()';
-  else if (lower.includes('일시') || lower.includes('날짜') || lower.includes('date') || lower.includes('time')) zType = 'z.string().datetime()';
-  else if (lower.includes('메모') || lower.includes('설명')) zType = 'z.string().max(1000).optional()';
-  return `  ${lower.replace(/[^a-zA-Z0-9_]/g, '_') || 'prop'}: ${zType}, // ${f}`;
-}).join('\n')}
-  status: z.enum(['BACKLOG', 'IN_PROGRESS', 'DONE', 'ARCHIVED']).default('BACKLOG'),
+${parsedSchemaFields.length > 0 ? parsedSchemaFields.map(({ label, camelCase, zodType }) => `  ${camelCase}: ${zodType}, // ${label}`).join('\n') : '  // 04 [데이터 항목]에 필드를 입력하면 도메인 스키마가 자동 생성됩니다.'}
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -212,120 +438,168 @@ export interface AppNavigationRoute {
 }
 
 export const APP_ROUTES: AppNavigationRoute[] = [
-${pages.map(p => `  { name: '${p.name}', path: '${p.route || '/'}', purpose: '${p.purpose || ''}' },`).join('\n')}
-];`;
-  }, [plan, formInputs]);
+${pages.map(p => `  { name: '${escJs(p.name)}', path: '${escJs(p.route || p.slug || '/')}', purpose: '${escJs(stripHtmlToPlainText(p.purpose || p.script || ''))}' },`).join('\n')}
+];${milestoneSection}`;
+  }, [domainContext, parsedSchemaFields]);
 
   const generatedSqlDdl = useMemo(() => {
-    const rawDataColumns = formInputs?.['4_data_columns']?.userRawInput || '고객명, 연락처, 상태, 금액, 메모';
-    const fields = rawDataColumns.split(/[,;\n/·•\t]+/).map(f => f.trim().replace(/^[-*0-9.]+\s*/, '')).filter(Boolean);
+    const {
+      projectName,
+      formType,
+      isLocalFirst,
+      stackSummary,
+      securitySummary,
+      resourceSlug,
+      collectedRules,
+    } = domainContext;
+    const tableName = resourceSlug;
+    const engineLabel = isLocalFirst
+      ? 'SQLite / IndexedDB Sync Store / PostgreSQL'
+      : 'PostgreSQL / SQLite / D1';
 
     return `-- ============================================================================
--- GOGUMA Production SQL DDL Migration (PostgreSQL / Cloudflare D1 / Supabase)
--- Platform: ${plan.metadata?.platform || 'WEB'} • Local-First Architecture
+-- ${projectName} Schema DDL (${engineLabel})
+-- Platform: ${formType} · Stack: ${stackSummary}
+-- Security: ${securitySummary} · Domain Rules: ${collectedRules.length}
 -- ============================================================================
 
-CREATE TABLE IF NOT EXISTS main_records (
+CREATE TABLE IF NOT EXISTS ${tableName} (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-${fields.map(f => {
-  const lower = f.toLowerCase();
-  let sqlType = 'VARCHAR(255) NOT NULL';
-  if (lower.includes('금액') || lower.includes('price') || lower.includes('수량') || lower.includes('count')) sqlType = 'INTEGER NOT NULL DEFAULT 0';
-  else if (lower.includes('일시') || lower.includes('날짜') || lower.includes('date') || lower.includes('time')) sqlType = 'TIMESTAMPTZ NOT NULL DEFAULT NOW()';
-  else if (lower.includes('메모') || lower.includes('설명') || lower.includes('desc')) sqlType = 'TEXT';
-  return `  ${lower.replace(/[^a-zA-Z0-9_]/g, '_') || 'prop'} ${sqlType}, -- ${f}`;
-}).join('\n')}
-  status VARCHAR(32) NOT NULL DEFAULT 'BACKLOG' CHECK (status IN ('BACKLOG', 'IN_PROGRESS', 'DONE', 'ARCHIVED')),
+${parsedSchemaFields.length > 0 ? parsedSchemaFields.map(({ label, snakeCase, sqlType }) => `  ${snakeCase} ${sqlType}, -- ${label}`).join('\n') : '  -- (04 데이터 항목 미정의)'}
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Performance Query Indexes
-CREATE INDEX IF NOT EXISTS idx_main_records_status ON main_records(status);
-CREATE INDEX IF NOT EXISTS idx_main_records_created_at ON main_records(created_at DESC);
+-- Query Indexes
+CREATE INDEX IF NOT EXISTS idx_${tableName}_created_at ON ${tableName}(created_at DESC);
 
--- Row-Level Security Policy
-ALTER TABLE main_records ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated user full access" ON main_records
+-- Access Control Policy (${isLocalFirst ? 'Local-First Ownership + Optional Sync' : 'Authenticated RBAC Policy'})
+ALTER TABLE ${tableName} ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow authorized role access" ON ${tableName}
   FOR ALL USING (auth.role() = 'authenticated');`;
-  }, [plan, formInputs]);
+  }, [domainContext, parsedSchemaFields]);
 
   const generatedApiRoutes = useMemo(() => {
-    return [
+    const {
+      projectName,
+      isLocalFirst,
+      resourceSlug,
+      collectedRules,
+      pages,
+    } = domainContext;
+
+    const authMode = isLocalFirst
+      ? pick({
+          ko: '로컬 IndexedDB · 동기화 토큰',
+          en: 'Local IndexedDB · Sync Token',
+          ja: 'ローカル IndexedDB · 同期トークン',
+          id: 'IndexedDB Lokal · Token Sinkron',
+        })
+      : 'Bearer Session / JWT';
+
+    const fieldPreview = parsedSchemaFields
+      .slice(0, 3)
+      .map(f => f.label)
+      .join(', ');
+
+    const ruleSuffix = collectedRules.length > 0
+      ? ` · 규칙 ${collectedRules.length}건 검증`
+      : '';
+
+    const coreRoutes = [
       {
         method: 'GET',
-        path: '/api/v1/records',
+        path: `/api/v1/${resourceSlug}`,
         summary: pick({
-          ko: '전체 목록 조회 (상태 필터링, 검색, 페이지네이션)',
-          en: 'List all records (status filtering, search, pagination)',
-          ja: '全レコード一覧取得（ステータス絞り込み・検索・ページネーション）',
-          id: 'Ambil daftar lengkap (filter status, pencarian, paginasi)',
+          ko: `${projectName} 목록 조회 (${fieldPreview || '전체 필드'} · 상태 필터링 및 검색)`,
+          en: `List ${resourceSlug} (${fieldPreview || 'all fields'}, filtering & search)`,
+          ja: `${projectName} 一覧取得（状態絞り込み・検索）`,
+          id: `Ambil daftar ${resourceSlug} (filter status & pencarian)`,
         }),
-        auth: 'Bearer JWT',
+        auth: authMode,
         status: '200 OK',
       },
       {
         method: 'POST',
-        path: '/api/v1/records',
+        path: `/api/v1/${resourceSlug}`,
         summary: pick({
-          ko: '신규 엔터티 생성 (Zod 검증 및 트랜잭션 커밋)',
-          en: 'Create new entity (Zod validation & transaction commit)',
-          ja: '新規エンティティ作成（Zod 検証およびトランザクション確定）',
-          id: 'Buat entitas baru (validasi Zod & commit transaksi)',
+          ko: `신규 항목 생성 (${fieldPreview || '필수 스키마'} Zod 검증${ruleSuffix})`,
+          en: `Create ${resourceSlug} record (Zod schema validation${collectedRules.length > 0 ? ` · ${collectedRules.length} rules` : ''})`,
+          ja: `新規レコード作成（Zod スキーマ検証）`,
+          id: `Buat entitas ${resourceSlug} baru (validasi Zod)`,
         }),
-        auth: 'Bearer JWT',
+        auth: authMode,
         status: '201 Created',
       },
       {
         method: 'GET',
-        path: '/api/v1/records/:id',
+        path: `/api/v1/${resourceSlug}/:id`,
         summary: pick({
-          ko: '단일 엔터티 상세 정보 및 관계 조회',
-          en: 'Fetch single entity details and relations',
-          ja: '単一エンティティ詳細およびリレーション取得',
-          id: 'Ambil detail entitas tunggal dan relasinya',
+          ko: '단일 항목 상세 조회 및 연관 이력 확인',
+          en: 'Fetch single item detail and history',
+          ja: '単一レコード詳細および履歴取得',
+          id: 'Ambil detail item tunggal dan riwayatnya',
         }),
-        auth: 'Bearer JWT',
+        auth: authMode,
         status: '200 OK',
       },
       {
         method: 'PATCH',
-        path: '/api/v1/records/:id/status',
+        path: `/api/v1/${resourceSlug}/:id`,
         summary: pick({
-          ko: '상태 파이프라인 원클릭 전이 (대기 ➔ 진행 ➔ 완료)',
-          en: 'One-click status pipeline transition (Backlog ➔ Active ➔ Done)',
-          ja: 'ステータスパイプライン遷移（待機 ➔ 進行 ➔ 完了）',
-          id: 'Transisi status satu klik (Menunggu ➔ Berjalan ➔ Selesai)',
+          ko: `도메인 상태 업데이트 및 비즈니스 규칙 검증${ruleSuffix}`,
+          en: 'Update domain state & validate business rules',
+          ja: 'ドメイン状態更新およびビジネスルール検証',
+          id: 'Perbarui status domain & validasi aturan bisnis',
         }),
-        auth: 'Bearer JWT',
+        auth: authMode,
         status: '200 OK',
       },
       {
         method: 'DELETE',
-        path: '/api/v1/records/:id',
+        path: `/api/v1/${resourceSlug}/:id`,
         summary: pick({
-          ko: '소프트 삭제 (Soft Delete) 및 감사 로그 기록',
-          en: 'Soft delete record & write audit log',
-          ja: '論理削除（Soft Delete）および監査ログ記録',
-          id: 'Hapus lunak (Soft Delete) & catat log audit',
+          ko: '항목 삭제 및 관리자 권한 감사 기록 (RBAC)',
+          en: 'Soft delete item with RBAC audit log',
+          ja: '論理削除および管理者監査ログ記録 (RBAC)',
+          id: 'Hapus lunak dengan log audit RBAC',
         }),
-        auth: 'Bearer JWT',
+        auth: authMode,
         status: '204 No Content',
       },
+    ];
+
+    const screenDerivedRoutes = pages
+      .filter(p => p.route && p.route !== '/' && !p.route.includes(resourceSlug))
+      .slice(0, 2)
+      .map(p => {
+        const cleanRoute = p.route?.startsWith('/') ? p.route : `/${p.route}`;
+        return {
+          method: 'GET',
+          path: `/api/v1${cleanRoute}`,
+          summary: `${p.name} — ${stripHtmlToPlainText(p.purpose || p.script || '') || '화면 데이터 조회'}`,
+          auth: authMode,
+          status: '200 OK',
+        };
+      });
+
+    return [
+      ...coreRoutes,
+      ...screenDerivedRoutes,
       {
         method: 'GET',
-        path: '/api/v1/analytics/kpi',
+        path: `/api/v1/${resourceSlug}/summary`,
         summary: pick({
-          ko: '스프린트 KPI 및 배포 통계 실시간 집계',
-          en: 'Real-time sprint KPI & deployment telemetry aggregation',
-          ja: 'スプリント KPI・デプロイ統計のリアルタイム集計',
-          id: 'Agregasi KPI sprint & statistik rilis real-time',
+          ko: `${projectName} 상태별 집계 및 핵심 KPI 요약`,
+          en: `${projectName} status aggregation & KPI summary`,
+          ja: `${projectName} 状態別集計・KPI サマリー`,
+          id: `Ringkasan agregasi status & KPI ${projectName}`,
         }),
-        auth: 'Bearer JWT',
+        auth: authMode,
         status: '200 OK',
       },
     ];
-  }, [plan, language]);
+  }, [domainContext, parsedSchemaFields, language]);
 
   const handleCopyDevHubCode = async (content: string, key: string) => {
     try {
@@ -372,8 +646,8 @@ CREATE POLICY "Allow authenticated user full access" ON main_records
   };
 
   const activePromptText = useMemo(
-    () => generatePrototypePrompt(plan, formInputs, lockedChapters),
-    [plan, formInputs, lockedChapters]
+    () => generatePrototypePrompt(plan, formInputs, lockedChapters, Boolean(activeCachedPrototype?.html)),
+    [plan, formInputs, lockedChapters, activeCachedPrototype?.html]
   );
 
   const docImpactMap = useMemo(() => {
@@ -460,287 +734,503 @@ CREATE POLICY "Allow authenticated user full access" ON main_records
 
   const effectivePrototypeHtml = codeOverrides.html !== undefined ? codeOverrides.html : prototypeHtml;
 
+  const activeChapterMeta = useMemo(() => {
+    const ch = GOGUMA_CHAPTERS.find(c => c.id === currentChapter);
+    const title = ch?.title || pick({ ko: '서비스 기획', en: 'Service Plan', ja: 'サービス企画', id: 'Rencana Layanan' });
+    const mirrorSummaryMap: Record<number, string> = {
+      1: pick({ ko: '서비스명 · 목적 · 도메인 · 플랫폼 반영', en: 'Reflected: Name · Purpose · Domain · Platform', ja: '反映: サービス名・目的・ドメイン・形式', id: 'Tercermin: Nama · Tujuan · Domain · Platform' }),
+      2: pick({ ko: '주요 사용자 · 해결 과제 반영', en: 'Reflected: Target Users · Needs', ja: '反映: 対象ユーザー・課題', id: 'Tercermin: Pengguna Target · Kebutuhan' }),
+      3: pick({ ko: '핵심 기능 카드 · 이용 흐름 반영', en: 'Reflected: Core Features · User Flow', ja: '反映: 主要機能・利用フロー', id: 'Tercermin: Fitur Inti · Alur Pengguna' }),
+      4: pick({ ko: '데이터 필드 · 입력 폼 · 규칙 검증 반영', en: 'Reflected: Data Fields · Form · Rules', ja: '反映: データ項目・入力フォーム・規則', id: 'Tercermin: Kolom Data · Formulir · Aturan' }),
+      5: pick({ ko: '브랜드 컬러 · 화면 분위기 반영', en: 'Reflected: Theme Colors · Mood', ja: '反映: カラー・雰囲気', id: 'Tercermin: Warna Tema · Suasana' }),
+      6: pick({ ko: '상단 메뉴 · 화면 구조도 반영', en: 'Reflected: Navigation · Screen Map', ja: '反映: メニュー・画面構造図', id: 'Tercermin: Navigasi · Peta Layar' }),
+      7: pick({ ko: '기술 스택 · 보안 · API/DB 코드 반영', en: 'Reflected: Tech Stack · Security · Code', ja: '反映: 技術スタック・セキュリティ・コード', id: 'Tercermin: Stack · Keamanan · Kode' }),
+      8: pick({ ko: '개발 일정 · 출시 기준 반영', en: 'Reflected: Roadmap · Release Gates', ja: '反映: ロードマップ・リリース基準', id: 'Tercermin: Peta Jalan · Kriteria Rilis' }),
+      9: pick({ ko: '전체 기획 사양서 · 검수 기준 반영', en: 'Reflected: Full Spec Bundle · QA Criteria', ja: '反映: 全体仕様書・検収基準', id: 'Tercermin: Bundel Spek · Kriteria QA' }),
+    };
+    return {
+      num: String(currentChapter).padStart(2, '0'),
+      title,
+      mirrorSummary: mirrorSummaryMap[currentChapter] || mirrorSummaryMap[1],
+    };
+  }, [currentChapter, pick]);
+
   // Open standalone prototype in new tab
   const handleOpenStandalone = () => {
-    const htmlToOpen = codeOverrides.html !== undefined
-      ? codeOverrides.html
-      : compileStandalonePrototypeHtml(plan, {
-          formInputs,
-          previewState,
-          previewRole,
-        });
+    const htmlToOpen =
+      codeOverrides.html !== undefined
+        ? codeOverrides.html
+        : activeCachedPrototype?.html || prototypeHtml;
     const blob = new Blob([htmlToOpen], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     window.open(url, '_blank');
   };
 
-  const activeStateShortLabel =
-    previewState === 'empty'
-      ? 'Empty'
-      : previewState === 'error'
-      ? 'Error'
-      : previewState === 'role'
-      ? previewRole === 'admin'
-        ? 'Admin'
-        : 'User'
-      : null;
-
   return (
     <aside 
       style={width ? { width: `${width}px` } : undefined}
-      className={`${width ? '' : 'w-full'} h-full flex flex-col bg-[var(--theme-stage)] p-5 sm:p-7 gap-4 shrink-0 select-none text-[var(--theme-ink-primary)] font-sans overflow-hidden`}
-      aria-label={pick({ ko: '실시간 프로토타입 및 11종 사양서 프리뷰', en: 'Live Prototype & 11-Spec Preview', ja: 'リアルタイムプロトタイプ＆11種仕様書プレビュー', id: 'Pratinjau Prototipe & 11 Spesifikasi Langsung' })}
+      className={`${width ? '' : 'w-full'} h-full flex flex-col bg-[var(--theme-stage)] p-4 sm:p-6 gap-3 shrink-0 select-none text-[var(--theme-ink-primary)] font-sans overflow-hidden`}
+      aria-label={pick({ ko: '실시간 기획 청사진 및 기획 사양서', en: 'Live Blueprint & Spec Docs', ja: 'リアルタイム設計図＆仕様書', id: 'Blueprint Langsung & Dokumen Spek' })}
     >
-      {/* Editorial Underline Tab Switcher */}
-      <div className="flex items-center justify-center shrink-0 z-30 border-b border-[var(--theme-border-hairline)]" ref={stateMenuRef}>
-        <div className="relative inline-flex items-center gap-8">
+      {/* Flat 5-Tab Editorial Underline Switcher */}
+      <div className="flex items-center justify-between gap-4 shrink-0 border-b border-[var(--theme-border-hairline)] overflow-x-auto no-scrollbar">
+        <div className="inline-flex items-center gap-4 sm:gap-6">
+          {(
+            [
+              {
+                id: 'blueprint',
+                label: pick({ ko: '라이브 청사진', en: 'Live Blueprint', ja: 'ライブ設計図', id: 'Blueprint Langsung' }),
+              },
+              {
+                id: 'prototype',
+                label: pick({ ko: 'AI 시뮬레이션', en: 'AI Simulation', ja: 'AIシミュレーション', id: 'Simulasi AI' }),
+              },
+              {
+                id: 'docs',
+                label: pick({ ko: '기획 사양서', en: 'Spec Docs', ja: '企画仕様書', id: 'Dokumen Spek' }),
+              },
+              {
+                id: 'sitemap',
+                label: pick({ ko: '화면 구조도', en: 'Screen Map', ja: '画面構造図', id: 'Peta Layar' }),
+              },
+              {
+                id: 'devhub',
+                label: pick({ ko: '개발 코드 · 프롬프트', en: 'Code & Prompt', ja: '開発コード・プロンプト', id: 'Kode & Prompt' }),
+              },
+            ] as const
+          ).map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative pb-2.5 text-[13px] transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? 'text-[var(--theme-ink-strong)] font-semibold'
+                    : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] font-medium'
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.id === 'blueprint' && isSyncing && (
+                  <span className="text-[10px] text-[var(--theme-ink-muted)] font-normal">
+                    · {pick({ ko: '반영 중', en: 'Syncing', ja: '反映中', id: 'Sinkron' })}
+                  </span>
+                )}
+                {isActive && (
+                  <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--theme-ink-strong)]" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => navigate('/export')}
+          className="pb-2.5 text-[11px] font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+          title={pick({ ko: '전체 산출물 및 프롬프트 내보내기', en: 'Export bundle & prompts', ja: '成果物・プロンプト出力', id: 'Ekspor bundel & prompt' })}
+        >
+          <Bot size={12} />
+          <span>{pick({ ko: '전체 내보내기', en: 'Export', ja: 'エクスポート', id: 'Ekspor' })}</span>
+        </button>
+      </div>
+
+      {/* Left ↔ Right Live Sync Context Strip */}
+      <div className="px-3 py-1.5 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+          <span className="font-mono font-semibold text-[var(--theme-ink-strong)] tabular-nums shrink-0">
+            {activeChapterMeta.num}
+          </span>
+          <span className="font-medium text-[var(--theme-ink-primary)] truncate">
+            {activeChapterMeta.title}
+          </span>
+          <ArrowRight size={11} className="text-[var(--theme-ink-muted)] shrink-0" />
+          <span className="text-[var(--theme-ink-secondary)] truncate">
+            {activeChapterMeta.mirrorSummary}
+          </span>
+        </div>
+
+        {(activeTab === 'blueprint' || activeTab === 'prototype') && currentChapter === 6 && (
           <button
             type="button"
-            onClick={() => setActiveTab('prototype')}
-            className={`relative pb-2.5 text-[13px] transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'prototype'
-                ? 'text-[var(--theme-ink-strong)] font-semibold'
-                : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] font-medium'
-            }`}
+            onClick={() => setActiveTab('sitemap')}
+            className="text-[11px] font-medium text-[var(--theme-ink-strong)] hover:underline cursor-pointer shrink-0"
           >
-            <span>{pick({ ko: '프리뷰', en: 'Preview', ja: 'プレビュー', id: 'Pratinjau' })}</span>
-            {isSyncing && (
-              <span className="text-[10px] text-[var(--theme-ink-muted)] font-normal">
-                · {pick({ ko: '동기화', en: 'Syncing', ja: '同期中', id: 'Sinkron' })}
-              </span>
-            )}
-            {activeTab === 'prototype' && (
-              <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--theme-ink-strong)]" />
-            )}
+            {pick({ ko: '화면 구조도 보기 →', en: 'Open Screen Map →', ja: '画面構造図 →', id: 'Lihat Peta Layar →' })}
           </button>
-
+        )}
+        {(activeTab === 'blueprint' || activeTab === 'prototype') && (currentChapter === 4 || currentChapter === 7) && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('devhub')}
+            className="text-[11px] font-medium text-[var(--theme-ink-strong)] hover:underline cursor-pointer shrink-0"
+          >
+            {pick({ ko: '코드 · DB 스키마 보기 →', en: 'View Code & Schema →', ja: 'コード・DB設計 →', id: 'Lihat Kode & Skema →' })}
+          </button>
+        )}
+        {(activeTab === 'blueprint' || activeTab === 'prototype') && (currentChapter === 8 || currentChapter === 9) && (
           <button
             type="button"
             onClick={() => setActiveTab('docs')}
-            className={`relative pb-2.5 text-[13px] transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'docs'
-                ? 'text-[var(--theme-ink-strong)] font-semibold'
-                : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] font-medium'
-            }`}
+            className="text-[11px] font-medium text-[var(--theme-ink-strong)] hover:underline cursor-pointer shrink-0"
           >
-            <span>{pick({ ko: '사양서', en: 'Specs', ja: '仕様書', id: 'Spesifikasi' })}</span>
-            {activeTab === 'docs' && (
-              <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--theme-ink-strong)]" />
-            )}
+            {pick({ ko: '사양서 보기 →', en: 'View Specs →', ja: '仕様書を見る →', id: 'Lihat Spek →' })}
           </button>
-
+        )}
+        {activeTab !== 'blueprint' && (
           <button
             type="button"
-            onClick={() => setIsStateMenuOpen(prev => !prev)}
-            className={`relative pb-2.5 text-[13px] transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap ${
-              isStateMenuOpen || activeTab === 'devhub' || activeTab === 'sitemap' || activeStateShortLabel
-                ? 'text-[var(--theme-ink-strong)] font-semibold'
-                : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] font-medium'
-            }`}
-            aria-expanded={isStateMenuOpen}
-            aria-label={pick({ ko: '프리뷰 상태 및 도구 선택', en: 'Select preview state and views', ja: 'プレビュー状態・ビュー選択', id: 'Pilih status & tampilan pratinjau' })}
+            onClick={() => setActiveTab('blueprint')}
+            className="text-[11px] font-medium text-[var(--theme-ink-strong)] hover:underline cursor-pointer shrink-0"
           >
-            <span>{pick({ ko: '상태 및 뷰', en: 'States & Views', ja: '状態・ビュー', id: 'Status & Tampilan' })}</span>
-            {activeStateShortLabel && (
-              <span className="text-[11px] font-sans text-[var(--theme-ink-secondary)] font-medium">
-                · {activeStateShortLabel}
-              </span>
-            )}
-            <ChevronDown size={13} className={`transition-transform duration-150 ${isStateMenuOpen ? 'rotate-180' : ''}`} />
-            {(activeTab === 'devhub' || activeTab === 'sitemap') && (
-              <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--theme-ink-strong)]" />
-            )}
+            {pick({ ko: '라이브 청사진 →', en: 'Live Blueprint →', ja: 'ライブ設計図 →', id: 'Blueprint Langsung →' })}
           </button>
-
-          {/* Clean Dropdown Menu for Preview State Switcher & Extra Views */}
-          {isStateMenuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-64 bg-[var(--theme-elevated)] border border-[var(--theme-border-strong)] rounded-[2px] shadow-[0_12px_28px_-8px_rgba(0,0,0,0.22)] p-2 z-50 text-xs">
-              <div className="px-2 py-1 text-[10px] font-sans font-medium uppercase tracking-[0.14em] text-[var(--theme-ink-muted)]">
-                {pick({ ko: '프리뷰 상태 전환', en: 'Preview State Switcher', ja: 'プレビュー状態切替', id: 'Pengalih Status Pratinjau' })}
-              </div>
-              <div className="space-y-0.5 mt-1">
-                {(
-                  [
-                    { id: 'default', label: pick({ ko: '기본 상태 (데이터 포함)', en: 'Default (Populated)', ja: 'デフォルト (データあり)', id: 'Default (Terisi)' }) },
-                    { id: 'empty', label: pick({ ko: '빈 상태 (0건)', en: 'Empty State (0 Records)', ja: '空の状態 (0件)', id: 'Status Kosong (0 Data)' }) },
-                    { id: 'error', label: pick({ ko: '차단 / 오류 상태', en: 'Blocked / Error State', ja: 'ブロック / エラー状態', id: 'Status Diblokir / Error' }) },
-                    { id: 'role', label: pick({ ko: '역할: 관리자 vs 일반 사용자', en: 'Role: Admin vs. User', ja: '権限: 管理者 vs ユーザー', id: 'Peran: Admin vs Pengguna' }) },
-                  ] as const
-                ).map((mode) => {
-                  const isActive = previewState === mode.id;
-                  return (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      onClick={() => {
-                        setPreviewState(mode.id);
-                        setActiveTab('prototype');
-                        if (mode.id !== 'role') {
-                          setIsStateMenuOpen(false);
-                        }
-                      }}
-                      className={`w-full px-2.5 py-1.5 rounded-[2px] text-left flex items-center justify-between transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-[var(--theme-subtle)] text-[var(--theme-ink-strong)] font-semibold'
-                          : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)]'
-                      }`}
-                    >
-                      <span>{mode.label}</span>
-                      {isActive && <Check size={12} className="text-[var(--theme-ink-strong)]" />}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {previewState === 'role' && (
-                <div className="mt-1.5 mx-1 p-1 bg-[var(--theme-stage)] rounded-[2px] flex items-center gap-1 border border-[var(--theme-border-hairline)]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPreviewRole('user');
-                      setActiveTab('prototype');
-                      setIsStateMenuOpen(false);
-                    }}
-                    className={`flex-1 py-1 rounded-[2px] text-[11px] font-medium transition-colors cursor-pointer ${
-                      previewRole === 'user'
-                        ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] font-semibold'
-                        : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                    }`}
-                  >
-                    {pick({ ko: '일반 사용자', en: 'Standard User', ja: '一般ユーザー', id: 'Pengguna Biasa' })}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPreviewRole('admin');
-                      setActiveTab('prototype');
-                      setIsStateMenuOpen(false);
-                    }}
-                    className={`flex-1 py-1 rounded-[2px] text-[11px] font-medium transition-colors cursor-pointer ${
-                      previewRole === 'admin'
-                        ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] font-semibold'
-                        : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                    }`}
-                  >
-                    {pick({ ko: '관리자 / 운영자', en: 'Admin / Operator', ja: '管理者 / 運営', id: 'Admin / Operator' })}
-                  </button>
-                </div>
-              )}
-
-              <div className="my-2 border-t border-[var(--theme-border-hairline)]" />
-
-              <div className="px-2 py-1 text-[10px] font-sans font-medium uppercase tracking-[0.14em] text-[var(--theme-ink-muted)]">
-                {pick({ ko: '뷰 및 화면 크기', en: 'Views & Viewport', ja: 'ビュー＆画面サイズ', id: 'Tampilan & Viewport' })}
-              </div>
-              <div className="space-y-0.5 mt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('devhub');
-                    setIsStateMenuOpen(false);
-                  }}
-                  className={`w-full px-2.5 py-1.5 rounded-[2px] text-left flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'devhub'
-                      ? 'bg-[var(--theme-subtle)] text-[var(--theme-ink-strong)] font-semibold'
-                      : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2"><Code size={12} /> {pick({ ko: '코드 뷰', en: 'Code View', ja: 'コードビュー', id: 'Tampilan Kode' })}</span>
-                  {activeTab === 'devhub' && <Check size={12} />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('sitemap');
-                    setIsStateMenuOpen(false);
-                  }}
-                  className={`w-full px-2.5 py-1.5 rounded-[2px] text-left flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'sitemap'
-                      ? 'bg-[var(--theme-subtle)] text-[var(--theme-ink-strong)] font-semibold'
-                      : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2"><Network size={12} /> {pick({ ko: '사이트맵', en: 'Sitemap', ja: 'サイトマップ', id: 'Peta Situs' })}</span>
-                  {activeTab === 'sitemap' && <Check size={12} />}
-                </button>
-              </div>
-
-              <div className="mt-2 px-1 flex items-center gap-1 bg-[var(--theme-stage)] p-1 rounded-[2px] border border-[var(--theme-border-hairline)]">
-                {(
-                  [
-                    { id: 'desktop', label: 'Desktop', Icon: Monitor },
-                    { id: 'tablet', label: 'Tablet', Icon: Tablet },
-                    { id: 'mobile', label: 'Mobile', Icon: Smartphone },
-                  ] as const
-                ).map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setViewportMode(id);
-                      setActiveTab('prototype');
-                      setIsStateMenuOpen(false);
-                    }}
-                    className={`flex-1 py-1 rounded-[2px] text-[11px] flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-                      viewportMode === id
-                        ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] font-semibold'
-                        : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                    }`}
-                  >
-                    <Icon size={11} />
-                    <span>{label}</span>
-                  </button>
-                ))}
-              </div>
-
-              <div className="my-2 border-t border-[var(--theme-border-hairline)]" />
-
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReloadKey(k => k + 1);
-                    setIsStateMenuOpen(false);
-                  }}
-                  className="flex-1 px-2 py-1.5 rounded-[2px] text-[11px] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <RefreshCw size={11} />
-                  <span>{pick({ ko: '새로고침', en: 'Reload', ja: '再読込', id: 'Muat Ulang' })}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleOpenStandalone();
-                    setIsStateMenuOpen(false);
-                  }}
-                  className="flex-1 px-2 py-1.5 rounded-[2px] text-[11px] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <ExternalLink size={11} />
-                  <span>{pick({ ko: '새 창', en: 'New Tab', ja: '別タブ', id: 'Tab Baru' })}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsStateMenuOpen(false);
-                    navigate('/export');
-                  }}
-                  className="flex-1 px-2 py-1.5 rounded-[2px] text-[11px] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-subtle)] flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <Bot size={11} />
-                  <span>{pick({ ko: '프롬프트', en: 'Prompt', ja: 'プロンプト', id: 'Prompt' })}</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
-      {/* Exhibition Piece Surface (Sharp Architectural Frame on Warm Hanji / Nocturnal Ink Mat) */}
-      <div className="flex-1 min-h-0 w-full bg-[var(--theme-elevated)] rounded-none border border-[var(--theme-border-hairline)] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.12)] overflow-hidden relative flex flex-col">
-        {/* TAB 1: Live Interactive Prototype (Fixed Crisp White Paper Canvas for Target App Preview) */}
+      {/* Exhibition Piece Surface */}
+      <div className="flex-1 min-h-0 w-full bg-[var(--theme-elevated)] rounded-[2px] border border-[var(--theme-border-hairline)] overflow-hidden relative flex flex-col">
+        {/* TAB 0: Zero-Fake-Sample Live Blueprint (Default) */}
+        {activeTab === 'blueprint' && (
+          <LiveBlueprintView
+            plan={plan}
+            formInputs={formInputs}
+            currentChapter={currentChapter}
+            lockedChapters={lockedChapters}
+            onSelectChapter={onSelectChapter}
+            onSelectSection={onSelectSection}
+            onOpenPrototypeTab={() => setActiveTab('prototype')}
+            onOpenSitemapTab={() => setActiveTab('sitemap')}
+            hasCachedPrototype={Boolean(activeCachedPrototype?.html)}
+          />
+        )}
+
+        {/* TAB 1: On-Demand AI Domain Simulation */}
         {activeTab === 'prototype' && (
           <div className="w-full h-full flex flex-col">
+            {!activeCachedPrototype?.html && codeOverrides.html === undefined ? (
+              <div className="flex-1 overflow-y-auto custom-scroll bg-[var(--theme-stage)] p-6 sm:p-10 flex items-center justify-center">
+                <div className="max-w-lg w-full bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px] p-6 sm:p-8 space-y-6">
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-mono font-semibold text-[var(--theme-ink-muted)]">
+                      {pick({
+                        ko: '온디맨드 도메인 시뮬레이션',
+                        en: 'ON-DEMAND DOMAIN SIMULATION',
+                        ja: 'オンデマンド・ドメインシミュレーション',
+                        id: 'SIMULASI DOMAIN ON-DEMAND',
+                      })}
+                    </div>
+                    <h3 className="text-lg font-bold tracking-tight text-[var(--theme-ink-strong)]">
+                      {pick({
+                        ko: '현재 기획안으로 전용 도메인 프로토타입 생성',
+                        en: 'Generate a Domain-Tailored Prototype from Your Plan',
+                        ja: '現在の企画案から専用ドメインプロトタイプを生成',
+                        id: 'Buat Prototipe Domain Khusus dari Rencana Anda',
+                      })}
+                    </h3>
+                    <p className="text-xs text-[var(--theme-ink-secondary)] leading-relaxed">
+                      {pick({
+                        ko: '미리 만들어진 가짜 CRUD 샘플을 띄우지 않습니다. Ch.01~Ch.06에 입력하신 서비스 목적, 기능, 데이터 필드, 비즈니스 규칙을 바탕으로 AI가 해당 도메인 전용 화면과 상태 흐름을 생성해 캐싱합니다.',
+                        en: 'No generic placeholder CRUD templates are shown. When triggered, AI synthesizes an interactive HTML prototype with screens, states, and domain-authentic flows derived directly from Ch.01–Ch.06.',
+                        ja: '固定のダミーCRUDテンプレートは使いません。Ch.01〜Ch.06の入力内容をもとに、AIがドメイン専用の画面と状態遷移をHTMLで生成・キャッシュします。',
+                        id: 'Tanpa templat CRUD palsu. AI menghasilkan prototipe HTML interaktif sesuai domain berdasarkan input Bab 01–06 dan menyimpannya di cache.',
+                      })}
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[var(--theme-ink-strong)]">
+                        {pick({ ko: '반영될 기획 요소', en: 'Included Specification Context', ja: '反映される企画要素', id: 'Konteks Spesifikasi' })}
+                      </span>
+                      <span className="font-mono text-[11px] text-[var(--theme-ink-muted)] tabular-nums">
+                        {prototypeReadiness.filledSignals.length} / 6
+                      </span>
+                    </div>
+                    {prototypeReadiness.filledSignals.length > 0 ? (
+                      <div className="text-[11px] text-[var(--theme-ink-primary)] leading-relaxed">
+                        {prototypeReadiness.filledSignals.join(' · ')}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-[var(--theme-ink-muted)]">
+                        {pick({
+                          ko: '아직 입력된 기획 항목이 없습니다. 좌측 Ch.01에서 서비스 명칭이나 아이디어를 먼저 입력해 주세요.',
+                          en: 'No planning inputs detected yet. Add a service title or idea in Chapter 01 first.',
+                          ja: 'まだ入力された企画項目がありません。左側のCh.01でサービス名や概要を入力してください。',
+                          id: 'Belum ada input. Masukkan nama atau ide layanan di Bab 01 terlebih dahulu.',
+                        })}
+                      </div>
+                    )}
+                    {prototypeReadiness.missingHints.length > 0 && prototypeReadiness.filledSignals.length > 0 && (
+                      <div className="text-[11px] text-[var(--theme-ink-muted)] pt-1 border-t border-[var(--theme-border-hairline)]">
+                        {pick({ ko: '미입력 항목:', en: 'Optional missing:', ja: '未入力:', id: 'Belum diisi:' })}{' '}
+                        {prototypeReadiness.missingHints.join(' · ')}
+                      </div>
+                    )}
+                  </div>
+
+                  {prototypeError && (
+                    <div className="p-3.5 rounded-[2px] border border-[var(--theme-danger)] bg-[var(--theme-danger-bg)] text-[var(--theme-danger)] text-xs flex items-start gap-2">
+                      <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                      <div className="space-y-1">
+                        <p className="font-medium leading-relaxed">{prototypeError}</p>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/settings')}
+                          className="underline font-semibold cursor-pointer"
+                        >
+                          {pick({ ko: 'AI 환경 설정 열기 →', en: 'Open AI Settings →', ja: 'AI設定を開く →', id: 'Buka Pengaturan AI →' })}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('blueprint')}
+                      className="px-3.5 py-2 rounded-[2px] border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-xs font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer"
+                    >
+                      {pick({ ko: '← 청사진 계속 작성', en: '← Back to Blueprint', ja: '← 設計図に戻る', id: '← Kembali ke Blueprint' })}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleGenerateAiPrototype}
+                      disabled={isGeneratingPrototype || !prototypeReadiness.ready}
+                      className="px-4 py-2.5 rounded-[2px] bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-45 text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {isGeneratingPrototype ? (
+                        <>
+                          <RefreshCw size={13} className="animate-spin" />
+                          <span>
+                            {pick({
+                              ko: '도메인 시뮬레이션 생성 중...',
+                              en: 'Generating Prototype...',
+                              ja: 'プロトタイプ生成中...',
+                              id: 'Membuat Prototipe...',
+                            })}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles size={13} />
+                          <span>
+                            {pick({
+                              ko: '현재 기획안으로 도메인 프로토타입 생성',
+                              en: 'Generate Domain Prototype',
+                              ja: '現在の企画案でプロトタイプ生成',
+                              id: 'Buat Prototipe Domain',
+                            })}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="w-full h-full flex flex-col">
+                {prototypeError && (
+                  <div className="px-4 py-2 bg-[var(--theme-danger-bg)] border-b border-[var(--theme-danger)] text-[var(--theme-danger)] text-xs flex items-center justify-between gap-2 shrink-0">
+                    <span>{prototypeError}</span>
+                    <button
+                      type="button"
+                      onClick={() => setPrototypeError(null)}
+                      className="underline cursor-pointer shrink-0"
+                    >
+                      {pick({ ko: '닫기', en: 'Dismiss', ja: '閉じる', id: 'Tutup' })}
+                    </button>
+                  </div>
+                )}
+            {/* Clean Planner-Focused Toolbar */}
+            <div className="px-4 py-2 bg-[var(--theme-stage)] border-b border-[var(--theme-border-hairline)] flex flex-col gap-2 shrink-0 no-print">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Left: Viewport Switcher */}
+                <div className="flex items-center gap-2">
+                  <div className="inline-flex items-center p-0.5 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px]">
+                    {(
+                      [
+                        { id: 'desktop', label: pick({ ko: '데스크톱', en: 'Desktop', ja: 'PC', id: 'Desktop' }), Icon: Monitor },
+                        { id: 'tablet', label: pick({ ko: '태블릿', en: 'Tablet', ja: 'タブレット', id: 'Tablet' }), Icon: Tablet },
+                        { id: 'mobile', label: pick({ ko: '모바일', en: 'Mobile', ja: 'モバイル', id: 'Seluler' }), Icon: Smartphone },
+                      ] as const
+                    ).map(({ id, label, Icon }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setViewportMode(id)}
+                        title={label}
+                        className={`px-2.5 py-1 rounded-[2px] text-[11px] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                          viewportMode === id
+                            ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
+                            : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                        }`}
+                      >
+                        <Icon size={12} />
+                        <span>{label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Right: Regenerate AI Prototype, Clear, State Simulation Toggle & Window Actions */}
+                <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={handleGenerateAiPrototype}
+                    disabled={isGeneratingPrototype || !prototypeReadiness.ready}
+                    className={`px-2.5 py-1 rounded-[2px] border text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 ${
+                      isPrototypeStale
+                        ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] border-[var(--theme-ink-strong)] font-semibold'
+                        : 'bg-[var(--theme-canvas)] border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)]'
+                    }`}
+                    title={pick({
+                      ko: '최신 기획안으로 도메인 프로토타입 다시 생성',
+                      en: 'Regenerate prototype from latest spec',
+                      ja: '最新企画でプロトタイプを再生成',
+                      id: 'Buat ulang prototipe dari spek terbaru',
+                    })}
+                  >
+                    <Sparkles size={12} className={isGeneratingPrototype ? 'animate-spin' : ''} />
+                    <span>
+                      {isGeneratingPrototype
+                        ? pick({ ko: '재생성 중...', en: 'Regenerating...', ja: '再生成中...', id: 'Membuat ulang...' })
+                        : isPrototypeStale
+                        ? pick({ ko: '기획 변경됨 · 다시 생성', en: 'Spec Changed · Regenerate', ja: '企画変更 · 再生成', id: 'Spek Berubah · Buat Ulang' })
+                        : pick({ ko: 'AI 다시 생성', en: 'Regenerate AI', ja: 'AI再生成', id: 'Buat Ulang AI' })}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleClearAiPrototype}
+                    title={pick({ ko: '캐시된 AI 프로토타입 비우기', en: 'Clear cached prototype', ja: 'キャッシュをクリア', id: 'Hapus cache prototipe' })}
+                    className="p-1.5 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-danger)] hover:border-[var(--theme-danger)] transition-colors cursor-pointer shrink-0"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowStateTester(prev => !prev)}
+                    className={`px-2.5 py-1 rounded-[2px] border text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      showStateTester || previewState !== 'default'
+                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)] font-semibold'
+                        : 'bg-[var(--theme-canvas)] border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)]'
+                    }`}
+                    title={pick({ ko: '데이터 없음 · 오류 차단 · 사용자 권한별 화면 테스트', en: 'Test empty, blocked, and role states', ja: '空状態・エラー・権限別テスト', id: 'Uji kondisi kosong, error, dan peran' })}
+                  >
+                    <SlidersHorizontal size={12} />
+                    <span>{pick({ ko: '동작 테스트', en: 'Test States', ja: '動作テスト', id: 'Uji Kondisi' })}</span>
+                    {previewState !== 'default' && (
+                      <span className="text-[10px] opacity-85">
+                        · {previewState === 'empty'
+                          ? pick({ ko: '빈 화면', en: 'Empty', ja: '空', id: 'Kosong' })
+                          : previewState === 'error'
+                          ? pick({ ko: '규칙 차단', en: 'Blocked', ja: '遮断', id: 'Blokir' })
+                          : pick({ ko: '권한', en: 'Role', ja: '権限', id: 'Peran' })}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setReloadKey(k => k + 1)}
+                    title={pick({ ko: '미리보기 새로고침', en: 'Reload preview', ja: 'プレビュー再読込', id: 'Muat ulang pratinjau' })}
+                    className="p-1.5 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)] transition-colors cursor-pointer shrink-0"
+                  >
+                    <RefreshCw size={12} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenStandalone}
+                    title={pick({ ko: '새 창에서 크게 보기', en: 'Open in new window', ja: '新しいウィンドウで開く', id: 'Buka di jendela baru' })}
+                    className="px-2.5 py-1 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[11px] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)] transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <ExternalLink size={12} />
+                    <span className="hidden sm:inline">{pick({ ko: '새 창', en: 'New Tab', ja: '別タブ', id: 'Tab Baru' })}</span>
+                  </button>
+                </div>
+              </div>
+
+              {(showStateTester || previewState !== 'default') && (
+                <div className="pt-2 border-t border-[var(--theme-border-hairline)] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[var(--theme-ink-muted)] whitespace-nowrap">
+                      {pick({ ko: '상황별 화면 확인:', en: 'Scenario:', ja: '状況別テスト:', id: 'Skenario:' })}
+                    </span>
+                    <div className="inline-flex items-center p-0.5 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px]">
+                      {(
+                        [
+                          { id: 'default', label: pick({ ko: '기본 화면', en: 'Normal', ja: '通常', id: 'Normal' }) },
+                          { id: 'empty', label: pick({ ko: '데이터 없음', en: 'Empty', ja: 'データなし', id: 'Kosong' }) },
+                          { id: 'error', label: pick({ ko: '규칙 차단', en: 'Blocked', ja: 'ルール遮断', id: 'Diblokir' }) },
+                          { id: 'role', label: pick({ ko: '권한 비교', en: 'Roles', ja: '権限比較', id: 'Peran' }) },
+                        ] as const
+                      ).map((mode) => {
+                        const isActive = previewState === mode.id;
+                        return (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() => setPreviewState(mode.id)}
+                            className={`px-2.5 py-1 rounded-[2px] text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                              isActive
+                                ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
+                                : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                            }`}
+                          >
+                            {mode.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {previewState === 'role' && (
+                      <div className="inline-flex items-center p-0.5 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px]">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewRole('user')}
+                          className={`px-2 py-1 rounded-[2px] text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                            previewRole === 'user'
+                              ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] font-semibold'
+                              : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                          }`}
+                        >
+                          {pick({ ko: '일반 사용자', en: 'User', ja: '一般', id: 'User' })}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewRole('admin')}
+                          className={`px-2 py-1 rounded-[2px] text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                            previewRole === 'admin'
+                              ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] font-semibold'
+                              : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                          }`}
+                        >
+                          {pick({ ko: '관리자', en: 'Admin', ja: '管理者', id: 'Admin' })}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <span className="text-[11px] text-[var(--theme-ink-muted)]">
+                    {previewState === 'default'
+                      ? pick({ ko: '작성한 기획 내용이 반영된 일반 화면입니다.', en: 'Standard view reflecting your plan.', ja: '企画内容が反映された通常画面です。', id: 'Tampilan normal dari rencana Anda.' })
+                      : previewState === 'empty'
+                      ? pick({ ko: '등록된 데이터가 0건일 때 안내 화면을 확인합니다.', en: 'Checks how screens guide users with 0 records.', ja: 'データ0件時の案内表示を確認します。', id: 'Melihat tampilan saat data masih 0.' })
+                      : previewState === 'error'
+                      ? pick({ ko: '04 비즈니스 규칙 위반으로 작업이 차단되는 경우를 확인합니다.', en: 'Simulates blocking actions when business rules fail.', ja: '業務ルール違反時のブロック表示を確認します。', id: 'Simulasi pemblokiran saat aturan dilanggar.' })
+                      : pick({ ko: '일반 사용자와 관리자에게 보이는 기능 차이를 비교합니다.', en: 'Compares available actions by user role.', ja: '一般ユーザーと管理者の操作権限を比較します。', id: 'Bandingkan akses pengguna biasa vs admin.' })}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Live Iframe Canvas */}
             <div className={`flex-1 overflow-auto flex items-center justify-center ${
               viewportMode === 'desktop' ? 'bg-[#FFFFFF]' : 'bg-[var(--theme-stage)] p-4 sm:p-6'
             }`}>
@@ -780,72 +1270,110 @@ CREATE POLICY "Allow authenticated user full access" ON main_records
                 </div>
               )}
             </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* TAB 2: 11-Doc Markdown Blueprint Viewer (Fixed Crisp White Paper Sheet for Spec Reader) */}
+        {/* TAB 2: 11-Doc Markdown Specification Reader (Single Selector + Formatted Editorial Sheet) */}
         {activeTab === 'docs' && (
           <div className="w-full h-full flex flex-col bg-[var(--theme-canvas)]">
-            <div className="px-5 py-3 bg-[var(--theme-stage)] border-b border-[var(--theme-border-hairline)] flex flex-wrap items-center justify-between gap-2.5 shrink-0 no-print">
-              <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                <div className="relative w-36 sm:w-44">
+            <div className="px-4 sm:px-5 py-2.5 bg-[var(--theme-stage)] border-b border-[var(--theme-border-hairline)] flex flex-wrap items-center justify-between gap-2 shrink-0 no-print">
+              <div className="flex items-center gap-2 flex-1 min-w-[220px]">
+                <div className="relative w-32 sm:w-40 shrink-0">
                   <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--theme-ink-muted)]" />
                   <input
                     type="text"
                     value={docFilterQuery}
                     onChange={(e) => setDocFilterQuery(e.target.value)}
-                    placeholder={pick({ ko: '사양서 검색...', en: 'Search specs...', ja: '仕様書検索...', id: 'Cari spesifikasi...' })}
-                    className="w-full pl-8 pr-2.5 py-1.5 text-xs font-sans bg-[var(--theme-canvas)] border border-[var(--theme-border-strong)] rounded-[2px] text-[var(--theme-ink-primary)] placeholder-[var(--theme-ink-muted)] focus:outline-none focus:border-[var(--theme-ink-strong)]"
+                    placeholder={pick({ ko: '문서 검색...', en: 'Filter specs...', ja: '仕様書検索...', id: 'Cari spek...' })}
+                    className="w-full pl-8 pr-2.5 py-1.5 text-xs font-sans bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px] text-[var(--theme-ink-primary)] placeholder-[var(--theme-ink-muted)] focus:outline-none focus:border-[var(--theme-ink-strong)]"
                   />
                 </div>
 
                 <select
-                  value={selectedDocId}
+                  value={activeDoc.id}
                   onChange={(e) => setSelectedDocId(e.target.value)}
-                  className="flex-1 min-h-[32px] text-xs font-sans bg-[var(--theme-canvas)] border border-[var(--theme-border-strong)] rounded-[2px] px-3 py-1.5 text-[var(--theme-ink-primary)] focus:outline-none focus:border-[var(--theme-ink-strong)] truncate cursor-pointer"
+                  className="flex-1 min-h-[32px] text-xs font-sans bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px] px-3 py-1.5 text-[var(--theme-ink-primary)] focus:outline-none focus:border-[var(--theme-ink-strong)] truncate cursor-pointer"
                 >
-                  {filteredDocs.map((doc) => {
-                    const status = docImpactMap[doc.id] || 'idle';
-                    const statusSuffix = status === 'locked' ? ' [Locked]' : status === 'updated' ? ' [Updated]' : '';
-                    const numLabel = doc.docNumber === 0 ? '[00]' : doc.docNumber <= 11 ? `[${String(doc.docNumber).padStart(2, '0')}]` : '[★]';
-                    return (
-                      <option key={doc.id} value={doc.id}>
-                        {numLabel} {doc.filename} - {doc.title}{statusSuffix}
-                      </option>
-                    );
-                  })}
+                  {filteredDocs.length === 0 ? (
+                    <option value={activeDoc.id}>
+                      {pick({ ko: '일치하는 사양서 없음', en: 'No matching specs', ja: '一致する仕様書なし', id: 'Tidak ada spek cocok' })}
+                    </option>
+                  ) : (
+                    filteredDocs.map((doc) => {
+                      const status = docImpactMap[doc.id] || 'idle';
+                      const statusSuffix =
+                        status === 'locked'
+                          ? ` · ${pick({ ko: '잠금', en: 'Locked', ja: 'ロック', id: 'Terkunci' })}`
+                          : status === 'updated'
+                          ? ` · ${pick({ ko: '갱신됨', en: 'Updated', ja: '更新済', id: 'Diperbarui' })}`
+                          : '';
+                      const numLabel = doc.docNumber === 0 ? '00' : doc.docNumber <= 11 ? String(doc.docNumber).padStart(2, '0') : '★';
+                      return (
+                        <option key={doc.id} value={doc.id}>
+                          {numLabel}. {doc.title} ({doc.filename}){statusSuffix}
+                        </option>
+                      );
+                    })
+                  )}
                 </select>
-              </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <div className="flex items-center gap-1 mr-1">
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={handlePrevDoc}
                     disabled={activeDocIndex <= 0}
-                    title={pick({ ko: '이전 문서', en: 'Previous document', ja: '前の文書', id: 'Dokumen sebelumnya' })}
+                    title={pick({ ko: '이전 사양서', en: 'Previous spec', ja: '前の仕様書', id: 'Dokumen sebelumnya' })}
                     className="p-1.5 rounded-[2px] text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] hover:text-[var(--theme-ink-strong)] disabled:opacity-35 transition-colors cursor-pointer"
                   >
                     <ChevronLeft size={13} />
                   </button>
-                  <span className="text-[11px] font-sans text-[var(--theme-ink-secondary)] px-1 tabular-nums">
+                  <span className="text-[11px] font-sans text-[var(--theme-ink-secondary)] px-1 tabular-nums whitespace-nowrap">
                     {activeDocIndex + 1}/{docsList.length}
                   </span>
                   <button
                     type="button"
                     onClick={handleNextDoc}
                     disabled={activeDocIndex >= docsList.length - 1}
-                    title={pick({ ko: '다음 문서', en: 'Next document', ja: '次の文書', id: 'Dokumen berikutnya' })}
+                    title={pick({ ko: '다음 사양서', en: 'Next spec', ja: '次の仕様書', id: 'Dokumen berikutnya' })}
                     className="p-1.5 rounded-[2px] text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] hover:text-[var(--theme-ink-strong)] disabled:opacity-35 transition-colors cursor-pointer"
                   >
                     <ChevronRight size={13} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="inline-flex items-center p-0.5 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px]">
+                  <button
+                    type="button"
+                    onClick={() => setDocViewMode('formatted')}
+                    className={`px-2 py-1 rounded-[2px] text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                      docViewMode === 'formatted'
+                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
+                        : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                    }`}
+                  >
+                    {pick({ ko: '문서 보기', en: 'Formatted', ja: '整形表示', id: 'Terformat' })}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDocViewMode('raw')}
+                    className={`px-2 py-1 rounded-[2px] text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                      docViewMode === 'raw'
+                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
+                        : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                    }`}
+                  >
+                    {pick({ ko: '원문', en: 'Raw', ja: '原文', id: 'Mentah' })}
                   </button>
                 </div>
 
                 <button
                   type="button"
                   onClick={handleDownloadCurrentDoc}
-                  title={pick({ ko: '이 사양서 파일만 다운로드 (.md)', en: 'Download this spec file (.md)', ja: 'この仕様書のみダウンロード (.md)', id: 'Unduh file spesifikasi ini (.md)' })}
+                  title={pick({ ko: '이 사양서 파일 저장 (.md)', en: 'Download this spec (.md)', ja: 'この仕様書を保存 (.md)', id: 'Unduh spesifikasi (.md)' })}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-xs text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <FileDown size={13} className="text-[var(--theme-ink-strong)]" />
@@ -855,17 +1383,17 @@ CREATE POLICY "Allow authenticated user full access" ON main_records
                 <button
                   type="button"
                   onClick={handleCopyVibeCodingPrompt}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] bg-[var(--theme-subtle)] hover:bg-[var(--theme-btn-bg)] hover:text-[var(--theme-btn-text)] text-xs text-[var(--theme-ink-primary)] font-medium transition-colors cursor-pointer whitespace-nowrap"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] bg-[var(--theme-subtle)] hover:bg-[var(--theme-btn-bg)] hover:text-[var(--theme-btn-text)] text-xs text-[var(--theme-ink-primary)] font-medium transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {copiedVibePrompt ? (
                     <>
                       <Check size={13} />
-                      <span>{pick({ ko: '프롬프트 복사됨', en: 'Prompt Copied', ja: 'プロンプトコピー済', id: 'Prompt Disalin' })}</span>
+                      <span>{pick({ ko: '복사됨', en: 'Copied', ja: 'コピー済', id: 'Disalin' })}</span>
                     </>
                   ) : (
                     <>
                       <Bot size={13} />
-                      <span>{pick({ ko: '바이브코딩 프롬프트 복사', en: 'Copy Vibe-Coding Prompt', ja: 'Vibe-Coding プロンプトコピー', id: 'Salin Prompt Vibe-Coding' })}</span>
+                      <span>{pick({ ko: '프롬프트 복사', en: 'Copy Prompt', ja: 'プロンプトコピー', id: 'Salin Prompt' })}</span>
                     </>
                   )}
                 </button>
@@ -890,155 +1418,193 @@ CREATE POLICY "Allow authenticated user full access" ON main_records
               </div>
             </div>
 
-            {/* Spec Impact Strip (Sharp Rectangular Index Tabs, Zero Pills) */}
-            <div className="px-5 py-2.5 bg-[var(--theme-canvas)] border-b border-[var(--theme-border-hairline)] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0 no-print">
-              {filteredDocs.map((doc) => {
-                const isActive = doc.id === selectedDocId;
-                const isPlaybook = doc.id === '00_EXECUTION_PLAYBOOK';
-                const status = docImpactMap[doc.id] || 'idle';
-                return (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    onClick={() => setSelectedDocId(doc.id)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] text-[11px] font-sans transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
-                      isActive
-                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-active-bg)] font-semibold'
-                        : isPlaybook
-                        ? 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-strong)] hover:border-[var(--theme-ink-strong)] font-semibold'
-                        : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] border-[var(--theme-border-hairline)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)]'
-                    }`}
-                    title={`${doc.relativePath} · ${
-                      status === 'locked' ? 'Locked' : status === 'updated' ? 'Updated' : 'Synced'
-                    }`}
-                  >
-                    {isPlaybook && (
-                      <span className={`text-[10px] font-sans font-semibold uppercase tracking-wider ${
-                        isActive ? 'opacity-85' : 'text-[var(--theme-ink-muted)]'
-                      }`}>
-                        Playbook ·
-                      </span>
-                    )}
-                    <span>{doc.filename}</span>
-                    {!isPlaybook && status !== 'idle' && (
-                      <span
-                        className={`text-[10px] font-sans font-medium ${
-                          isActive
-                            ? 'opacity-85'
-                            : status === 'locked'
-                            ? 'text-[var(--theme-ink-primary)]'
-                            : 'text-[var(--theme-success)]'
-                        }`}
-                      >
-                        · {status === 'locked' ? 'Locked' : 'Updated'}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Editorial Document Reader: Fixed Crisp White Paper (#FFFFFF / #111111) */}
+            {/* Editorial Document Reader: Fixed Crisp Hanji White Paper Sheet (#FFFFFF / #111111) */}
             <div
               data-paper-fixed="true"
               className="paper-sheet flex-1 overflow-y-auto px-6 sm:px-10 py-8 bg-[#FFFFFF] text-[#111111] custom-scroll"
             >
-              <div className="max-w-3xl mx-auto space-y-5">
-                <div className="flex items-center justify-between gap-2 text-xs pb-3 border-b border-[#E4E2DC]">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-sans text-[#111111] font-semibold shrink-0">{activeDoc.relativePath}</span>
-                    <span className="text-[#CBC8BF] shrink-0">·</span>
-                    <span className="text-[#52524E] truncate">{activeDoc.description}</span>
+              <div className="max-w-3xl mx-auto space-y-6">
+                <div className="pb-4 border-b border-[#E4E2DC] space-y-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-xs text-[#52524E] min-w-0">
+                      <span className="font-mono text-[#111111] font-medium shrink-0">{activeDoc.relativePath}</span>
+                      <span className="text-[#CBC8BF] shrink-0" aria-hidden="true">·</span>
+                      <span className="truncate">{activeDoc.description}</span>
+                    </div>
+                    {docImpactMap[activeDoc.id] && docImpactMap[activeDoc.id] !== 'idle' && (
+                      <span
+                        className={`text-[11px] font-medium whitespace-nowrap shrink-0 ${
+                          docImpactMap[activeDoc.id] === 'locked'
+                            ? 'text-[#8A5314]'
+                            : 'text-[#1F5132]'
+                        }`}
+                      >
+                        {docImpactMap[activeDoc.id] === 'locked'
+                          ? pick({ ko: '잠금 보호됨', en: 'Locked', ja: 'ロック保護', id: 'Terkunci' })
+                          : pick({ ko: '최신 반영됨', en: 'Updated', ja: '最新反映', id: 'Diperbarui' })}
+                      </span>
+                    )}
                   </div>
-                  {docImpactMap[activeDoc.id] && docImpactMap[activeDoc.id] !== 'idle' && (
-                    <span
-                      className={`text-[11px] font-medium whitespace-nowrap shrink-0 ${
-                        docImpactMap[activeDoc.id] === 'locked'
-                          ? 'text-[#111111]'
-                          : 'text-[#1F5132]'
-                      }`}
-                    >
-                      {docImpactMap[activeDoc.id] === 'locked' ? 'Locked' : 'Updated'}
-                    </span>
-                  )}
                 </div>
-                <pre className="whitespace-pre-wrap leading-[1.8] text-[#1C1C1A] font-mono text-xs sm:text-[13px] select-text">
-                  {activeDoc.content}
-                </pre>
+
+                {docViewMode === 'raw' ? (
+                  <pre className="whitespace-pre-wrap leading-[1.8] text-[#1C1C1A] font-mono text-xs sm:text-[13px] select-text">
+                    {activeDoc.content}
+                  </pre>
+                ) : (
+                  <div className="select-text text-[#2B2B29] text-[13.5px] leading-[1.8] space-y-4">
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      components={{
+                        h1: ({ children }) => (
+                          <h1 className="text-xl sm:text-[22px] font-bold tracking-tight text-[#0A0A0C] pb-2.5 border-b border-[#E4E2DC] mt-2 mb-4">
+                            {children}
+                          </h1>
+                        ),
+                        h2: ({ children }) => (
+                          <h2 className="text-base sm:text-[17px] font-bold tracking-tight text-[#0A0A0C] pt-4 pb-1.5 border-b border-[#E4E2DC] mt-6 mb-3">
+                            {children}
+                          </h2>
+                        ),
+                        h3: ({ children }) => (
+                          <h3 className="text-sm sm:text-[15px] font-semibold text-[#111111] mt-5 mb-2">
+                            {children}
+                          </h3>
+                        ),
+                        h4: ({ children }) => (
+                          <h4 className="text-[13.5px] font-semibold text-[#111111] mt-4 mb-1.5">
+                            {children}
+                          </h4>
+                        ),
+                        p: ({ children }) => (
+                          <p className="text-[13.5px] leading-[1.8] text-[#2B2B29] my-2.5">
+                            {children}
+                          </p>
+                        ),
+                        ul: ({ children }) => (
+                          <ul className="list-disc pl-5 space-y-1.5 my-2.5 text-[13.5px] leading-[1.75] text-[#2B2B29]">
+                            {children}
+                          </ul>
+                        ),
+                        ol: ({ children }) => (
+                          <ol className="list-decimal pl-5 space-y-1.5 my-2.5 text-[13.5px] leading-[1.75] text-[#2B2B29]">
+                            {children}
+                          </ol>
+                        ),
+                        li: ({ children }) => (
+                          <li className="leading-[1.75] pl-0.5">{children}</li>
+                        ),
+                        blockquote: ({ children }) => (
+                          <blockquote className="my-4 px-4 py-3 bg-[#F6F5F1] border border-[#E4E2DC] rounded-[2px] text-[#2B2B29] text-[13px] leading-[1.75]">
+                            {children}
+                          </blockquote>
+                        ),
+                        hr: () => <hr className="my-6 border-t border-[#E4E2DC]" />,
+                        strong: ({ children }) => (
+                          <strong className="font-semibold text-[#0A0A0C]">{children}</strong>
+                        ),
+                        table: ({ children }) => (
+                          <div className="my-4 overflow-x-auto border border-[#E4E2DC] rounded-[2px]">
+                            <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
+                              {children}
+                            </table>
+                          </div>
+                        ),
+                        thead: ({ children }) => (
+                          <thead className="bg-[#F6F5F1] border-b border-[#E4E2DC] text-[#111111] font-semibold">
+                            {children}
+                          </thead>
+                        ),
+                        tbody: ({ children }) => (
+                          <tbody className="divide-y divide-[#E4E2DC]">{children}</tbody>
+                        ),
+                        tr: ({ children }) => (
+                          <tr className="hover:bg-[#FAF9F6] transition-colors">{children}</tr>
+                        ),
+                        th: ({ children }) => (
+                          <th className="px-3.5 py-2.5 font-semibold text-[#111111] whitespace-nowrap">
+                            {children}
+                          </th>
+                        ),
+                        td: ({ children }) => (
+                          <td className="px-3.5 py-2.5 text-[#2B2B29] align-top tabular-nums">
+                            {children}
+                          </td>
+                        ),
+                        pre: ({ children }) => (
+                          <pre className="my-4 p-4 bg-[#F6F5F1] border border-[#E4E2DC] rounded-[2px] overflow-x-auto text-[12px] leading-[1.7] text-[#111111] font-mono">
+                            {children}
+                          </pre>
+                        ),
+                        code: ({ className, children, ...props }) => {
+                          const isBlock = Boolean(className);
+                          if (isBlock) {
+                            return (
+                              <code className={`${className || ''} font-mono text-[12px] text-[#111111]`} {...props}>
+                                {children}
+                              </code>
+                            );
+                          }
+                          return (
+                            <code
+                              className="px-1.5 py-0.5 bg-[#F6F5F1] border border-[#E4E2DC] rounded-[2px] font-mono text-[12px] text-[#111111]"
+                              {...props}
+                            >
+                              {children}
+                            </code>
+                          );
+                        },
+                      }}
+                    >
+                      {formattedDocContent}
+                    </ReactMarkdown>
+                  </div>
+                )}
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 3: Raw Code View (Theme-Aware CodeMirror + API Contracts) */}
+        {/* TAB 3: Visual Sitemap & Real-time D3 Tree */}
+        {activeTab === 'sitemap' && (
+          <div className="w-full h-full flex flex-col overflow-hidden bg-[var(--theme-canvas)]">
+            <VisualSitemap 
+              plan={plan}
+              formInputs={formInputs}
+              onSelectChapter={onSelectChapter}
+              onSelectSection={onSelectSection}
+            />
+          </div>
+        )}
+
+        {/* TAB 4: Code View & Execution Prompt (Theme-Aware CodeMirror + API Contracts) */}
         {activeTab === 'devhub' && (
           <div className="w-full h-full flex flex-col bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)]">
-            <div className="px-5 py-2.5 bg-[var(--theme-stage)] border-b border-[var(--theme-border-hairline)] flex flex-wrap items-center justify-between shrink-0 select-none gap-2">
-              <div className="flex items-center gap-1 overflow-x-auto">
-                <button
-                  type="button"
-                  onClick={() => setDevHubSubTab('typescript')}
-                  className={`px-3 py-1.5 text-xs font-sans font-medium rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                    devHubSubTab === 'typescript'
-                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                      : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)]'
-                  }`}
-                >
-                  <Code size={12} />
-                  <span>TS & Zod</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setDevHubSubTab('html')}
-                  className={`px-3 py-1.5 text-xs font-sans font-medium rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                    devHubSubTab === 'html'
-                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                      : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)]'
-                  }`}
-                >
-                  <FileCode size={12} />
-                  <span>HTML</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setDevHubSubTab('sql')}
-                  className={`px-3 py-1.5 text-xs font-sans font-medium rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                    devHubSubTab === 'sql'
-                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                      : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)]'
-                  }`}
-                >
-                  <Database size={12} />
-                  <span>SQL DDL</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setDevHubSubTab('api')}
-                  className={`px-3 py-1.5 text-xs font-sans font-medium rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                    devHubSubTab === 'api'
-                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                      : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)]'
-                  }`}
-                >
-                  <Layers size={12} />
-                  <span>REST API</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setDevHubSubTab('prompt')}
-                  className={`px-3 py-1.5 text-xs font-sans font-medium rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                    devHubSubTab === 'prompt'
-                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                      : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)]'
-                  }`}
-                >
-                  <Bot size={12} />
-                  <span>AI Prompt</span>
-                </button>
+            <div className="px-4 sm:px-5 py-2.5 bg-[var(--theme-stage)] border-b border-[var(--theme-border-hairline)] flex flex-wrap items-center justify-between shrink-0 select-none gap-2">
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                {(
+                  [
+                    { id: 'typescript', label: pick({ ko: '타입 · 스키마', en: 'TS & Zod', ja: '型・スキーマ', id: 'TS & Zod' }), Icon: Code },
+                    { id: 'html', label: pick({ ko: '프로토타입 HTML', en: 'Prototype HTML', ja: 'HTML', id: 'HTML' }), Icon: FileCode },
+                    { id: 'sql', label: pick({ ko: 'DB 스키마', en: 'SQL DDL', ja: 'SQL DDL', id: 'SQL DDL' }), Icon: Database },
+                    { id: 'api', label: pick({ ko: 'API 명세', en: 'REST API', ja: 'API仕様', id: 'REST API' }), Icon: Layers },
+                    { id: 'prompt', label: pick({ ko: 'AI 프롬프트', en: 'AI Prompt', ja: 'AIプロンプト', id: 'Prompt AI' }), Icon: Bot },
+                  ] as const
+                ).map(({ id, label, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setDevHubSubTab(id)}
+                    className={`px-3 py-1.5 text-xs font-sans font-medium rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      devHubSubTab === id
+                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
+                        : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)]'
+                    }`}
+                  >
+                    <Icon size={12} />
+                    <span>{label}</span>
+                  </button>
+                ))}
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
@@ -1052,7 +1618,7 @@ CREATE POLICY "Allow authenticated user full access" ON main_records
                         return next;
                       });
                     }}
-                    className="px-2.5 py-1.5 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-danger-bg)] hover:text-[var(--theme-danger)] text-[var(--theme-ink-secondary)] text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-danger-bg)] hover:text-[var(--theme-danger)] text-[var(--theme-ink-secondary)] text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap"
                     title={pick({ ko: '자동 생성 코드로 되돌리기', en: 'Reset to auto-generated code', ja: '自動生成コードに戻す', id: 'Kembalikan ke kode otomatis' })}
                   >
                     <RotateCcw size={12} />
@@ -1082,31 +1648,35 @@ CREATE POLICY "Allow authenticated user full access" ON main_records
 
             <div className="flex-1 min-h-0 overflow-hidden flex flex-col bg-[var(--theme-canvas)]">
               {devHubSubTab === 'api' ? (
-                <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scroll">
-                  <div className="flex items-center justify-between text-[var(--theme-ink-secondary)] text-xs pb-2 border-b border-[var(--theme-border-hairline)]">
-                    <span className="font-sans font-semibold text-[var(--theme-ink-primary)]">API Endpoint Contracts</span>
-                    <span className="font-sans">RESTful / JSON Payload</span>
+                <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 custom-scroll">
+                  <div className="flex items-center justify-between text-[var(--theme-ink-secondary)] text-xs pb-2.5 border-b border-[var(--theme-border-hairline)]">
+                    <span className="font-sans font-semibold text-[var(--theme-ink-primary)]">
+                      {pick({ ko: 'API 엔드포인트 계약 목록', en: 'API Endpoint Contracts', ja: 'APIエンドポイント契約', id: 'Kontrak Endpoint API' })}
+                    </span>
+                    <span className="font-sans text-[11px] text-[var(--theme-ink-muted)] tabular-nums">
+                      {domainContext.isLocalFirst ? 'Local-First · Sync JSON' : 'RESTful · JSON'} · {generatedApiRoutes.length}
+                    </span>
                   </div>
-                  <div className="space-y-3">
+                  <div className="divide-y divide-[var(--theme-border-hairline)] border border-[var(--theme-border-hairline)] rounded-[2px] bg-[var(--theme-stage)]">
                     {generatedApiRoutes.map((api, idx) => (
-                      <div key={idx} className="p-4 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] rounded-[2px] space-y-2">
+                      <div key={idx} className="p-4 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className={`px-2 py-0.5 rounded-[2px] text-[10px] font-sans font-bold shrink-0 ${
-                              api.method === 'GET' ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)]' :
-                              api.method === 'POST' ? 'bg-[var(--theme-success-bg)] text-[var(--theme-success)] border border-[var(--theme-success)]/25' :
-                              api.method === 'PATCH' ? 'bg-[var(--theme-warning-bg)] text-[var(--theme-warning)] border border-[var(--theme-warning)]/25' :
-                              'bg-[var(--theme-danger-bg)] text-[var(--theme-danger)] border border-[var(--theme-danger)]/25'
+                            <span className={`font-mono text-[11px] font-bold shrink-0 ${
+                              api.method === 'GET' ? 'text-[var(--theme-ink-strong)]' :
+                              api.method === 'POST' ? 'text-[var(--theme-success)]' :
+                              api.method === 'PATCH' ? 'text-[var(--theme-warning)]' :
+                              'text-[var(--theme-danger)]'
                             }`}>
                               {api.method}
                             </span>
-                            <span className="font-sans text-xs font-semibold text-[var(--theme-ink-primary)] truncate">{api.path}</span>
+                            <span className="font-mono text-xs font-semibold text-[var(--theme-ink-primary)] truncate">{api.path}</span>
                           </div>
-                          <span className="text-[11px] font-sans text-[var(--theme-ink-muted)] shrink-0">{api.status}</span>
+                          <span className="text-[11px] font-mono tabular-nums text-[var(--theme-ink-muted)] shrink-0">{api.status}</span>
                         </div>
                         <p className="text-xs text-[var(--theme-ink-secondary)] leading-relaxed">{api.summary}</p>
-                        <div className="flex items-center gap-2 text-[11px] font-sans text-[var(--theme-ink-muted)] pt-1">
-                          <span>{pick({ ko: '인증', en: 'Auth', ja: '認証', id: 'Autentikasi' })}: {api.auth}</span>
+                        <div className="text-[11px] font-sans text-[var(--theme-ink-muted)]">
+                          {pick({ ko: '인증 방식', en: 'Auth', ja: '認証', id: 'Autentikasi' })}: {api.auth}
                         </div>
                       </div>
                     ))}
@@ -1115,23 +1685,23 @@ CREATE POLICY "Allow authenticated user full access" ON main_records
               ) : (
                 <div className="flex-1 min-h-0 flex flex-col">
                   <div className="px-5 py-2 bg-[var(--theme-canvas)] border-b border-[var(--theme-border-hairline)] flex items-center justify-between text-[11px] font-sans text-[var(--theme-ink-muted)] shrink-0">
-                    <span>
+                    <span className="font-mono">
                       {devHubSubTab === 'typescript'
                         ? 'src/types/schema.ts'
                         : devHubSubTab === 'html'
                         ? 'prototype.html'
                         : devHubSubTab === 'sql'
                         ? 'migrations/0001_initial_schema.sql'
-                        : '.cursorrules / CLAUDE.md Execution Prompt'}
+                        : '.cursorrules / CLAUDE.md'}
                     </span>
                     <span>
                       {devHubSubTab === 'typescript'
                         ? 'TypeScript 5.8 · Zod 3.x'
                         : devHubSubTab === 'html'
-                        ? 'Standalone Prototype HTML · Live Editable'
+                        ? pick({ ko: '독립 실행형 프로토타입 HTML', en: 'Standalone Prototype HTML', ja: '単体実行プロトタイプ HTML', id: 'HTML Prototipe Mandiri' })
                         : devHubSubTab === 'sql'
-                        ? 'PostgreSQL / Cloudflare D1 / Supabase'
-                        : 'Prototype-as-Spec Reverse Engineering'}
+                        ? 'PostgreSQL · SQLite / D1'
+                        : pick({ ko: '바이브코딩 실행 프롬프트', en: 'Execution Prompt', ja: '実行プロンプト', id: 'Prompt Eksekusi' })}
                     </span>
                   </div>
                   <div className="flex-1 min-h-0 overflow-hidden">
@@ -1156,18 +1726,6 @@ CREATE POLICY "Allow authenticated user full access" ON main_records
                 </div>
               )}
             </div>
-          </div>
-        )}
-
-        {/* TAB 4: Visual Sitemap & Real-time D3 Tree */}
-        {activeTab === 'sitemap' && (
-          <div className="w-full h-full flex flex-col overflow-hidden bg-[var(--theme-canvas)]">
-            <VisualSitemap 
-              plan={plan}
-              formInputs={formInputs}
-              onSelectChapter={onSelectChapter}
-              onSelectSection={onSelectSection}
-            />
           </div>
         )}
       </div>

@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 
-import { ProjectEntity, FormInputEntity, DomainBusinessRule, SectionAttachment, SitePlan } from '../../types';
+import { ProjectEntity, FormInputEntity, DomainBusinessRule, SectionAttachment, SitePlan, CachedPrototypeArtifact } from '../../types';
 import { LocalUser } from '../../lib/localAuth';
 
 import { WritingCanvas } from '../classic/WritingCanvas';
@@ -30,6 +30,8 @@ export interface WorkspaceViewProps {
   handleNavigateSection: (direction: 'prev' | 'next') => void;
   schedulePersistence: () => void;
   currentUser: LocalUser | null;
+  cachedPrototype?: CachedPrototypeArtifact | null;
+  onSavePrototypeArtifact?: (artifact: CachedPrototypeArtifact | null) => void;
 }
 
 export default function WorkspaceView({
@@ -49,6 +51,8 @@ export default function WorkspaceView({
   handleAttachmentsChange,
   handleNavigateSection,
   schedulePersistence,
+  cachedPrototype,
+  onSavePrototypeArtifact,
 }: WorkspaceViewProps) {
   const { pick } = useLanguage();
   const [mobilePane, setMobilePane] = useState<'editor' | 'preview'>('editor');
@@ -149,6 +153,7 @@ export default function WorkspaceView({
               lockedChapters={project.lockedChapters}
               updatedChapters={updatedChapters}
               onToggleChapterLock={handleToggleChapterLock}
+              cachedPrototypeHtml={cachedPrototype?.html}
             />
           </div>
 
@@ -204,6 +209,8 @@ export default function WorkspaceView({
               onSelectSection={handleSelectSection}
               lockedChapters={project.lockedChapters}
               updatedChapters={updatedChapters}
+              cachedPrototype={cachedPrototype}
+              onSavePrototypeArtifact={onSavePrototypeArtifact}
             />
           </div>
         </div>
