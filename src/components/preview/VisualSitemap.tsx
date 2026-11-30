@@ -6,13 +6,15 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { IconButton } from '../guide/Tooltip';
 import { useSitePlan } from '../../contexts/SitePlanContext';
 import { getIconForLabel } from '../../lib/utils';
+import { resolveLandingWireframeConfig, hasCustomScreenDesign } from '../../lib/screenWireframeSerializer';
+import {
+  NavigationTreeNode,
+  buildNavigationBranchTree,
+  resolveMainMenuItems,
+} from '../../lib/navigationTreeBuilder';
 import D3SitePlanTree from './D3SitePlanTree';
 
-type PageItem = SitePlan['navigation']['pageStructure'][0];
-
-interface TreeNode extends PageItem {
-  children: TreeNode[];
-}
+type TreeNode = NavigationTreeNode;
 
 export interface VisualSitemapProps {
   plan?: SitePlan;
@@ -32,6 +34,7 @@ export default function VisualSitemap({
   const context = useSitePlan();
   const plan = propPlan || context.plan;
   const pages = plan?.navigation?.pageStructure || [];
+  const menus = plan?.navigation?.menus || [];
   const targetUrl = plan.metadata?.projectOverview?.targetUrl;
   const { t, pick } = useLanguage();
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
@@ -42,30 +45,6 @@ export default function VisualSitemap({
     return <Icon size={14} />;
   };
 
-  // Build tree from flat structure with depth for list view
-  const buildTree = (items: SitePlan['navigation']['pageStructure']): TreeNode[] => {
-    const tree: TreeNode[] = [];
-    const stack: { node: TreeNode; depth: number }[] = [];
-
-    items.forEach(item => {
-      const node: TreeNode = { ...item, children: [] };
-      
-      while (stack.length > 0 && stack[stack.length - 1].depth >= (node.depth || 1)) {
-        stack.pop();
-      }
-
-      if (stack.length === 0) {
-        tree.push(node);
-      } else {
-        stack[stack.length - 1].node.children.push(node);
-      }
-
-      stack.push({ node, depth: node.depth || 1 });
-    });
-
-    return tree;
-  };
-
   const toggleNode = (id: string) => {
     setExpandedNodes(prev => ({
       ...prev,
@@ -73,7 +52,8 @@ export default function VisualSitemap({
     }));
   };
 
-  const tree = buildTree(pages);
+  const tree = buildNavigationBranchTree(pages, menus);
+  const liveMenus = resolveMainMenuItems(pages, menus);
 
   const renderNode = (node: TreeNode, index: number) => {
     const isExpanded = expandedNodes[node.id || ''] !== false;
@@ -101,16 +81,26 @@ export default function VisualSitemap({
           
           <div 
             onClick={() => onPageClick?.(node.id || '')}
-            className="bg-[var(--theme-stage)] px-4 py-2.5 rounded-[2px] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] transition-all group cursor-pointer min-w-[200px]"
+            className="bg-[var(--theme-stage)] px-4 py-2.5 rounded-[2px] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] transition-all group cursor-pointer min-w-[220px]"
           >
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h4 className="text-xs font-sans font-semibold text-[var(--theme-ink-strong)] tracking-tight truncate max-w-[160px]">
-                  {node.name || t('untitled_page')}
-                </h4>
-                <p className="text-[10px] font-sans text-[var(--theme-ink-secondary)] mt-0.5 truncate max-w-[220px]">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[9px] font-mono font-bold text-[var(--theme-ink-muted)] uppercase">
+                    {node.nodeType}
+                  </span>
+                  <h4 className="text-xs font-sans font-semibold text-[var(--theme-ink-strong)] tracking-tight truncate max-w-[160px]">
+                    {node.name || t('untitled_page')}
+                  </h4>
+                  {node.inMenu && (
+                    <span className="px-1 py-0.5 bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] text-[9px] font-mono font-bold">
+                      MENU
+                    </span>
+                  )}
+                </div>
+                <p className="text-[10px] font-mono text-[var(--theme-ink-secondary)] mt-0.5 truncate max-w-[220px]">
                   {targetUrl ? (
-                    `${targetUrl.replace(/\/$/, '')}${typeof node.slug === 'string' ? (node.slug.startsWith('/') ? node.slug : `/${node.slug}`) : '/'}`
+                    `${targetUrl.replace(/\/$/, '')}${node.slug}`
                   ) : (
                     node.slug || '/'
                   )}
@@ -215,13 +205,71 @@ export default function VisualSitemap({
             </div>
           </div>
 
+          {liveMenus.length > 0 && (
+            <div className="mb-6 p-3.5 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] rounded-[2px] space-y-2">
+              <div className="text-[10px] font-sans font-semibold tracking-widest text-[var(--theme-ink-secondary)] uppercase">
+                {pick({ ko: `실시간 메인 메뉴 구성 (${liveMenus.length})`, en: `Live Main Menu (${liveMenus.length})` })}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {liveMenus.map((m) => (
+                  <div
+                    key={m.id}
+                    className="px-2.5 py-1 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-xs font-semibold text-[var(--theme-ink-strong)] inline-flex items-center gap-1.5"
+                  >
+                    <span>{m.label}</span>
+                    <span className="font-mono text-[10px] text-[var(--theme-ink-muted)]">{m.slug}</span>
+                    {m.childCount > 0 && (
+                      <span className="font-mono text-[10px] text-[var(--theme-seal)]">+{m.childCount}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="relative overflow-x-auto pb-4">
             <div className="min-w-max space-y-2">
               {tree.map((node, idx) => renderNode(node, idx))}
             </div>
           </div>
 
-          {plan.metadata.platform === 'APP' && plan.design.mobileConfig?.bottomNav && plan.design.mobileConfig.bottomTabItems && (
+          {hasCustomScreenDesign(plan.design) && resolveLandingWireframeConfig(plan.design, plan.metadata?.projectName).sections.length > 0 && (
+            <div className="mt-8 pt-6 border-t border-[var(--theme-border-hairline)]">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-[10px] font-sans font-semibold tracking-widest text-[var(--theme-ink-secondary)] uppercase">
+                  {pick({ ko: '첫 화면(랜딩) 섹션 그리드 구성', en: 'Landing Page Section Grid', ja: 'ランディングセクション構成', id: 'Grid Bagian Landing' })}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {resolveLandingWireframeConfig(plan.design, plan.metadata?.projectName).sections.map((sec, idx) => (
+                  <div
+                    key={sec.id}
+                    className="p-3 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] rounded-[2px] flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[var(--theme-ink-strong)] truncate">
+                        0{idx + 1}. {sec.title}
+                      </div>
+                      <div className="text-[10px] font-mono text-[var(--theme-ink-muted)] truncate">
+                        {sec.role} · {sec.slots.join(' / ')}
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-mono font-bold text-[var(--theme-ink-secondary)] shrink-0">
+                      {sec.columns}단
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(plan.metadata.platform === 'APP' ||
+            plan.metadata.appProfile?.formType === 'web_pwa' ||
+            plan.metadata.appProfile?.formType === 'multi_platform' ||
+            hasCustomScreenDesign(plan.design)) &&
+            plan.design.mobileConfig?.bottomNav &&
+            plan.design.mobileConfig.bottomTabItems &&
+            plan.design.mobileConfig.bottomTabItems.length > 0 && (
             <div className="mt-8 pt-6 border-t border-[var(--theme-border-hairline)]">
               <div className="flex items-center gap-2 mb-4">
                 <span className="text-[10px] font-sans font-semibold tracking-widest text-[var(--theme-ink-secondary)]">{t('bottom_tab_config')}</span>
@@ -237,7 +285,7 @@ export default function VisualSitemap({
                     className="flex flex-col items-center gap-2 p-3 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] rounded-[2px] min-w-[90px] hover:border-[var(--theme-ink-strong)] transition-all"
                   >
                     <div className="w-8 h-8 bg-[var(--theme-subtle)] text-[var(--theme-ink-strong)] rounded-[2px] flex items-center justify-center">
-                      <BottomTabIcon label={item.label} index={i} />
+                      <BottomTabIcon label={item.label || item.icon} index={i} />
                     </div>
                     <span className="text-[10px] font-sans text-[var(--theme-ink-primary)] truncate max-w-[70px]">{item.label || `Tab ${i+1}`}</span>
                   </motion.div>

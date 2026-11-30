@@ -18,6 +18,9 @@ import {
   compileMultiEntitySqlDdl,
 } from './schemaTranslator';
 import { generateEnvSpec } from './envSpecGenerator';
+import { formatBenchmarkMarkdownSummary } from './benchmarkAnalyzer';
+import { formatScreenWireframeMarkdown } from './screenWireframeSerializer';
+import { resolveMainMenuItems, resolveNavigationPages } from './navigationTreeBuilder';
 
 export interface GogumaMarkdownBundle {
   executionPlaybookMd: string;   // 00_EXECUTION_PLAYBOOK.md
@@ -123,6 +126,13 @@ export function compileMarkdownBundle(
     '1_app_platform',
     `- **애플리케이션 형태**: ${resolvedAppForm}\n- **핵심 플랫폼 축**: ${platform}\n- **PWA 지원 여부**: ${resolvedPwa}\n- **지원 타깃 기기**: ${resolvedTargets}`
   );
+  const benchmarkFallbackMd =
+    formatBenchmarkMarkdownSummary(plan.metadata?.projectOverview?.benchmarkData) ||
+    stripHtmlToPlainText(plan.metadata?.projectOverview?.benchmarkAnalysis || '') ||
+    (plan.metadata?.projectOverview?.benchmarkUrl
+      ? `- **참고 벤치마크 URL**: ${plan.metadata.projectOverview.benchmarkUrl}`
+      : '');
+  const benchmarkReference = getRaw('1_benchmark_reference', benchmarkFallbackMd);
 
   // Ch 2 Inputs
   const targetPersona = getRaw('2_target_persona', stripHtmlToPlainText(plan.metadata?.projectOverview?.target || '') || '데스크톱 및 모바일 웹 환경에서 웹 서비스를 이용하는 실무 사용자와 관리자');
@@ -168,9 +178,23 @@ export function compileMarkdownBundle(
         { id: 'p2', name: '프로젝트 및 데이터 관리', slug: '/projects', script: '데이터 그리드 및 필터링 검색' },
         { id: 'p3', name: '설정 및 권한 제어', slug: '/settings', script: '계정 설정, 팀 권한 및 API 통합' },
       ];
-  const pagesSummaryRaw = pagesList.map((p, i) => `${i + 1}. **${p.name}** (\`${p.slug}\`): ${p.script || '주요 기능 화면'}`).join('\n');
+  const resolvedNavPages = resolveNavigationPages(pagesList, plan.navigation?.menus || []);
+  const liveMenus = resolveMainMenuItems(pagesList, plan.navigation?.menus || []);
+  const parentLookup = new Map(resolvedNavPages.map((r) => [r.id, r]));
+  const pagesSummaryRaw = [
+    liveMenus.length > 0 ? `- **메인 메뉴(Main Menu)**: ${liveMenus.map((m) => `${m.label}(\`${m.slug}\`)`).join(' · ')}` : '',
+    ...resolvedNavPages.map((p, i) => {
+      const parentName = p.parentId && parentLookup.has(p.parentId) ? ` ↳ ${parentLookup.get(p.parentId)!.name}` : '';
+      return `${i + 1}. **[${p.nodeType.toUpperCase()}] ${p.name}** (\`${p.slug}\`${parentName}): ${p.script || '주요 기능 화면'}`;
+    }),
+  ]
+    .filter(Boolean)
+    .join('\n');
   const pagesSummary = isChapLocked(6) ? wrapImmutableConstraint(pagesSummaryRaw) : pagesSummaryRaw;
   const navHierarchy = getRaw('6_nav_hierarchy', '글로벌 상단 바 ➔ 좌측 사이드바 내비게이션 ➔ 메인 컨텐츠 영역 ➔ 모달/드로어 상세 뷰');
+  const wireframeSpecRaw = formatScreenWireframeMarkdown(plan);
+  const wireframeSpec =
+    wireframeSpecRaw && isChapLocked(6) ? wrapImmutableConstraint(wireframeSpecRaw) : wireframeSpecRaw;
 
   // Ch 7 Inputs & Dynamic Architecture Constitution Profile
   const customStackPlain = stripHtmlToPlainText(formInputs?.['7_stack_requirements']?.userRawInput || '');
@@ -254,7 +278,16 @@ ${userProblems}
 ## 3. 핵심 가치 제안 (Value Proposition)
 1. **정밀한 기술 규약**: 엔지니어링 팀과 AI 에이전트가 즉각 구현할 수 있는 명확한 화면 정의 및 데이터 스키마 제공.
 2. **고성능 웹 아키텍처**: 불필요한 번들 오버헤드를 배제하고 즉각적인 반응성을 보장하는 모던 웹 구조.
-3. **확장성 및 유지보수성**: 모듈형 컴포넌트 설계와 일관된 디자인 시스템 토큰 준수.
+3. **확장성 및 유지보수성**: 모듈형 컴포넌트 설계와 일관된 디자인 시스템 토큰 준수.${
+    benchmarkReference
+      ? `
+
+---
+
+## 4. 벤치마크 & 비교 서비스 차별화 전략 (Benchmark & Differentiation)
+${benchmarkReference}`
+      : ''
+  }
 `;
 
   // --------------------------------------------------------------------------
@@ -347,7 +380,16 @@ ${uiTone}
 ## 5. 안티-슬롭(Anti-Slop) 원칙
 - 알록달록한 다색상 네온 그라데이션 금지
 - 둥근 알약형(Pill) 버튼 남발 금지 (샤프한 직각/미세 라운드 2px 고수)
-- 본질과 무관한 만화풍 일러스트 및 유치한 아이콘 장식 금지
+- 본질과 무관한 만화풍 일러스트 및 유치한 아이콘 장식 금지${
+    wireframeSpec
+      ? `
+
+---
+
+## 6. 첫 화면(랜딩 · 모바일 웰컴) 와이어프레임 설계
+${wireframeSpec}`
+      : ''
+  }
 `;
 
   // --------------------------------------------------------------------------
@@ -363,7 +405,7 @@ ${uiTone}
 ${pagesSummary}
 
 - **내비게이션 계층 및 라우트 구조**:
-${navHierarchy}
+${navHierarchy}${wireframeSpec ? `\n\n${wireframeSpec}` : ''}
 
 ---
 

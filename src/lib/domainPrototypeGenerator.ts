@@ -13,6 +13,7 @@ import {
 } from './documentAttachmentParser';
 import { parseDataColumnsInput, translateColumnsToSchema } from './schemaTranslator';
 import { resolvePrototypeTheme } from './prototypeCompiler';
+import { formatScreenWireframeMarkdown } from './screenWireframeSerializer';
 
 export interface DomainPrototypeResult {
   html: string;
@@ -76,6 +77,10 @@ export function computePrototypeSpecSignature(
         bodyTextColor: plan.design?.bodyTextColor || '',
         aesthetic: plan.design?.aesthetic || '',
         layout: plan.design?.layout || '',
+        sectionTitles: plan.design?.sectionTitles || [],
+        sectionColumns: plan.design?.sectionColumns || [],
+        landingConfig: plan.design?.landingConfig || null,
+        mobileConfig: plan.design?.mobileConfig || null,
       },
       pages: (plan.navigation?.pageStructure || []).map((p) => ({
         name: p.name,
@@ -248,6 +253,9 @@ CRITICAL RULES:
       ? pages.map((p, i) => `  ${i + 1}. ${p.name} (${p.route || p.slug || '/'}) — ${stripHtmlToPlainText(p.purpose || p.script || '')}`).join('\n')
       : '- (Derive 3–4 realistic domain screens from features & Happy Path)',
     navHierarchy ? `- Navigation Hierarchy: ${navHierarchy}` : '',
+    formatScreenWireframeMarkdown(plan)
+      ? `\n## 7. User-Designed First Screen (Landing & Mobile Welcome Wireframe)\n${formatScreenWireframeMarkdown(plan)}`
+      : '',
   ]
     .filter(Boolean)
     .join('\n');

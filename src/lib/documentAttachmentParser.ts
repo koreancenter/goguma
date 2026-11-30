@@ -1,9 +1,7 @@
 import JSZip from 'jszip';
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { SectionAttachment } from '../types/schema';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+let pdfWorkerConfigured = false;
 
 export const SUPPORTED_ATTACHMENT_EXTENSIONS = new Set([
   'md',
@@ -87,6 +85,12 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 }
 
 async function extractPdfText(buffer: ArrayBuffer): Promise<string> {
+  const pdfjsLib = await import('pdfjs-dist');
+  if (!pdfWorkerConfigured) {
+    const workerMod = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default;
+    pdfWorkerConfigured = true;
+  }
   const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
   const pdf = await loadingTask.promise;
   const pageTexts: string[] = [];
@@ -359,6 +363,22 @@ export function stripHtmlToPlainText(html: string): string {
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|h[1-6]|li|blockquote|tr)>/gi, '\n')
     .replace(/<hr\s*\/?>/gi, '\n---\n');
+  if (typeof DOMParser === 'undefined') {
+    return normalizedHtml
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#0?39;/gi, "'")
+      .replace(/\u00a0/g, ' ')
+      .split('\n')
+      .map(line => line.trim())
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
   const parser = new DOMParser();
   const doc = parser.parseFromString(normalizedHtml, 'text/html');
   return (doc.body.textContent || '')
@@ -404,6 +424,18 @@ export function htmlToCleanMarkdown(html: string): string {
   if (!html) return '';
   if (!/<[a-z][\s\S]*>/i.test(html)) {
     return html.trim();
+  }
+  if (typeof DOMParser === 'undefined') {
+    const mdApprox = html
+      .replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_, lvl, inner) => `\n${'#'.repeat(Number(lvl))} ${stripHtmlToPlainText(inner)}\n`)
+      .replace(/<(?:strong|b)[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi, '**$1**')
+      .replace(/<(?:em|i)[^>]*>([\s\S]*?)<\/(?:em|i)>/gi, '*$1*')
+      .replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, '`$1`')
+      .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_, inner) => `- ${stripHtmlToPlainText(inner)}\n`)
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|ul|ol|blockquote|tr)>/gi, '\n')
+      .replace(/<hr\s*\/?>/gi, '\n---\n');
+    return stripHtmlToPlainText(mdApprox);
   }
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, 'text/html');

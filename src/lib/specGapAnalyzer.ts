@@ -177,6 +177,10 @@ export function analyzeSpecGapsDeterministic(
 
   // 2. Features (Ch.3) <-> Data Schema & Business Rules (Ch.4)
   const featureCorpus = `${keyFeaturesText}\n${happyPathText}`.toLowerCase();
+  const schemaFieldCorpus = entities
+    .flatMap((e) => e.fields.map((f) => `${f.label} ${f.camelCase}`))
+    .join(' ')
+    .toLowerCase();
   const schemaCorpus = entities
     .map((e) => `${e.name} ${e.fields.map((f) => `${f.label} ${f.camelCase}`).join(' ')}`)
     .join(' ')
@@ -211,12 +215,12 @@ export function analyzeSpecGapsDeterministic(
 
   if (hasPaymentFeature) {
     const hasAmountInSchema =
-      schemaCorpus.includes('금액') ||
-      schemaCorpus.includes('가격') ||
-      schemaCorpus.includes('요금') ||
-      schemaCorpus.includes('amount') ||
-      schemaCorpus.includes('price') ||
-      schemaCorpus.includes('payment');
+      schemaFieldCorpus.includes('금액') ||
+      schemaFieldCorpus.includes('가격') ||
+      schemaFieldCorpus.includes('요금') ||
+      schemaFieldCorpus.includes('amount') ||
+      schemaFieldCorpus.includes('price') ||
+      schemaFieldCorpus.includes('fee');
     if (totalFieldCount > 0 && !hasAmountInSchema) {
       issues.push({
         id: 'gap-payment-missing-schema-field',
@@ -271,12 +275,12 @@ export function analyzeSpecGapsDeterministic(
 
   if (hasBookingFeature) {
     const hasDateInSchema =
-      schemaCorpus.includes('일시') ||
-      schemaCorpus.includes('날짜') ||
-      schemaCorpus.includes('시간') ||
-      schemaCorpus.includes('date') ||
-      schemaCorpus.includes('time') ||
-      schemaCorpus.includes('booking');
+      schemaFieldCorpus.includes('일시') ||
+      schemaFieldCorpus.includes('날짜') ||
+      schemaFieldCorpus.includes('시간') ||
+      schemaFieldCorpus.includes('date') ||
+      schemaFieldCorpus.includes('time') ||
+      schemaFieldCorpus.includes('slot');
     if (totalFieldCount > 0 && !hasDateInSchema) {
       issues.push({
         id: 'gap-booking-missing-date-field',

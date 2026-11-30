@@ -1,6 +1,8 @@
 import express from "express";
 import path from "path";
 import fs from "fs";
+import dns from "dns/promises";
+import net from "net";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import cors from "cors";
@@ -91,7 +93,11 @@ async function startServer() {
         config
       });
       
-      res.json({ text: response.text });
+      res.json({
+        text: response.text,
+        groundingMetadata: response.candidates?.[0]?.groundingMetadata || null,
+        urlContextMetadata: (response.candidates?.[0] as any)?.urlContextMetadata || null,
+      });
     } catch (error: any) {
       console.error("Gemini API Error:", error);
       
@@ -299,6 +305,197 @@ async function startServer() {
         res.write(`data: ${JSON.stringify({ error: err.message })}\n\n`);
         res.end();
       }
+    }
+  });
+
+  // SSRF-safe public URL metadata & readable snippet extractor for Benchmark analysis
+  const isPrivateOrRestrictedIp = (ipRaw: string): boolean => {
+    const ip = ipRaw.replace(/^\[|\]$/g, '').toLowerCase();
+    if (ip.startsWith('::ffff:')) {
+      return isPrivateOrRestrictedIp(ip.slice(7));
+    }
+    const ipVer = net.isIP(ip);
+    if (ipVer === 4) {
+      const parts = ip.split('.').map(Number);
+      if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+      const [a, b] = parts;
+      if (a === 0 || a === 10 || a === 127) return true;
+      if (a === 169 && b === 254) return true; // AWS/GCP link-local metadata
+      if (a === 172 && b >= 16 && b <= 31) return true;
+      if (a === 192 && b === 168) return true;
+      if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+      if (a >= 224) return true; // Multicast / reserved
+      return false;
+    }
+    if (ipVer === 6) {
+      if (ip === '::' || ip === '::1') return true;
+      if (ip.startsWith('fc') || ip.startsWith('fd')) return true; // ULA fc00::/7
+      if (ip.startsWith('fe8') || ip.startsWith('fe9') || ip.startsWith('fea') || ip.startsWith('feb')) return true; // Link-local fe80::/10
+      if (ip.startsWith('ff')) return true; // Multicast
+      return false;
+    }
+    return true;
+  };
+
+  const validatePublicBenchmarkUrl = async (rawUrl: string): Promise<URL> => {
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl.trim());
+    } catch {
+      throw new Error('유효한 URL 형식이 아닙니다. (예: https://example.com)');
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error('http:// 또는 https:// 주소만 분석할 수 있습니다.');
+    }
+    if (parsed.username || parsed.password) {
+      throw new Error('인증 정보가 포함된 URL은 허용되지 않습니다.');
+    }
+    const hostname = parsed.hostname.toLowerCase().replace(/\.+$/, '');
+    if (
+      !hostname ||
+      hostname === 'localhost' ||
+      hostname.endsWith('.localhost') ||
+      hostname.endsWith('.local') ||
+      hostname.endsWith('.internal')
+    ) {
+      throw new Error('내부 또는 로컬 네트워크 주소는 조회할 수 없습니다.');
+    }
+    if (net.isIP(hostname)) {
+      if (isPrivateOrRestrictedIp(hostname)) {
+        throw new Error('사설 IP 또는 메타데이터 주소는 조회할 수 없습니다.');
+      }
+      return parsed;
+    }
+    const resolved = await dns.lookup(hostname, { all: true });
+    if (!resolved || resolved.length === 0) {
+      throw new Error('도메인 주소를 확인할 수 없습니다.');
+    }
+    for (const record of resolved) {
+      if (isPrivateOrRestrictedIp(record.address)) {
+        throw new Error('내부 네트워크로 연결되는 도메인은 조회할 수 없습니다.');
+      }
+    }
+    return parsed;
+  };
+
+  const decodeBasicEntities = (str: string): string =>
+    str
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&#039;/gi, "'");
+
+  app.post("/api/benchmark/inspect", aiRateLimiter, async (req, res) => {
+    try {
+      const { url } = req.body || {};
+      if (typeof url !== 'string' || !url.trim() || url.length > 2048) {
+        return res.status(400).json({ error: '분석할 사이트 URL을 정확히 입력해 주세요.' });
+      }
+
+      let currentUrl = await validatePublicBenchmarkUrl(url);
+      let finalResp: globalThis.Response | null = null;
+      const MAX_REDIRECTS = 3;
+
+      for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        try {
+          const resp = await fetch(currentUrl.toString(), {
+            method: 'GET',
+            redirect: 'manual',
+            signal: controller.signal,
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (compatible; GogumaSpecResearch/1.0)',
+              Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5',
+            },
+          });
+
+          if (resp.status >= 300 && resp.status < 400) {
+            const loc = resp.headers.get('location');
+            if (!loc || hop === MAX_REDIRECTS) {
+              throw new Error('리다이렉트 한도를 초과했거나 이동 경로가 올바르지 않습니다.');
+            }
+            const nextTarget = new URL(loc, currentUrl);
+            currentUrl = await validatePublicBenchmarkUrl(nextTarget.toString());
+            continue;
+          }
+
+          finalResp = resp;
+          break;
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
+
+      if (!finalResp || !finalResp.ok) {
+        return res.status(502).json({
+          error: `대상 사이트 응답 오류 (HTTP ${finalResp?.status || 'Unknown'}). 일부 사이트는 자동 접근을 차단할 수 있으므로 AI 검색 분석으로 대체할 수 있습니다.`,
+        });
+      }
+
+      const contentType = (finalResp.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('text/') && !contentType.includes('application/xhtml') && !contentType.includes('application/json')) {
+        return res.status(400).json({ error: 'HTML 또는 텍스트 기반 웹페이지 URL만 분석할 수 있습니다.' });
+      }
+
+      const MAX_BYTES = 512 * 1024;
+      let html = '';
+      if (finalResp.body) {
+        const reader = finalResp.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let received = 0;
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) {
+            received += value.byteLength;
+            html += decoder.decode(value, { stream: true });
+            if (received >= MAX_BYTES) {
+              await reader.cancel().catch(() => {});
+              break;
+            }
+          }
+        }
+      } else {
+        html = (await finalResp.text()).slice(0, MAX_BYTES);
+      }
+
+      const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      const ogTitleMatch = html.match(/<meta[^>]+(?:property|name)=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+        || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:title["']/i);
+      const metaDescMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)
+        || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i)
+        || html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i);
+
+      const headings = Array.from(html.matchAll(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/gi))
+        .map((m) => decodeBasicEntities(m[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim())
+        .filter((h) => h.length >= 2 && h.length <= 140)
+        .slice(0, 15);
+
+      const strippedBody = decodeBasicEntities(
+        html
+          .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+          .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+          .replace(/<[^>]+>/g, ' ')
+      )
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 4000);
+
+      res.json({
+        url: currentUrl.toString(),
+        title: decodeBasicEntities((ogTitleMatch?.[1] || titleMatch?.[1] || currentUrl.hostname).trim()),
+        description: decodeBasicEntities((metaDescMatch?.[1] || '').trim()),
+        headings: Array.from(new Set(headings)),
+        textSnippet: strippedBody,
+        fetchedAt: new Date().toISOString(),
+      });
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || '사이트 정보를 가져오지 못했습니다.' });
     }
   });
 

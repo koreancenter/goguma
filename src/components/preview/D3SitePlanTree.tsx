@@ -12,6 +12,11 @@ import { getChapters } from '../../lib/chapterData';
 import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useLanguage } from '../../contexts/LanguageContext';
+import {
+  NavigationTreeNode,
+  buildNavigationBranchTree,
+  resolveMainMenuItems,
+} from '../../lib/navigationTreeBuilder';
 
 export type SitePlanNodeType = 
   | 'root'               // 최상위 서비스/프로젝트
@@ -154,66 +159,104 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
     ];
 
     const pagesToRender = pageStructure.length > 0 ? pageStructure : defaultPages;
+    const rawMenus = plan.navigation?.menus || [];
+    const navBranchRoots = buildNavigationBranchTree(pagesToRender, rawMenus);
+    const liveMenuItems = resolveMainMenuItems(pagesToRender, rawMenus);
 
-    pagesToRender.forEach((p, pIdx) => {
-      const pageSlug = p.slug || (pIdx === 0 ? '/' : `/${p.name.toLowerCase().replace(/\s+/g, '-')}`);
-      const pageScript = p.script || stripHtmlToPlainText(formInputs['6_pages_structure']?.userRawInput || '') || pick({ ko: '주요 기능 렌더링 화면', en: 'Primary feature rendering screen', ja: '主要機能レンダリング画面', id: 'Layar rendering fitur utama' });
-      const pageType: SitePlanNodeType = (p.depth && p.depth > 1) || pageSlug.includes('modal') || pageSlug.includes('detail') 
-        ? 'subpage' 
-        : 'page';
+    if (liveMenuItems.length > 0) {
+      pageChildren.push({
+        id: 'nav_main_menu_bar',
+        name: pick({
+          ko: `메인 메뉴 (${liveMenuItems.length})`,
+          en: `Main Menu (${liveMenuItems.length})`,
+        }),
+        type: 'category',
+        badge: 'MENU BAR',
+        badgeColor: 'sumuk',
+        chapterId: 6,
+        sectionKey: 'nav_hierarchy',
+        chapterTitle: chTitle(6, 'Ch.6'),
+        sourceText: liveMenuItems.map((m) => `${m.label} (${m.slug})`).join(' · '),
+        isUserInput: true,
+        children: liveMenuItems.map((m, idx) => ({
+          id: `menu_item_${idx}_${m.id}`,
+          name: m.label,
+          type: 'page' as SitePlanNodeType,
+          route: m.slug,
+          badge: m.childCount > 0 ? `${m.slug} (+${m.childCount})` : m.slug,
+          badgeColor: 'emerald',
+          chapterId: 6,
+          sectionKey: 'nav_hierarchy',
+          chapterTitle: chTitle(6, 'Ch.6'),
+          sourceText: `${m.label} ➔ ${m.slug}`,
+          isUserInput: true,
+        })),
+      });
+    }
 
-      // Find any features mapped to this page
-      const mappedFeatures = parsedFeaturesList.filter(f => 
-        (f.targetScreen && (f.targetScreen.includes(p.name) || f.targetScreen.includes(pageSlug))) ||
-        (pIdx === 0 && f.name.includes('대시보드')) ||
-        (pageSlug.includes('new') && f.name.includes('등록')) ||
-        (pageSlug.includes('detail') && f.name.includes('테이블'))
+    const convertBranchNode = (branch: NavigationTreeNode, idxHint: number): SitePlanTreeNode => {
+      const pageSlug = branch.slug;
+      const pageScript =
+        branch.script ||
+        stripHtmlToPlainText(formInputs['6_pages_structure']?.userRawInput || '') ||
+        pick({ ko: '주요 기능 렌더링 화면', en: 'Primary feature rendering screen' });
+      const pageType: SitePlanNodeType =
+        branch.depth > 1 || branch.nodeType !== 'page' ? 'subpage' : 'page';
+
+      const mappedFeatures = parsedFeaturesList.filter(
+        (f) =>
+          (f.targetScreen && (f.targetScreen.includes(branch.name) || f.targetScreen.includes(pageSlug))) ||
+          (pageSlug === '/' && f.name.includes('대시보드')) ||
+          (pageSlug.includes('new') && f.name.includes('등록')) ||
+          (pageSlug.includes('detail') && f.name.includes('테이블'))
       );
 
       const pageNodeChildren: SitePlanTreeNode[] = [];
 
-      // Add mapped feature nodes
+      // Child page branches appear first so sub-route / modal / drawer branching is visually obvious!
+      branch.children.forEach((childBranch, childIdx) => {
+        pageNodeChildren.push(convertBranchNode(childBranch, childIdx));
+      });
+
       if (mappedFeatures.length > 0) {
         mappedFeatures.forEach((mf, mfIdx) => {
           pageNodeChildren.push({
-            id: `page_${p.id || pIdx}_feature_${mfIdx}`,
-            name: `${pick({ ko: '매핑 기능', en: 'Mapped Feature', ja: 'マップ機能', id: 'Fitur Terpetakan' })}: ${mf.name}`,
+            id: `page_${branch.id}_feature_${mfIdx}`,
+            name: `${pick({ ko: '매핑 기능', en: 'Mapped Feature' })}: ${mf.name}`,
             type: 'feature',
-            badge: mf.priority || pick({ ko: '연동 기능', en: 'Linked', ja: '連携機能', id: 'Terhubung' }),
+            badge: mf.priority || pick({ ko: '연동 기능', en: 'Linked' }),
             badgeColor: 'terracotta',
             chapterId: 3,
             sectionKey: 'key_features',
             chapterTitle: chTitle(3, 'Ch.3'),
-            sourceText: `${p.name} ➔ ${mf.name}`,
+            sourceText: `${branch.name} ➔ ${mf.name}`,
             isUserInput: true,
           });
         });
       }
 
-      // Add user input script / requirements node if available
-      if (p.script) {
+      if (branch.script) {
         pageNodeChildren.push({
-          id: `page_${p.id || pIdx}_script`,
-          name: `${pick({ ko: '화면 스펙', en: 'Screen Spec', ja: '画面仕様', id: 'Spek Layar' })}: ${p.script.slice(0, 24)}...`,
+          id: `page_${branch.id}_script`,
+          name: `${pick({ ko: '화면 스펙', en: 'Screen Spec' })}: ${branch.script.slice(0, 24)}...`,
           type: 'user_input',
-          badge: pick({ ko: '기획 스펙', en: 'Spec', ja: '企画仕様', id: 'Spek' }),
+          badge: pick({ ko: '기획 스펙', en: 'Spec' }),
           badgeColor: 'emerald',
           chapterId: 6,
           sectionKey: 'pages_structure',
           chapterTitle: chTitle(6, 'Ch.6'),
-          sourceText: p.script,
-          charCount: p.script.length,
+          sourceText: branch.script,
+          charCount: branch.script.length,
           isUserInput: true,
         });
       }
 
-      // Add connected data entity for main pages
-      if (pIdx === 0 || pageSlug === '/') {
+      if (idxHint === 0 || pageSlug === '/') {
         pageNodeChildren.push({
-          id: `page_${p.id || pIdx}_entity_proj`,
-          name: `${pick({ ko: '연동 데이터', en: 'Linked Entity', ja: '連携データ', id: 'Entitas Terkait' })}: ProjectEntity`,
+          id: `page_${branch.id}_entity_proj`,
+          name: `${pick({ ko: '연동 데이터', en: 'Linked Entity' })}: ProjectEntity`,
           type: 'data_entity',
-          badge: pick({ ko: 'DB 스키마', en: 'DB Schema', ja: 'DB スキーマ', id: 'Skema DB' }),
+          badge: pick({ ko: 'DB 스키마', en: 'DB Schema' }),
           badgeColor: 'indigo',
           chapterId: 4,
           sectionKey: 'data_columns',
@@ -223,8 +266,8 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
         });
       } else if (pageSlug.includes('new') || pageSlug.includes('detail')) {
         pageNodeChildren.push({
-          id: `page_${p.id || pIdx}_entity_target`,
-          name: `${pick({ ko: '연동 데이터', en: 'Linked Entity', ja: '連携データ', id: 'Entitas Terkait' })}: TargetAppItem (CRUD)`,
+          id: `page_${branch.id}_entity_target`,
+          name: `${pick({ ko: '연동 데이터', en: 'Linked Entity' })}: TargetAppItem (CRUD)`,
           type: 'data_entity',
           badge: 'LocalStore',
           badgeColor: 'indigo',
@@ -236,12 +279,12 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
         });
       }
 
-      pageChildren.push({
-        id: `page_${p.id || pIdx}`,
-        name: p.name,
+      return {
+        id: `page_${branch.id}`,
+        name: branch.name,
         type: pageType,
         route: pageSlug,
-        badge: pageSlug,
+        badge: branch.nodeType !== 'page' ? `${branch.nodeType.toUpperCase()} ${pageSlug}` : pageSlug,
         badgeColor: 'emerald',
         chapterId: 6,
         sectionKey: 'pages_structure',
@@ -250,7 +293,11 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
         charCount: pageScript.length,
         isUserInput: true,
         children: pageNodeChildren.length > 0 ? pageNodeChildren : undefined,
-      });
+      };
+    };
+
+    navBranchRoots.forEach((rootBranch, pIdx) => {
+      pageChildren.push(convertBranchNode(rootBranch, pIdx));
     });
 
     // --- Branch 2: Core Features & User Flows (Ch. 3) ---

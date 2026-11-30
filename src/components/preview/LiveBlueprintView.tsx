@@ -26,6 +26,11 @@ import {
 } from '../../lib/documentAttachmentParser';
 import { resolveMultiEntitySchemas } from '../../lib/schemaTranslator';
 import { analyzeSpecGapsDeterministic } from '../../lib/specGapAnalyzer';
+import {
+  hasCustomScreenDesign,
+  resolveLandingWireframeConfig,
+  resolveMobileWelcomeConfig,
+} from '../../lib/screenWireframeSerializer';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface LiveBlueprintViewProps {
@@ -177,11 +182,25 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
       Boolean(translatedFields.length > 0),
       Boolean(pages.length > 0),
     ];
+    const benchmarkSummary =
+      stripHtmlToPlainText(formInputs?.['1_benchmark_reference']?.userRawInput || '') ||
+      stripHtmlToPlainText(plan.metadata?.projectOverview?.benchmarkAnalysis || '');
+    const benchmarkData = plan.metadata?.projectOverview?.benchmarkData;
+
     const confirmedCount = corePillars.filter(Boolean).length;
+
+    const hasScreenDesign = hasCustomScreenDesign(plan.design);
+    const landingDesign = resolveLandingWireframeConfig(plan.design, projectName);
+    const mobileDesign = resolveMobileWelcomeConfig(plan.design, projectName);
 
     return {
       projectName,
       purpose,
+      benchmarkSummary,
+      benchmarkData,
+      hasScreenDesign,
+      landingDesign,
+      mobileDesign,
       platformLabel,
       pwaLabel,
       targetDevices: appProfile?.targetDevices || [],
@@ -440,6 +459,53 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
               <span>{blueprint.aesthetic || pick({ ko: '디자인 토큰 설정', en: 'Design tokens', ja: 'デザイントークン', id: 'Token desain' })}</span>
             </button>
           </div>
+
+          {(blueprint.benchmarkData?.analyses.length || blueprint.benchmarkData?.recommendations.length || blueprint.benchmarkSummary) ? (
+            <div className="pt-3 border-t border-[var(--theme-border-hairline)] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-[var(--theme-ink-muted)]">
+                  {pick({ ko: '벤치마크 & 비교 레퍼런스', en: 'Benchmark & Comparable References', ja: 'ベンチマーク＆比較リファレンス', id: 'Referensi Benchmark & Pembanding' })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => jumpTo(1, 'benchmark_reference')}
+                  className="text-[11px] font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
+                >
+                  {pick({ ko: '분석/추천 열기 →', en: 'Open Analyzer →', ja: '分析を開く →', id: 'Buka Analisis →' })}
+                </button>
+              </div>
+              {blueprint.benchmarkData && (blueprint.benchmarkData.analyses.length > 0 || blueprint.benchmarkData.recommendations.length > 0) ? (
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                  {blueprint.benchmarkData.analyses.map((a) => (
+                    <span
+                      key={a.id}
+                      className="px-2 py-0.5 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] font-semibold"
+                    >
+                      분석: {a.siteName}
+                    </span>
+                  ))}
+                  {blueprint.benchmarkData.recommendations.map((r) => (
+                    <span
+                      key={r.id}
+                      className="px-2 py-0.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)]"
+                    >
+                      비교: {r.name}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--theme-ink-secondary)] line-clamp-2 whitespace-pre-line">
+                  {blueprint.benchmarkSummary}
+                </p>
+              )}
+            </div>
+          ) : (
+            renderMissingSlot(
+              pick({ ko: '벤치마크 사이트 URL 분석 & 비교 웹/앱 추천받기', en: 'Analyze a benchmark URL or get comparable app recommendations', ja: 'ベンチマークURLを分析・比較アプリを探す', id: 'Analisis URL benchmark atau cari aplikasi pembanding' }),
+              1,
+              'benchmark_reference'
+            )
+          )}
         </section>
 
         {/* 02 · Target Roles & User Pain Points */}
@@ -806,6 +872,59 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
               pick({ ko: '화면 목록과 경로(Route)가 아직 정의되지 않았습니다', en: 'Screen list & routes not defined yet', ja: '画面一覧とルートが未定義です', id: 'Daftar layar & rute belum diisi' }),
               6,
               'pages_structure'
+            )
+          )}
+
+          {/* First-Screen Landing & Mobile Welcome Wireframe Summary */}
+          {blueprint.hasScreenDesign ? (
+            <div className="pt-3 border-t border-[var(--theme-border-hairline)] space-y-2">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-[var(--theme-ink-muted)]">
+                  {pick({ ko: '첫 화면(랜딩 · 모바일 웰컴) 설계', en: 'First-Screen (Landing & Welcome) Design', ja: 'トップ・ウェルカム画面設計', id: 'Desain Layar Pertama' })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => jumpTo(6, 'nav_hierarchy')}
+                  className="font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
+                >
+                  {pick({ ko: '와이어프레임 수정 →', en: 'Edit Wireframe →', ja: '編集 →', id: 'Ubah →' })}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="p-2.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] space-y-1">
+                  <div className="font-bold text-[var(--theme-ink-strong)]">
+                    {pick({ ko: '웹 랜딩 구성', en: 'Web Landing', ja: 'Webランディング', id: 'Landing Web' })} · {blueprint.landingDesign.heroStyle}
+                  </div>
+                  <div className="text-[11px] text-[var(--theme-ink-secondary)] truncate">
+                    {blueprint.landingDesign.heroHeadline}
+                  </div>
+                  {blueprint.landingDesign.sections.length > 0 && (
+                    <div className="text-[11px] font-mono text-[var(--theme-ink-muted)] truncate">
+                      {blueprint.landingDesign.sections.map((s) => `${s.title}[${s.columns}단]`).join(' · ')}
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-2.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] space-y-1">
+                  <div className="font-bold text-[var(--theme-ink-strong)]">
+                    {pick({ ko: '모바일 웰컴 구성', en: 'Mobile Welcome', ja: 'モバイルホーム', id: 'Welcome Seluler' })} · {blueprint.mobileDesign.columns}열 {blueprint.mobileDesign.widgetCount}위젯
+                  </div>
+                  <div className="text-[11px] text-[var(--theme-ink-secondary)] truncate">
+                    {blueprint.mobileDesign.welcomeHeadline}
+                  </div>
+                  {blueprint.mobileDesign.bottomNav && (
+                    <div className="text-[11px] font-mono text-[var(--theme-ink-muted)] truncate">
+                      탭: {blueprint.mobileDesign.bottomTabItems.map((t) => t.label).join(' · ')}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            renderMissingSlot(
+              pick({ ko: '웹 랜딩 섹션 또는 모바일 웰컴·하단 탭 직접 설계하기', en: 'Design Web Landing sections or Mobile Welcome widgets/tabs', ja: 'Webランディング・モバイルホーム画面を直接設計する', id: 'Rancang bagian Landing Web atau Welcome Seluler' }),
+              6,
+              'nav_hierarchy'
             )
           )}
         </section>

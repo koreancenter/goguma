@@ -39,6 +39,7 @@ export interface SynthesizedBlueprintResult {
   sections: Record<string, string>;
   pageStructure: Array<{ name: string; route: string; purpose: string }>;
   businessRules: Array<{ when: string; then: string; exception: string }>;
+  benchmarkUrl?: string;
   modelLabel: string;
 }
 
@@ -247,10 +248,12 @@ function normalizeFormType(raw?: string): AppFormType {
 export async function generateInterviewQuestions({
   idea,
   platformPreference,
+  benchmarkUrl,
   language = 'ko',
 }: {
   idea: string;
   platformPreference: AppFormType | 'auto';
+  benchmarkUrl?: string;
   language?: Language;
 }): Promise<InterviewQuestionsBundle> {
   const systemInstruction = [
@@ -280,11 +283,14 @@ export async function generateInterviewQuestions({
 
   const userPrompt = [
     `User Service Idea:\n${idea.trim()}`,
+    benchmarkUrl?.trim() ? `Reference / Benchmark URL provided by user: ${benchmarkUrl.trim()}` : '',
     platformPreference === 'auto'
       ? 'Platform Preference: Let the architect recommend the best fit.'
       : `Platform Preference: ${platformPreference}`,
     'Generate 5 to 6 discovery questions now.',
-  ].join('\n\n');
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
   const { text, modelLabel } = await callActiveAi({
     systemInstruction,
@@ -334,12 +340,14 @@ export async function generateInterviewQuestions({
 export async function synthesizeFullBlueprintFromInterview({
   idea,
   platformPreference,
+  benchmarkUrl,
   answers,
   language = 'ko',
   onStreamProgress,
 }: {
   idea: string;
   platformPreference: AppFormType;
+  benchmarkUrl?: string;
   answers: InterviewAnswerEntry[];
   language?: Language;
   onStreamProgress?: (charCount: number) => void;
@@ -352,6 +360,7 @@ export async function synthesizeFullBlueprintFromInterview({
     '2. `sections` must include clear, structured text (Markdown or comma-separated tokens for `4_data_columns`) for ALL of these canonical keys:',
     '   - `1_project_name`: Service official name, one-line summary, scope',
     '   - `1_problem_background`: Current pain points, system goals, measurable outcomes',
+    '   - `1_benchmark_reference`: Comparable benchmark services/URLs, UX takeaways, and differentiation strategy',
     '   - `2_target_persona`: User roles & permissions + target devices/environment',
     '   - `2_user_problems`: Core user needs & UX interaction goals',
     '   - `3_key_features`: Numbered or bulleted core functional modules',
@@ -391,13 +400,16 @@ export async function synthesizeFullBlueprintFromInterview({
 
   const userPrompt = [
     `Original Idea:\n${idea.trim()}`,
+    benchmarkUrl?.trim() ? `Reference / Benchmark URL: ${benchmarkUrl.trim()}` : '',
     `Confirmed Platform FormType: ${platformPreference}`,
     '',
     'Discovery Interview Answers:',
     formattedAnswers,
     '',
     'Compile the full structured JSON specification now.',
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const { text, modelLabel } = await callActiveAi({
     systemInstruction,
@@ -455,6 +467,7 @@ export async function synthesizeFullBlueprintFromInterview({
     sections: cleanedSections,
     pageStructure: pages,
     businessRules: rules,
+    benchmarkUrl: benchmarkUrl?.trim() || undefined,
     modelLabel,
   };
 }
@@ -537,8 +550,8 @@ export async function synthesizeTemplateFromNotesWithAi(
           target: blueprint.targetAudience,
           kpi: '',
           reference: '',
-          benchmarkUrl: '',
-          benchmarkAnalysis: '',
+          benchmarkUrl: blueprint.benchmarkUrl || '',
+          benchmarkAnalysis: blueprint.sections['1_benchmark_reference'] || '',
           toneAndManner: blueprint.sections['5_brand_mood'] || '',
           screenList: screens.map((s) => `${s.name}(${s.route})`).join(', '),
           features: featuresList.join(', '),
@@ -581,6 +594,11 @@ export function getSectionQuickGuideQuestions(
         { id: 'q2', label: 'One-sentence problem it solves', placeholder: 'e.g., Weekly menu curation and contactless delivery scheduling' },
         { id: 'q3', label: 'Primary users & scope', placeholder: 'e.g., Local customers & shop owner admin' },
       ],
+      '1_benchmark_reference': [
+        { id: 'q1', label: '1. Existing service or URL you admire (optional)', placeholder: 'e.g., https://linear.app or Calendly' },
+        { id: 'q2', label: '2. Which UX or workflow do you want to adopt?', placeholder: 'e.g., 1-click booking calendar without login friction' },
+        { id: 'q3', label: '3. How will your app be simpler or better?', placeholder: 'e.g., Korean local studio pass tracking + Kakao reminders' },
+      ],
       '2_target_persona': [
         { id: 'q1', label: 'Main user roles (who logs in?)', placeholder: 'e.g., Customer, Store Manager, Admin' },
         { id: 'q2', label: 'Primary devices & environment', placeholder: 'e.g., Mobile browser on the go, Desktop for admin' },
@@ -616,6 +634,11 @@ export function getSectionQuickGuideQuestions(
       { id: 'q1', label: '1. 지금 사람들이 겪는 가장 큰 불편(수작업)은?', placeholder: '예: 카카오톡 주문이 섞이고 변경·취소 내역 누락 발생' },
       { id: 'q2', label: '2. 이 앱을 도입하면 무엇이 가장 좋아지나요?', placeholder: '예: 고객이 직접 날짜/메뉴를 변경하고 장부가 자동 집계됨' },
       { id: 'q3', label: '3. 성공했다고 판단할 기준이 있다면?', placeholder: '예: 전화/카톡 문의 70% 감소, 재구독률 상승' },
+    ],
+    '1_benchmark_reference': [
+      { id: 'q1', label: '1. 가장 참고하고 싶은 기존 사이트나 앱은?', placeholder: '예: 캐치테이블, 클래스101, https://calendly.com 등' },
+      { id: 'q2', label: '2. 그 서비스에서 꼭 가져오고 싶은 강점은?', placeholder: '예: 직관적인 시간대 선택 캘린더와 알림 흐름' },
+      { id: 'q3', label: '3. 반대로 불편해서 우리 앱에서 개선할 점은?', placeholder: '예: 복잡한 수수료·가입 단계를 없애고 3번 탭으로 완료' },
     ],
     '2_target_persona': [
       { id: 'q1', label: '1. 서비스에 들어오는 사용자 역할은 누구누구인가요?', placeholder: '예: 일반 고객, 매장 사장님, 배달 기사' },

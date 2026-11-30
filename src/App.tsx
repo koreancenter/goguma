@@ -800,6 +800,19 @@ export default function App() {
             purpose: result.description || prev.metadata.projectOverview.purpose,
             target: result.targetAudience || prev.metadata.projectOverview.target,
             targetAudience: result.targetAudience || prev.metadata.projectOverview.targetAudience,
+            benchmarkUrl: result.benchmarkUrl || prev.metadata.projectOverview.benchmarkUrl,
+            benchmarkAnalysis:
+              result.sections?.['1_benchmark_reference'] || prev.metadata.projectOverview.benchmarkAnalysis,
+            ...(result.benchmarkUrl
+              ? {
+                  benchmarkData: {
+                    primaryUrl: result.benchmarkUrl,
+                    analyses: prev.metadata.projectOverview.benchmarkData?.analyses || [],
+                    recommendations: prev.metadata.projectOverview.benchmarkData?.recommendations || [],
+                    adoptedItems: prev.metadata.projectOverview.benchmarkData?.adoptedItems || [],
+                  },
+                }
+              : {}),
           },
         },
         navigation: {

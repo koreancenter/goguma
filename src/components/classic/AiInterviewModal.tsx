@@ -10,6 +10,7 @@ import {
   Lock,
   Loader2,
   SlidersHorizontal,
+  Globe,
 } from 'lucide-react';
 import { AppFormType } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -55,6 +56,7 @@ export const AiInterviewModal: React.FC<AiInterviewModalProps> = ({
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [idea, setIdea] = useState(initialIdea);
+  const [benchmarkUrl, setBenchmarkUrl] = useState('');
   const [platformPref, setPlatformPref] = useState<AppFormType | 'auto'>('auto');
 
   const [isLoadingQuestions, setIsLoadingQuestions] = useState(false);
@@ -122,6 +124,7 @@ export const AiInterviewModal: React.FC<AiInterviewModalProps> = ({
       const bundle = await generateInterviewQuestions({
         idea,
         platformPreference: platformPref,
+        benchmarkUrl: benchmarkUrl.trim() || undefined,
         language,
       });
       setQuestionsBundle(bundle);
@@ -167,6 +170,7 @@ export const AiInterviewModal: React.FC<AiInterviewModalProps> = ({
       const result = await synthesizeFullBlueprintFromInterview({
         idea,
         platformPreference: questionsBundle.recommendedPlatform,
+        benchmarkUrl: benchmarkUrl.trim() || undefined,
         answers,
         language,
         onStreamProgress: (chars) => setStreamCharCount(chars),
@@ -346,6 +350,27 @@ export const AiInterviewModal: React.FC<AiInterviewModalProps> = ({
                       {ex}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-[var(--theme-ink-strong)]">
+                  {pick({
+                    ko: '참고하는 벤치마킹 사이트 주소 (선택)',
+                    en: 'Benchmark / Reference Site URL (Optional)',
+                    ja: '参考ベンチマークサイトURL（任意）',
+                    id: 'URL Situs Referensi / Benchmark (Opsional)',
+                  })}
+                </label>
+                <div className="relative">
+                  <Globe size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--theme-ink-muted)]" />
+                  <input
+                    type="url"
+                    value={benchmarkUrl}
+                    onChange={(e) => setBenchmarkUrl(e.target.value)}
+                    placeholder="https://linear.app 또는 https://calendly.com"
+                    className="w-full pl-9 pr-4 py-2.5 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] text-sm text-[var(--theme-ink-strong)] placeholder-[var(--theme-ink-muted)] outline-none rounded-none"
+                  />
                 </div>
               </div>
 

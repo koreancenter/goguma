@@ -51,6 +51,12 @@ const CHAPTERS_BY_LANG: Record<Language, LocalizedChapterText[]> = {
           question: '웹 서비스 개발 배경, 주요 해결 과제 및 기대 효과를 입력하세요.',
           placeholder: '웹 서비스 개발 배경 및 기술적 해결 과제',
         },
+        {
+          key: 'benchmark_reference',
+          title: '벤치마크 & 비교 서비스 분석',
+          question: '참고하거나 뛰어넘고 싶은 사이트 주소를 입력해 AI 분석과 유사 웹/앱 추천을 받아보세요.',
+          placeholder: '벤치마킹 대상 URL, 배울 UX/기능 포인트, 우리 서비스만의 차별화 전략',
+        },
       ],
     },
     {
@@ -230,6 +236,12 @@ const CHAPTERS_BY_LANG: Record<Language, LocalizedChapterText[]> = {
           title: 'Background & Technical Goals',
           question: 'Describe the development background, core challenges to solve, and expected impact.',
           placeholder: 'Service background and technical problems to resolve',
+        },
+        {
+          key: 'benchmark_reference',
+          title: 'Benchmark & Competitor Comparison',
+          question: 'Enter a reference site URL to run AI analysis and discover comparable web/apps to elevate your spec.',
+          placeholder: 'Benchmark URLs, UX/feature takeaways, and clear differentiation strategy',
         },
       ],
     },
@@ -411,6 +423,12 @@ const CHAPTERS_BY_LANG: Record<Language, LocalizedChapterText[]> = {
           question: '開発の背景、解決すべき課題、および期待効果を入力してください。',
           placeholder: '開発の背景と解決する技術的課題',
         },
+        {
+          key: 'benchmark_reference',
+          title: 'ベンチマーク＆比較サービス分析',
+          question: '参考にするサイトURLを入力し、AI分析と類似Web/アプリ推薦で仕様をブラッシュアップしましょう。',
+          placeholder: 'ベンチマークURL、参考UX/機能ポイント、差別化戦略',
+        },
       ],
     },
     {
@@ -590,6 +608,12 @@ const CHAPTERS_BY_LANG: Record<Language, LocalizedChapterText[]> = {
           title: 'Latar Belakang & Target Teknis',
           question: 'Jelaskan latar belakang pengembangan, tantangan utama, dan dampak yang diharapkan.',
           placeholder: 'Latar belakang layanan dan masalah teknis yang diselesaikan',
+        },
+        {
+          key: 'benchmark_reference',
+          title: 'Benchmark & Perbandingan Kompetitor',
+          question: 'Masukkan URL situs referensi agar AI menganalisis dan merekomendasikan aplikasi pembanding untuk menyempurnakan spesifikasi.',
+          placeholder: 'URL benchmark, keunggulan UX/fitur yang diadopsi, dan diferensiasi utama',
         },
       ],
     },

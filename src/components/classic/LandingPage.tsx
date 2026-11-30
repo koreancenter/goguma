@@ -10,6 +10,7 @@ export default function LandingPage() {
   const { language, pick } = useLanguage();
   const navigate = useNavigate();
   const chapters = getChapters(language);
+  const totalSections = chapters.reduce((sum, ch) => sum + ch.sections.length, 0);
 
   const principles = [
     {
@@ -78,10 +79,10 @@ export default function LandingPage() {
               </span>
               <span className="text-[15px] sm:text-[16px] font-sans tabular-nums uppercase tracking-[0.14em] text-[var(--theme-ink-secondary)]">
                 {pick({
-                  ko: 'Edition 2.1 · 클라이언트 샌드박스',
-                  en: 'Edition 2.1 · Client Sandboxed',
-                  ja: 'Edition 2.1 · クライアントサンドボックス',
-                  id: 'Edisi 2.1 · Kotak Pasir Klien',
+                  ko: 'Edition 3.0 · 무샘플 AI 아키텍처 스튜디오',
+                  en: 'Edition 3.0 · Zero-Sample AI Architecture Studio',
+                  ja: 'Edition 3.0 · 無サンプルAI設計スタジオ',
+                  id: 'Edisi 3.0 · Studio Arsitektur AI Tanpa Sampel',
                 })}
               </span>
             </div>
@@ -129,10 +130,10 @@ export default function LandingPage() {
               <div className="lg:col-span-6 space-y-10">
                 <p className="text-[21px] sm:text-[23px] text-[var(--theme-ink-body)] leading-[1.75] max-w-2xl">
                   {pick({
-                    ko: '외부 서버로 로그인 정보나 기획 원고가 일체 전송되지 않는 독립된 Local-First 환경입니다. 9개의 구조화된 챕터를 따라 아이디어를 서술하면 실시간 프로토타입과 11종의 엔지니어링 사양서가 즉시 완성됩니다.',
-                    en: 'A sovereign Local-First studio where no credentials or specifications leave your device. Author across 9 structured chapters to manifest live prototypes and 11 engineering specifications instantly.',
-                    ja: 'ログイン情報や企画原稿が外部サーバーに一切送信されない独立したLocal-First環境です。構造化された9つのチャプターに沿ってアイデアを記述すると、ライブプロトタイプと11種類のエンジニアリング仕様書が即座に完成します。',
-                    id: 'Studio Local-First berdaulat di mana kredensial maupun draf spesifikasi tidak pernah meninggalkan perangkat Anda. Susun ide melalui 9 bab terstruktur untuk menghasilkan prototipe langsung dan 11 spesifikasi teknis seketika.',
+                    ko: '외부 계정 서버 없이 로컬에서 안전하게 시작하는 아키텍처 작업실입니다. AI 인터뷰 · 벤치마크 사이트 분석 · 첫 화면 직접 설계 · 9개 챕터를 거쳐 실시간 청사진과 11종 엔지니어링 사양서를 즉시 완성합니다.',
+                    en: 'A Local-First architecture studio featuring guided AI interviews, live benchmark URL analysis, first-screen visual wireframing, and 9 structured chapters compiling into a live blueprint and 11 engineering specs.',
+                    ja: '外部アカウント不要でローカルから始められる設計スタジオです。AIインタビュー・ベンチマークURL分析・初期画面の直接設計・9つのチャプターでリアルタイム設計図と11種の仕様書を即時生成します。',
+                    id: 'Studio arsitektur Local-First dengan wawancara AI, analisis URL benchmark, perancang layar pertama interaktif, serta 9 bab terstruktur yang dikompilasi menjadi blueprint langsung dan 11 dokumen rekayasa.',
                   })}
                 </p>
 
@@ -219,10 +220,10 @@ export default function LandingPage() {
               </div>
               <span className="text-[17px] sm:text-[18px] font-bold font-sans tabular-nums text-[var(--theme-ink-secondary)]">
                 {pick({
-                  ko: '01 — 09 챕터 · 18개 섹션',
-                  en: '01 — 09 Chapters · 18 Sections',
-                  ja: '01 — 09 チャプター · 18 セクション',
-                  id: '01 — 09 Bab · 18 Bagian',
+                  ko: `01 — 0${chapters.length} 챕터 · ${totalSections}개 섹션`,
+                  en: `01 — 0${chapters.length} Chapters · ${totalSections} Sections`,
+                  ja: `01 — 0${chapters.length} チャプター · ${totalSections} セクション`,
+                  id: `01 — 0${chapters.length} Bab · ${totalSections} Bagian`,
                 })}
               </span>
             </div>

@@ -50,6 +50,7 @@ export interface MetadataConfig {
     reference: string;
     benchmarkUrl: string;
     benchmarkAnalysis: string;
+    benchmarkData?: BenchmarkSpecData;
     aiCriticism?: string;
     targetAudience?: string;
     objective?: string;
@@ -106,6 +107,27 @@ export interface AppPlatformProfile {
   distributionChannel: 'web_url' | 'app_store' | 'both' | 'desktop_binary';
 }
 
+export type WireframeSectionRole = 'hero' | 'features' | 'metrics' | 'feed' | 'cta' | 'footer';
+export type WireframeSlotKind = 'text' | 'image' | 'metrics' | 'list' | 'cta';
+export type MobileWidgetKind = 'kpi' | 'action' | 'feed' | 'chart';
+
+export interface LandingSectionSpec {
+  id: string;
+  title: string;
+  role: WireframeSectionRole;
+  columns: 1 | 2 | 3 | 4;
+  slots: WireframeSlotKind[];
+  subtitle?: string;
+}
+
+export interface LandingWireframeConfig {
+  heroHeadline: string;
+  heroSubheadline: string;
+  primaryCtaLabel: string;
+  heroStyle: 'split' | 'centered' | 'editorial';
+  sections: LandingSectionSpec[];
+}
+
 export interface DesignConfig {
   themeColor: string;
   accentColor: string;
@@ -117,6 +139,7 @@ export interface DesignConfig {
   sectionTitles: string[];
   sectionColumns: number[];
   sectionContentTypes: ('text' | 'image')[][];
+  landingConfig?: LandingWireframeConfig;
   logoPalette?: string[];
   mobileConfig?: {
     widgetCount: number;
@@ -128,6 +151,10 @@ export interface DesignConfig {
     showMenuDrawer: boolean;
     bottomTabItems?: { label: string; icon: string }[];
     widgetNames?: string[];
+    welcomeHeadline?: string;
+    welcomeSubtext?: string;
+    primaryActionLabel?: string;
+    widgetTypes?: MobileWidgetKind[];
   };
 }
 
@@ -137,6 +164,9 @@ export interface NavigationConfig {
     name: string;
     slug?: string;
     depth?: number;
+    parentId?: string;
+    nodeType?: 'page' | 'modal' | 'drawer';
+    inMenu?: boolean;
     script?: string;
     route?: string;
     purpose?: string;
@@ -184,6 +214,42 @@ export interface DomainEntitySpec {
   description?: string;
   fieldsRaw: string;
   relations: EntityRelation[];
+}
+
+export interface BenchmarkSiteAnalysis {
+  id: string;
+  url: string;
+  siteName: string;
+  summary: string;
+  targetAudience: string;
+  coreFeatures: string[];
+  uxHighlights: string[];
+  weaknessesAndGaps: string[];
+  differentiationPoints: string[];
+  suggestedDataFields: string[];
+  suggestedScreens: { name: string; route: string; purpose: string }[];
+  groundingSources?: { title: string; uri: string }[];
+  analyzedAt: string;
+  modelLabel?: string;
+}
+
+export interface BenchmarkCompetitorSuggestion {
+  id: string;
+  name: string;
+  url: string;
+  category: string;
+  whyRelevant: string;
+  strengths: string[];
+  gapsToExploit: string[];
+  adoptableFeatures: string[];
+}
+
+export interface BenchmarkSpecData {
+  primaryUrl: string;
+  analyses: BenchmarkSiteAnalysis[];
+  recommendations: BenchmarkCompetitorSuggestion[];
+  adoptedItems: string[];
+  adoptedKeys?: string[];
 }
 
 export interface SitePlan {
@@ -240,7 +306,26 @@ export function normalizePlan(p: any): SitePlan {
         techStack: '',
         schedule: '',
         aiCriticism: '',
-        ...p.metadata?.projectOverview
+        ...p.metadata?.projectOverview,
+        ...(p.metadata?.projectOverview?.benchmarkData
+          ? {
+              benchmarkData: {
+                primaryUrl: String(p.metadata.projectOverview.benchmarkData.primaryUrl || ''),
+                analyses: Array.isArray(p.metadata.projectOverview.benchmarkData.analyses)
+                  ? p.metadata.projectOverview.benchmarkData.analyses
+                  : [],
+                recommendations: Array.isArray(p.metadata.projectOverview.benchmarkData.recommendations)
+                  ? p.metadata.projectOverview.benchmarkData.recommendations
+                  : [],
+                adoptedItems: Array.isArray(p.metadata.projectOverview.benchmarkData.adoptedItems)
+                  ? p.metadata.projectOverview.benchmarkData.adoptedItems
+                  : [],
+                adoptedKeys: Array.isArray(p.metadata.projectOverview.benchmarkData.adoptedKeys)
+                  ? p.metadata.projectOverview.benchmarkData.adoptedKeys
+                  : [],
+              },
+            }
+          : {}),
       },
       footerInfo: {
         companyName: '',
@@ -274,11 +359,37 @@ export function normalizePlan(p: any): SitePlan {
       linkColor: '#2563EB',
       buttonColor: '#3B82F6',
       layout: 'standard',
-      sectionTitles: [],
-      sectionColumns: [],
-      sectionContentTypes: [],
       logoPalette: [],
       ...p.design,
+      sectionTitles: Array.isArray(p.design?.sectionTitles) ? p.design.sectionTitles.map(String) : [],
+      sectionColumns: Array.isArray(p.design?.sectionColumns)
+        ? p.design.sectionColumns.map((n: any) => Number(n) || 2)
+        : [],
+      sectionContentTypes: Array.isArray(p.design?.sectionContentTypes)
+        ? p.design.sectionContentTypes.map((row: any) =>
+            Array.isArray(row)
+              ? row.map((v: any) => (v === 'image' ? 'image' : 'text'))
+              : Array.isArray(row?.columns)
+              ? row.columns.map((v: any) => (v === 'image' ? 'image' : 'text'))
+              : []
+          )
+        : [],
+      ...(p.design?.landingConfig
+        ? {
+            landingConfig: {
+              heroHeadline: String(p.design.landingConfig.heroHeadline || ''),
+              heroSubheadline: String(p.design.landingConfig.heroSubheadline || ''),
+              primaryCtaLabel: String(p.design.landingConfig.primaryCtaLabel || ''),
+              heroStyle:
+                p.design.landingConfig.heroStyle === 'centered' || p.design.landingConfig.heroStyle === 'editorial'
+                  ? p.design.landingConfig.heroStyle
+                  : 'split',
+              sections: Array.isArray(p.design.landingConfig.sections)
+                ? p.design.landingConfig.sections
+                : [],
+            },
+          }
+        : {}),
       mobileConfig: {
         widgetCount: 6,
         columns: 2,
@@ -288,13 +399,34 @@ export function normalizePlan(p: any): SitePlan {
         bottomNav: true,
         showMenuDrawer: true,
         widgetNames: Array.from({ length: 12 }, (_, i) => `Widget ${i + 1}`),
-        ...p.design?.mobileConfig
-      }
+        ...p.design?.mobileConfig,
+        ...(Array.isArray(p.design?.mobileConfig?.bottomTabItems)
+          ? {
+              bottomTabItems: p.design.mobileConfig.bottomTabItems.map((tab: any) => ({
+                label: String(tab?.label || 'Tab'),
+                icon: String(tab?.icon || 'home'),
+              })),
+            }
+          : {}),
+      },
     },
     navigation: {
-      pageStructure: [],
-      menus: [],
-      ...p.navigation
+      pageStructure: Array.isArray(p.navigation?.pageStructure)
+        ? p.navigation.pageStructure.map((item: any, idx: number) => ({
+            ...item,
+            id: typeof item?.id === 'string' && item.id ? item.id : `p_${idx + 1}`,
+            name: String(item?.name || `화면 ${idx + 1}`),
+            slug: typeof item?.slug === 'string' ? item.slug : undefined,
+            depth: typeof item?.depth === 'number' ? item.depth : undefined,
+            parentId: typeof item?.parentId === 'string' && item.parentId ? item.parentId : undefined,
+            nodeType:
+              item?.nodeType === 'modal' || item?.nodeType === 'drawer' || item?.nodeType === 'page'
+                ? item.nodeType
+                : undefined,
+            inMenu: typeof item?.inMenu === 'boolean' ? item.inMenu : undefined,
+          }))
+        : [],
+      menus: Array.isArray(p.navigation?.menus) ? p.navigation.menus.map(String) : [],
     },
     ...(rawEntities
       ? {

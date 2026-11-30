@@ -28,6 +28,8 @@ import { TargetRbacInteractiveWidget } from './TargetRbacInteractiveWidget';
 import { ArchitectureDecisionWidget } from './ArchitectureDecisionWidget';
 import { RoadmapInteractiveWidget } from './RoadmapInteractiveWidget';
 import { DomainRulesSection } from './DomainRulesSection';
+import { BenchmarkAnalyzerWidget } from './BenchmarkAnalyzerWidget';
+import { ScreenLayoutDesignerWidget } from './ScreenLayoutDesignerWidget';
 import { TiptapThinkingCanvas } from './TiptapThinkingCanvas';
 import { InlineGlossaryText, ChapterGlossaryBar } from '../guide/TermBadge';
 
@@ -457,12 +459,22 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
 
       case 6: {
         return (
-          <NavigationArchitectureInteractiveWidget
-            plan={plan}
-            setPlan={setPlan}
-            onInputChange={onInputChange}
-            largeTextMode={largeTextMode}
-          />
+          <div className="space-y-12">
+            <NavigationArchitectureInteractiveWidget
+              plan={plan}
+              setPlan={setPlan}
+              onInputChange={onInputChange}
+              largeTextMode={largeTextMode}
+              isLocked={isChapterLocked}
+            />
+            <ScreenLayoutDesignerWidget
+              plan={plan}
+              setPlan={setPlan}
+              formInputs={formInputs}
+              largeTextMode={largeTextMode}
+              isLocked={isChapterLocked}
+            />
+          </div>
         );
       }
 
@@ -850,6 +862,19 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
                       }
                     />
                   </div>
+
+                  {currentChapter === 1 && sec.key === 'benchmark_reference' && (
+                    <div className="pt-2 pb-2">
+                      <BenchmarkAnalyzerWidget
+                        plan={plan}
+                        setPlan={setPlan}
+                        formInputs={formInputs}
+                        onInputChange={onInputChange}
+                        largeTextMode={largeTextMode}
+                        isLocked={isChapterLocked}
+                      />
+                    </div>
+                  )}
 
                   {currentChapter === 4 && sec.key === 'business_rules' && (
                     <div className="pt-4">
