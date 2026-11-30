@@ -1,8 +1,9 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Plus, Trash2, CalendarRange, ShieldCheck, Layers } from 'lucide-react';
+import { Plus, Trash2, CalendarRange, ShieldCheck, Layers, Rocket, SlidersHorizontal, Check } from 'lucide-react';
 import { SitePlan, FormInputEntity } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
+import { TermBadge } from '../guide/TermBadge';
 import RoadmapChart from '../preview/RoadmapChart';
 
 interface RoadmapInteractiveWidgetProps {
@@ -565,6 +566,7 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
   const rawMilestonesInput = formInputs?.['8_milestone_phases']?.userRawInput || '';
   const rawRolloutInput = formInputs?.['8_rollout_readiness']?.userRawInput || '';
 
+  const [viewMode, setViewMode] = useState<'simple' | 'engineering'>('simple');
   const [selectedPresetId, setSelectedPresetId] = useState<string>(() => {
     return parseMilestonesFromInput(rawMilestonesInput) ? 'custom' : 'web-saas';
   });
@@ -709,53 +711,385 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
     syncRoadmapToBundle(milestones, updated);
   };
 
+  const handleApplySimpleLaunchPreset = () => {
+    const simpleRows: MilestoneRow[] = [
+      {
+        id: 'simple_mvp',
+        phaseCode: 'MVP',
+        category: pick({ ko: '1단계 · MVP 만들기', en: 'Stage 1 · Core MVP', ja: '第1段階 · MVP構築', id: 'Tahap 1 · MVP Inti' }),
+        title: pick({
+          ko: '핵심 기능 1~2개만 담은 첫 번째 동작 버전 완성',
+          en: 'Build working first version with 1–2 essential flows',
+          ja: '中核機能に絞った最初の動くバージョンを完成',
+          id: 'Bangun versi pertama dengan 1–2 alur utama',
+        }),
+        priority: 'P0',
+        startMonth: 1,
+        endMonth: 4,
+        owner: 'Product Owner / Builder',
+        deliverables: pick({
+          ko: '로그인·핵심 화면·데이터 저장 연결',
+          en: 'Sign-in, core screen, and working persistence',
+          ja: 'ログイン・主要画面・データ保存連携',
+          id: 'Login, layar inti & penyimpanan data',
+        }),
+        exitGate: pick({
+          ko: '혼자서 처음부터 끝까지 막힘없이 테스트 통과',
+          en: 'Full happy-path flow works end-to-end',
+          ja: '最初から最後までエラーなく動作確認',
+          id: 'Alur utama berjalan mulus dari awal ke akhir',
+        }),
+      },
+      {
+        id: 'simple_test',
+        phaseCode: 'TEST',
+        category: pick({ ko: '2단계 · 시범 테스트', en: 'Stage 2 · Pilot Test', ja: '第2段階 · 試験運用', id: 'Tahap 2 · Uji Coba' }),
+        title: pick({
+          ko: '실제 사용자 5~20명 초대 테스트 & 불편한 점 수정',
+          en: 'Test with 5–20 real users & polish edge cases',
+          ja: '実ユーザー5〜20名でのテスト・不具合改善',
+          id: 'Uji coba dengan 5–20 pengguna & perbaikan',
+        }),
+        priority: 'P0',
+        startMonth: 5,
+        endMonth: 7,
+        owner: 'Product Owner / QA',
+        deliverables: pick({
+          ko: '모바일 화면 점검, 안내 문구 개선, 개인정보·보안 확인',
+          en: 'Mobile layout check, clearer copy, security check',
+          ja: 'スマホ表示確認・文言改善・セキュリティ点検',
+          id: 'Cek tampilan seluler, perbaikan teks & keamanan',
+        }),
+        exitGate: pick({
+          ko: '치명적 오류 0건 및 테스터 만족도 확인',
+          en: 'Zero blocking bugs & positive tester feedback',
+          ja: '重大不具合0件・テスター承認完了',
+          id: '0 bug kritikal & umpan balik positif',
+        }),
+      },
+      {
+        id: 'simple_open',
+        phaseCode: 'LAUNCH',
+        category: pick({ ko: '3단계 · 정식 오픈', en: 'Stage 3 · Public Launch', ja: '第3段階 · 正式公開', id: 'Tahap 3 · Peluncuran' }),
+        title: pick({
+          ko: '정식 서비스 공개 및 오류 모니터링 · 부가 기능 확장',
+          en: 'Public launch, reliability alerts & P1 expansion',
+          ja: '正式公開・監視体制稼働＆追加機能拡張',
+          id: 'Rilis publik, pemantauan & ekspansi fitur',
+        }),
+        priority: 'P1',
+        startMonth: 8,
+        endMonth: 12,
+        owner: 'Operations / Growth',
+        deliverables: pick({
+          ko: '실제 도메인 연결, 오류 즉시 알림, 사용량 통계 확인',
+          en: 'Custom domain live, error alerts & usage analytics',
+          ja: '独自ドメイン公開・障害通知・利用分析',
+          id: 'Domain aktif, notifikasi galat & analitik penggunaan',
+        }),
+        exitGate: pick({
+          ko: '문제 발생 시 즉시 이전 버전 복구 가능 상태 유지',
+          en: 'Instant rollback safety net active',
+          ja: '問題発生時に即時切り戻し可能な状態を維持',
+          id: 'Jaring pengaman rollback instan aktif',
+        }),
+      },
+    ];
+    setSelectedPresetId('simple-3step');
+    setMilestones(simpleRows);
+    syncRoadmapToBundle(simpleRows, gates);
+  };
+
   const currentSchedulePreview = useMemo(() => buildScheduleString(milestones), [milestones]);
 
   return (
     <div className="space-y-12 text-[var(--theme-ink-primary)] font-sans">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-[var(--theme-ink-strong)]">
-        <div className="space-y-1.5 min-w-0 flex-1">
-          <div className="flex items-baseline gap-3.5 flex-wrap">
-            <span className="text-[16px] sm:text-[18px] font-extrabold tabular-nums text-[var(--theme-ink-secondary)] tracking-[0.08em] shrink-0">
-              03
-            </span>
-            <h2
-              className={`font-extrabold text-[var(--theme-ink-strong)] tracking-[-0.02em] leading-snug ${
-                largeTextMode ? 'text-[26px] sm:text-[30px]' : 'text-[22px] sm:text-[26px]'
-              }`}
-            >
-              {pick({
-                ko: '빅테크 표준 앱/웹 로드맵 빌더 (M0–M4 · LRR)',
-                en: 'Big-Tech App/Web Roadmap Builder (M0–M4 · LRR)',
-                ja: 'ビッグテック標準アプリ/Webロードマップ (M0–M4 · LRR)',
-                id: 'Penyusun Peta Jalan Standar Big-Tech (M0–M4 · LRR)',
-              })}
-            </h2>
-            <span className="text-[15px] font-bold font-mono text-[var(--theme-ink-secondary)]">
-              02_roadmap.md
-            </span>
+      {/* Header + Dual View Toggle */}
+      <div className="space-y-5 pb-5 border-b border-[var(--theme-ink-strong)]">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-[16px] sm:text-[18px] font-extrabold tabular-nums text-[var(--theme-ink-secondary)] tracking-[0.08em] shrink-0">
+                03
+              </span>
+              <h2
+                className={`font-extrabold text-[var(--theme-ink-strong)] tracking-[-0.02em] leading-snug ${
+                  largeTextMode ? 'text-[26px] sm:text-[30px]' : 'text-[22px] sm:text-[26px]'
+                }`}
+              >
+                {viewMode === 'simple'
+                  ? pick({
+                      ko: '3단계 출시 로드맵 플래너 (MVP → 테스트 → 오픈)',
+                      en: 'Simple 3-Stage Launch Planner (MVP → Test → Open)',
+                      ja: 'シンプル3段階公開プランナー (MVP → テスト → 公開)',
+                      id: 'Perencana Rilis 3-Tahap Sederhana (MVP → Uji → Buka)',
+                    })
+                  : pick({
+                      ko: '빅테크 표준 앱/웹 로드맵 빌더 (M0–M4 · LRR)',
+                      en: 'Big-Tech App/Web Roadmap Builder (M0–M4 · LRR)',
+                      ja: 'ビッグテック標準アプリ/Webロードマップ (M0–M4 · LRR)',
+                      id: 'Penyusun Peta Jalan Standar Big-Tech (M0–M4 · LRR)',
+                    })}
+              </h2>
+              <span className="text-[14px] font-bold font-mono text-[var(--theme-ink-secondary)]">
+                02_roadmap.md
+              </span>
+            </div>
+            <p className={`text-[var(--theme-ink-secondary)] pl-9 ${largeTextMode ? 'text-[17px]' : 'text-[15px]'}`}>
+              {viewMode === 'simple'
+                ? pick({
+                    ko: '비개발자도 이해하기 쉬운 MVP → 테스트 → 정식 오픈 3단계로 일정을 정리합니다. 빅테크 표준 뷰와 데이터는 100% 동일하게 동기화됩니다.',
+                    en: 'Organize your rollout into 3 plain-language stages (MVP, Test, Launch). Syncs 1:1 with the Engineering view and 02_roadmap.md.',
+                    ja: 'MVP → テスト → 公開の3段階で分かりやすく工程を整理します。エンジニア標準ビューとも完全同期します。',
+                    id: 'Susun jadwal ke dalam 3 tahap sederhana (MVP, Uji, Rilis) yang tersinkron 1:1 dengan tampilan teknis.',
+                  })
+                : pick({
+                    ko: '표준 아키타입을 선택하거나 마일스톤(M0–M4), 우선순위(P0–P2), 출시 게이트를 편집하면 02_roadmap.md와 간트 차트가 즉시 동기화됩니다.',
+                    en: 'Select a Big-Tech archetype or customize M0–M4 milestones, P0–P2 tiers, and Launch Readiness Gates to sync 02_roadmap.md and Gantt charts live.',
+                    ja: '標準アーキタイプを選択またはM0–M4マイルストーン・優先度・公開ゲートを編集すると、02_roadmap.mdとガントチャートへ即時同期されます。',
+                    id: 'Pilih arketipe standar atau edit tonggak M0–M4, prioritas P0–P2, dan gerbang rilis untuk sinkronisasi otomatis ke 02_roadmap.md dan bagan Gantt.',
+                  })}
+            </p>
           </div>
-          <p className={`text-[var(--theme-ink-secondary)] pl-9 ${largeTextMode ? 'text-[17px]' : 'text-[15px]'}`}>
-            {pick({
-              ko: '표준 아키타입을 선택하거나 마일스톤(M0–M4), 우선순위(P0–P2), 출시 게이트를 편집하면 02_roadmap.md와 간트 차트가 즉시 동기화됩니다.',
-              en: 'Select a Big-Tech archetype or customize M0–M4 milestones, P0–P2 tiers, and Launch Readiness Gates to sync 02_roadmap.md and Gantt charts live.',
-              ja: '標準アーキタイプを選択またはM0–M4マイルストーン・優先度・公開ゲートを編集すると、02_roadmap.mdとガントチャートへ即時同期されます。',
-              id: 'Pilih arketipe standar atau edit tonggak M0–M4, prioritas P0–P2, dan gerbang rilis untuk sinkronisasi otomatis ke 02_roadmap.md dan bagan Gantt.',
-            })}
-          </p>
+
+          <button
+            type="button"
+            onClick={handleAddMilestone}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] text-[15px] font-bold transition-colors cursor-pointer self-start shrink-0 whitespace-nowrap"
+          >
+            <Plus size={16} />
+            <span>{pick({ ko: '단계 추가', en: 'Add Stage', ja: '段階追加', id: 'Tambah Tahap' })}</span>
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={handleAddMilestone}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] text-[16px] font-bold transition-colors cursor-pointer self-start shrink-0 whitespace-nowrap"
-        >
-          <Plus size={16} />
-          <span>{pick({ ko: '마일스톤 추가', en: 'Add Milestone', ja: 'マイルストーン追加', id: 'Tambah Tonggak' })}</span>
-        </button>
+        {/* Dual View Switcher + Key Engineering Glossary Terms */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="inline-flex items-center p-1 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)]">
+            <button
+              type="button"
+              onClick={() => setViewMode('simple')}
+              className={`px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                viewMode === 'simple'
+                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                  : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+              }`}
+            >
+              <Rocket size={13} />
+              <span>
+                {pick({
+                  ko: '심플 출시 뷰 (비개발자 권장)',
+                  en: 'Simple Launch View',
+                  ja: 'シンプル公開ビュー',
+                  id: 'Tampilan Rilis Sederhana',
+                })}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('engineering')}
+              className={`px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                viewMode === 'engineering'
+                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                  : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+              }`}
+            >
+              <SlidersHorizontal size={13} />
+              <span>
+                {pick({
+                  ko: '빅테크 표준 뷰 (M0–M4 · LRR)',
+                  en: 'Big-Tech Eng View (M0–M4)',
+                  ja: 'エンジニア標準ビュー (M0–M4)',
+                  id: 'Tampilan Teknis (M0–M4)',
+                })}
+              </span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <TermBadge termId="RFC" />
+            <TermBadge termId="CI_CD" />
+            <TermBadge termId="Canary" />
+            <TermBadge termId="SLO" />
+            <TermBadge termId="KillSwitch" />
+          </div>
+        </div>
       </div>
 
+      {viewMode === 'simple' ? (
+        <div className="space-y-8">
+          <div className="p-4 sm:p-5 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-sm font-extrabold text-[var(--theme-ink-strong)]">
+                {pick({
+                  ko: '비개발자 맞춤 3단계 출시 로드맵 (MVP → 테스트 → 정식 오픈)',
+                  en: '3-Step Founder Roadmap Preset (MVP → Test → Open)',
+                  ja: '3段階シンプル公開ロードマップ適用',
+                  id: 'Paket Peta Jalan 3-Langkah Sederhana',
+                })}
+              </div>
+              <p className="text-xs text-[var(--theme-ink-secondary)]">
+                {pick({
+                  ko: '복잡한 엔지니어링 용어 없이 꼭 필요한 출시 순서와 검증 기준만 자동으로 채웁니다.',
+                  en: 'Populates plain-language launch stages and verification checks without technical jargon.',
+                  ja: '難しい専門用語を使わずに必要な開発・公開ステップを自動設定します。',
+                  id: 'Mengisi tahapan rilis dan pemeriksaan dengan bahasa sederhana.',
+                })}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleApplySimpleLaunchPreset}
+              className="px-4 py-2 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {pick({
+                ko: '3단계 심플 로드맵 적용',
+                en: 'Apply 3-Stage Preset',
+                ja: '3段階プリセット適用',
+                id: 'Terapkan Paket 3-Tahap',
+              })}
+            </button>
+          </div>
+
+          {/* Simple Editable Milestone Cards */}
+          <div className="space-y-4">
+            {milestones.map((m, idx) => (
+              <div
+                key={m.id}
+                className="p-5 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-mono text-xs font-extrabold text-[var(--theme-ink-strong)] tabular-nums">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="text-xs font-bold text-[var(--theme-ink-muted)]">·</span>
+                    <input
+                      type="text"
+                      value={m.category}
+                      onChange={(e) => handleUpdateMilestone(m.id, 'category', e.target.value)}
+                      className="text-xs font-extrabold text-[var(--theme-ink-secondary)] bg-transparent border-b border-transparent focus:border-[var(--theme-ink-strong)] outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-[var(--theme-ink-muted)] font-semibold">
+                      {pick({ ko: '기간(월):', en: 'Months:', ja: '期間(月):', id: 'Bulan:' })}
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={12}
+                      value={m.startMonth}
+                      onChange={(e) =>
+                        handleUpdateMilestone(m.id, 'startMonth', Math.max(1, Math.min(12, Number(e.target.value) || 1)))
+                      }
+                      className="w-12 px-1.5 py-1 text-center font-mono font-bold bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] tabular-nums"
+                    />
+                    <span>~</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={12}
+                      value={m.endMonth}
+                      onChange={(e) =>
+                        handleUpdateMilestone(
+                          m.id,
+                          'endMonth',
+                          Math.max(m.startMonth, Math.min(12, Number(e.target.value) || 12))
+                        )
+                      }
+                      className="w-12 px-1.5 py-1 text-center font-mono font-bold bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] tabular-nums"
+                    />
+                    {milestones.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMilestone(m.id)}
+                        className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer"
+                        aria-label="Delete stage"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <input
+                  type="text"
+                  value={m.title}
+                  onChange={(e) => handleUpdateMilestone(m.id, 'title', e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm font-extrabold bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] outline-none"
+                  placeholder={pick({ ko: '이 단계에서 완성할 목표', en: 'Goal for this stage', ja: 'この段階の目標', id: 'Tujuan tahap ini' })}
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[var(--theme-ink-muted)] mb-1">
+                      {pick({ ko: '만들어지는 결과물', en: 'What gets built', ja: '完成するもの', id: 'Hasil yang dibuat' })}
+                    </label>
+                    <input
+                      type="text"
+                      value={m.deliverables}
+                      onChange={(e) => handleUpdateMilestone(m.id, 'deliverables', e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[var(--theme-ink-muted)] mb-1">
+                      {pick({ ko: '다음 단계로 넘어가기 위한 확인 기준', en: 'Pass check before moving on', ja: '完了判断基準', id: 'Syarat selesai tahap' })}
+                    </label>
+                    <input
+                      type="text"
+                      value={m.exitGate}
+                      onChange={(e) => handleUpdateMilestone(m.id, 'exitGate', e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Simple Launch Check */}
+          <div className="space-y-3 pt-4 border-t border-[var(--theme-border-hairline)]">
+            <div className="text-sm font-extrabold text-[var(--theme-ink-strong)] flex items-center gap-2">
+              <ShieldCheck size={16} />
+              <span>
+                {pick({
+                  ko: '정식 오픈 전 필수 안전 확인 항목',
+                  en: 'Pre-Launch Safety Checklist',
+                  ja: '公開前の必須安全チェック',
+                  id: 'Daftar Periksa Keamanan Sebelum Rilis',
+                })}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {gates.map((gate) => (
+                <button
+                  key={gate.id}
+                  type="button"
+                  onClick={() => handleToggleGate(gate.id)}
+                  className={`p-3.5 border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                    gate.checked
+                      ? 'bg-[var(--theme-canvas)] border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)]'
+                      : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] text-[var(--theme-ink-muted)]'
+                  }`}
+                >
+                  <span>{gate.label}</span>
+                  <span
+                    className={`w-5 h-5 flex items-center justify-center border shrink-0 ${
+                      gate.checked
+                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                        : 'bg-[var(--theme-canvas)] border-[var(--theme-border-hairline)]'
+                    }`}
+                  >
+                    {gate.checked && <Check size={12} />}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
       {/* A. Big-Tech Archetype Presets */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -998,6 +1332,8 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
           ))}
         </div>
       </div>
+        </>
+      )}
 
       {/* 4. Live Embedded Gantt Timeline Visualization */}
       <div className="pt-4">

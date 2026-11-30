@@ -7,6 +7,7 @@ import {
 import { SitePlan } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { parseDataColumnsInput, translateColumnsToSchema } from '../../lib/schemaTranslator';
+import { TermBadge } from '../guide/TermBadge';
 
 export interface SchemaFieldMapping {
   id: string;
@@ -283,6 +284,9 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                 id: 'Pratinjau Pemetaan Skema Data 1:1',
               })}
             </h2>
+            <TermBadge termId="PK_FK" />
+            <TermBadge termId="Enum" />
+            <TermBadge termId="Zod" />
           </div>
           <p className={`text-[var(--theme-ink-secondary)] pl-9 ${largeTextMode ? 'text-[17px]' : 'text-[15px]'}`}>
             {pick({

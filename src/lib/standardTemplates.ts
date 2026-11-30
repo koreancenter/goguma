@@ -23,6 +23,8 @@ export interface StandardPrdTemplate {
   }>;
   plan: Partial<SitePlan>;
   formInputs: Record<string, string>;
+  businessRules?: Array<{ when: string; then: string; exception: string }>;
+  generatedByAi?: boolean;
 }
 
 export const STANDARD_PRD_TEMPLATES: StandardPrdTemplate[] = [

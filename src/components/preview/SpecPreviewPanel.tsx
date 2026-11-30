@@ -40,6 +40,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import VisualSitemap from './VisualSitemap';
 import LiveBlueprintView from './LiveBlueprintView';
+import { TermBadge } from '../guide/TermBadge';
 
 interface SpecPreviewPanelProps {
   plan: SitePlan;
@@ -53,6 +54,7 @@ interface SpecPreviewPanelProps {
   updatedChapters?: Set<number>;
   cachedPrototype?: CachedPrototypeArtifact | null;
   onSavePrototypeArtifact?: (artifact: CachedPrototypeArtifact | null) => void;
+  onOpenAiArchitect?: () => void;
 }
 
 type PreviewTab = 'blueprint' | 'prototype' | 'docs' | 'sitemap' | 'devhub';
@@ -71,6 +73,7 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
   updatedChapters,
   cachedPrototype = null,
   onSavePrototypeArtifact,
+  onOpenAiArchitect,
 }) => {
   const navigate = useNavigate();
   const { theme } = useTheme();
@@ -902,6 +905,7 @@ CREATE POLICY "Allow authorized role access" ON ${tableName}
             onSelectSection={onSelectSection}
             onOpenPrototypeTab={() => setActiveTab('prototype')}
             onOpenSitemapTab={() => setActiveTab('sitemap')}
+            onOpenAiArchitect={onOpenAiArchitect}
             hasCachedPrototype={Boolean(activeCachedPrototype?.html)}
           />
         )}
@@ -1607,7 +1611,12 @@ CREATE POLICY "Allow authorized role access" ON ${tableName}
                 ))}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <div className="hidden xl:flex items-center gap-1 mr-1">
+                  <TermBadge termId="Zod" />
+                  <TermBadge termId="PostgreSQL" />
+                  <TermBadge termId="REST_API" />
+                </div>
                 {devHubSubTab !== 'api' && codeOverrides[devHubSubTab] !== undefined && (
                   <button
                     type="button"

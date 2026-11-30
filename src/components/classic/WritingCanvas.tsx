@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { 
   ArrowRight, ArrowLeft,
-  Undo2, Check, Lock, Unlock, AlertTriangle, X
+  Undo2, Check, Lock, Unlock, AlertTriangle, X, Sparkles, MessageSquarePlus
 } from 'lucide-react';
 import { getChapters, ChapterDef, SectionDef } from '../../lib/chapterData';
 import { FormInputEntity, DomainBusinessRule, SectionAttachment, SitePlan } from '../../types';
@@ -9,6 +9,10 @@ import { getAISettings } from '../../lib/aiConfig';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { buildChapterAIContext, normalizeBusinessRules } from '../../lib/businessRulesSerializer';
 import { buildSectionRefinementSystemInstruction } from '../../lib/sectionSpecPrompts';
+import {
+  getSectionQuickGuideQuestions,
+  generateSectionDraftWithAi,
+} from '../../lib/aiArchitectGuide';
 import {
   normalizeAttachments,
   stripHtmlToPlainText,
@@ -20,9 +24,12 @@ import { FeatureMappingInteractiveWidget } from './FeatureMappingInteractiveWidg
 import { DesignSystemInteractiveWidget } from './DesignSystemInteractiveWidget';
 import { NavigationArchitectureInteractiveWidget } from './NavigationArchitectureInteractiveWidget';
 import { VisualSchemaBridgeWidget } from './VisualSchemaBridgeWidget';
+import { TargetRbacInteractiveWidget } from './TargetRbacInteractiveWidget';
+import { ArchitectureDecisionWidget } from './ArchitectureDecisionWidget';
 import { RoadmapInteractiveWidget } from './RoadmapInteractiveWidget';
 import { DomainRulesSection } from './DomainRulesSection';
 import { TiptapThinkingCanvas } from './TiptapThinkingCanvas';
+import { InlineGlossaryText, ChapterGlossaryBar } from '../guide/TermBadge';
 
 export interface WritingCanvasProps {
   currentChapter: number;
@@ -41,6 +48,7 @@ export interface WritingCanvasProps {
   updatedChapters?: Set<number>;
   onToggleChapterLock?: (chapterId: number) => void;
   cachedPrototypeHtml?: string;
+  onOpenAiArchitect?: () => void;
 }
 
 export const WritingCanvas: React.FC<WritingCanvasProps> = ({
@@ -58,6 +66,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
   updatedChapters,
   onToggleChapterLock,
   cachedPrototypeHtml,
+  onOpenAiArchitect,
 }) => {
   const { language, pick } = useLanguage();
   const chapters = getChapters(language);
@@ -74,6 +83,8 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
   const [notificationsBySection, setNotificationsBySection] = useState<Record<string, string | null>>({});
   const [errorsBySection, setErrorsBySection] = useState<Record<string, string | null>>({});
   const [refiningBySection, setRefiningBySection] = useState<Record<string, boolean>>({});
+  const [quickGuideOpenBySection, setQuickGuideOpenBySection] = useState<Record<string, boolean>>({});
+  const [quickAnswersBySection, setQuickAnswersBySection] = useState<Record<string, Record<string, string>>>({});
 
   // Reset per-section refine state and scroll to top when switching chapters
   useEffect(() => {
@@ -81,6 +92,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
     setNotificationsBySection({});
     setErrorsBySection({});
     setRefiningBySection({});
+    setQuickGuideOpenBySection({});
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
@@ -111,6 +123,76 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
     setErrorsBySection(prev => ({ ...prev, [sectionKey]: message }));
   };
 
+  const handleGenerateEmptyDraft = async (
+    targetSection: SectionDef,
+    quickAnswers?: Array<{ label: string; answer: string }>
+  ) => {
+    if (isChapterLocked) return;
+    const secKey = `${currentChapter}_${targetSection.key}`;
+    const secValue = formInputs[secKey]?.userRawInput || '';
+    const hasCrossContext =
+      Object.values(formInputs).some((entry) => stripHtmlToPlainText(entry?.userRawInput || '').length > 0) ||
+      Boolean(plan.metadata?.projectName?.trim());
+    const hasQuickAnswers = Boolean(quickAnswers?.some((qa) => qa.answer.trim().length > 0));
+
+    if (!hasCrossContext && !hasQuickAnswers) {
+      setQuickGuideOpenBySection(prev => ({ ...prev, [targetSection.key]: true }));
+      setSectionNotification(
+        targetSection.key,
+        pick({
+          ko: '아직 다른 챕터 입력이 없어 3문항 가이드를 열었습니다. 간단한 키워드만 적어 초안을 생성해 보세요.',
+          en: 'Opened the 3-question guide because no prior chapter context exists yet. Fill in quick keywords to generate a draft.',
+          ja: '他の章にまだ入力がないため3問ガイドを開きました。簡単なキーワードで下書きを生成できます。',
+          id: 'Panduan 3 pertanyaan dibuka karena belum ada konteks bab lain. Isi kata kunci singkat untuk membuat draf.',
+        }),
+        4200
+      );
+      return;
+    }
+
+    setErrorsBySection(prev => ({ ...prev, [targetSection.key]: null }));
+    setRefiningBySection(prev => ({ ...prev, [targetSection.key]: true }));
+
+    try {
+      const { text } = await generateSectionDraftWithAi({
+        chapterId: currentChapter,
+        sectionKey: targetSection.key,
+        sectionTitle: targetSection.title,
+        quickAnswers,
+        formInputs,
+        plan,
+        lockedChapters,
+        language,
+      });
+
+      setPreviousValuesBySection(prev => ({ ...prev, [targetSection.key]: secValue }));
+      onInputChange(currentChapter, targetSection.key, markdownOrTextToHtml(text));
+      setQuickGuideOpenBySection(prev => ({ ...prev, [targetSection.key]: false }));
+      setSectionNotification(
+        targetSection.key,
+        pick({
+          ko: 'AI가 프로젝트 맥락과 가이드를 바탕으로 섹션 초안을 제안했습니다. 자유롭게 수정해 확정하세요.',
+          en: 'AI proposed a starter draft based on your project context. Edit freely to finalize.',
+          ja: 'AIがプロジェクト文脈をもとにセクション下書きを提案しました。自由に編集してください。',
+          id: 'AI menyusun draf awal berdasarkan konteks proyek Anda. Silakan sesuaikan.',
+        })
+      );
+    } catch (err: any) {
+      setSectionError(
+        targetSection.key,
+        err?.message ||
+          pick({
+            ko: 'AI 초안 생성 중 오류가 발생했습니다. 환경 설정의 API 연결 상태를 확인해 주세요.',
+            en: 'Failed to generate AI draft. Check API settings in Preferences.',
+            ja: 'AI下書き生成中にエラーが発生しました。設定のAPI接続をご確認ください。',
+            id: 'Gagal membuat draf AI. Periksa pengaturan API di Preferensi.',
+          })
+      );
+    } finally {
+      setRefiningBySection(prev => ({ ...prev, [targetSection.key]: false }));
+    }
+  };
+
   const handleInlineRefine = async (targetSection: SectionDef) => {
     if (isChapterLocked) return;
     const secKey = `${currentChapter}_${targetSection.key}`;
@@ -120,15 +202,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
     const hasAttachments = secAttachments.length > 0;
 
     if (!rawPlain && !hasAttachments) {
-      setSectionError(
-        targetSection.key,
-        pick({
-          ko: '정제할 원고를 한 줄 이상 입력하거나 참고 문서를 먼저 첨부해 주세요.',
-          en: 'Please write at least one line or attach a reference document before running AI Refine.',
-          ja: '精製するテキストを1行以上入力するか、参考資料を添付してください。',
-          id: 'Silakan tulis minimal satu baris atau lampirkan dokumen referensi terlebih dahulu.',
-        })
-      );
+      await handleGenerateEmptyDraft(targetSection);
       return;
     }
 
@@ -330,7 +404,15 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
       }
 
       case 2: {
-        return null;
+        return (
+          <TargetRbacInteractiveWidget
+            plan={plan}
+            setPlan={setPlan}
+            formInputs={formInputs}
+            onInputChange={onInputChange}
+            largeTextMode={largeTextMode}
+          />
+        );
       }
 
       case 3: {
@@ -380,8 +462,17 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
         );
       }
 
-      case 7:
-        return null;
+      case 7: {
+        return (
+          <ArchitectureDecisionWidget
+            plan={plan}
+            setPlan={setPlan}
+            formInputs={formInputs}
+            onInputChange={onInputChange}
+            largeTextMode={largeTextMode}
+          />
+        );
+      }
 
       case 8: {
         return (
@@ -440,7 +531,25 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
               CHAPTER 0{chapter.id} · {chapter.engTitle}
             </span>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+              {currentChapter === 1 && onOpenAiArchitect && !isChapterLocked && (
+                <button
+                  type="button"
+                  onClick={onOpenAiArchitect}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-none text-[15px] sm:text-[16px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 border border-[var(--theme-ink-strong)] bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]"
+                >
+                  <Sparkles size={15} />
+                  <span>
+                    {pick({
+                      ko: 'AI 아키텍트 인터뷰',
+                      en: 'AI Architect Wizard',
+                      ja: 'AIアーキテクト面接',
+                      id: 'Wizard Arsitek AI',
+                    })}
+                  </span>
+                </button>
+              )}
+
               {isChapterLocked && (
                 <span className="inline-flex items-center gap-1.5 text-[15px] font-bold text-[var(--theme-danger)] whitespace-nowrap">
                   <Lock size={14} className="shrink-0" />
@@ -491,9 +600,10 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
             </h1>
             {chapter.description && (
               <p className={`text-[var(--theme-ink-secondary)] leading-relaxed ${largeTextMode ? 'text-[18px]' : 'text-[16px]'}`}>
-                {chapter.description}
+                <InlineGlossaryText text={chapter.description} />
               </p>
             )}
+            <ChapterGlossaryBar chapterId={chapter.id} />
           </header>
         </div>
 
@@ -503,7 +613,11 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
             const secKey = `${currentChapter}_${sec.key}`;
             const secValue = formInputs[secKey]?.userRawInput || '';
             const secAttachments = normalizeAttachments(formInputs[secKey]?.attachments);
+            const isSecEmpty = !stripHtmlToPlainText(secValue) && secAttachments.length === 0;
             const isSecRefining = Boolean(refiningBySection[sec.key]);
+            const isQuickGuideOpen = Boolean(quickGuideOpenBySection[sec.key]);
+            const quickQuestions = getSectionQuickGuideQuestions(currentChapter, sec.key, language);
+            const secQuickAnswers = quickAnswersBySection[sec.key] || {};
             const prevSecValue = previousValuesBySection[sec.key] ?? null;
             const secNotification = notificationsBySection[sec.key] ?? null;
             const secError = errorsBySection[sec.key] ?? null;
@@ -537,30 +651,64 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
                       </div>
                       {sec.question && (
                         <p className={`text-[var(--theme-ink-secondary)] pl-9 ${largeTextMode ? 'text-[17px]' : 'text-[15px]'}`}>
-                          {sec.question}
+                          <InlineGlossaryText text={sec.question} />
                         </p>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+                      {isSecEmpty && !isChapterLocked && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setQuickGuideOpenBySection(prev => ({
+                              ...prev,
+                              [sec.key]: !prev[sec.key],
+                            }))
+                          }
+                          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-none text-[15px] font-bold transition-colors whitespace-nowrap border cursor-pointer ${
+                            isQuickGuideOpen
+                              ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                              : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                          }`}
+                        >
+                          <MessageSquarePlus size={15} />
+                          <span>
+                            {pick({
+                              ko: '3문항 가이드',
+                              en: '3-Step Guide',
+                              ja: '3問ガイド',
+                              id: 'Panduan 3 Pertanyaan',
+                            })}
+                          </span>
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => handleInlineRefine(sec)}
                         disabled={isSecRefining || isChapterLocked}
-                        className={`inline-flex items-center justify-center px-5 py-2 rounded-none text-[16px] font-bold transition-colors whitespace-nowrap border ${
+                        className={`inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-none text-[16px] font-bold transition-colors whitespace-nowrap border ${
                           isChapterLocked
                             ? 'text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] cursor-not-allowed'
                             : 'text-[var(--theme-ink-primary)] border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-50 cursor-pointer'
                         }`}
                         title={
                           isChapterLocked
-                            ? pick({ ko: '잠금 상태에서는 AI 정제가 비활성화됩니다', en: 'AI Refine is disabled while locked', ja: 'ロック中はAI精製が無効です', id: 'Penyempurnaan AI dinonaktifkan saat terkunci' })
+                            ? pick({ ko: '잠금 상태에서는 AI가 비활성화됩니다', en: 'AI is disabled while locked', ja: 'ロック中はAIが無効です', id: 'AI dinonaktifkan saat terkunci' })
+                            : isSecEmpty
+                            ? pick({ ko: '다른 챕터 맥락을 바탕으로 빈 섹션 초안 제안받기', en: 'Generate starter draft from cross-chapter context', ja: '他章の文脈から下書きを提案', id: 'Buat draf awal dari konteks bab lain' })
                             : pick({ ko: '에디터 원고와 첨부 문서를 명확한 엔지니어링 명세로 정제', en: 'Refine draft and attached docs into structured engineering spec', ja: 'テキストと添付資料を技術仕様書に精製', id: 'Sempurnakan draf dan dokumen terlampir menjadi spesifikasi teknis' })
                         }
                       >
+                        <Sparkles size={15} />
                         <span>
                           {isSecRefining
-                            ? pick({ ko: '정제 중...', en: 'Refining...', ja: '精製中...', id: 'Menyempurnakan...' })
+                            ? isSecEmpty
+                              ? pick({ ko: '초안 생성 중...', en: 'Drafting...', ja: '生成中...', id: 'Menyusun...' })
+                              : pick({ ko: '정제 중...', en: 'Refining...', ja: '精製中...', id: 'Menyempurnakan...' })
+                            : isSecEmpty
+                            ? pick({ ko: 'AI 초안 제안', en: 'AI Draft', ja: 'AI下書き提案', id: 'Draf AI' })
                             : pick({ ko: 'AI 정제', en: 'AI Refine', ja: 'AI精製', id: 'Sempurnakan AI' })}
                         </span>
                       </button>
@@ -578,6 +726,78 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
                       )}
                     </div>
                   </div>
+
+                  {isSecEmpty && isQuickGuideOpen && !isChapterLocked && (
+                    <div className="p-5 bg-[var(--theme-stage)] border border-[var(--theme-ink-strong)] rounded-none space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[15px] font-extrabold text-[var(--theme-ink-strong)]">
+                          {pick({
+                            ko: '빈칸 채우기 3문항 퀵 가이드 (아는 만큼만 적고 AI 초안 생성)',
+                            en: '3-Question Quick Guide (answer briefly to draft this section)',
+                            ja: '3問クイックガイド（分かる範囲で記入しAI下書きを作成）',
+                            id: 'Panduan Cepat 3 Pertanyaan (jawab singkat untuk membuat draf)',
+                          })}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setQuickGuideOpenBySection(prev => ({ ...prev, [sec.key]: false }))}
+                          className="p-1 text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] cursor-pointer"
+                          aria-label="Close quick guide"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
+
+                      <div className="space-y-3">
+                        {quickQuestions.map((qq) => (
+                          <div key={qq.id} className="space-y-1">
+                            <label className="block text-[14px] font-bold text-[var(--theme-ink-primary)]">
+                              {qq.label}
+                            </label>
+                            <input
+                              type="text"
+                              value={secQuickAnswers[qq.id] || ''}
+                              onChange={(e) =>
+                                setQuickAnswersBySection(prev => ({
+                                  ...prev,
+                                  [sec.key]: {
+                                    ...(prev[sec.key] || {}),
+                                    [qq.id]: e.target.value,
+                                  },
+                                }))
+                              }
+                              placeholder={qq.placeholder}
+                              className="w-full px-3.5 py-2.5 text-[15px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] placeholder-[var(--theme-ink-muted)] outline-none rounded-none"
+                            />
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          disabled={isSecRefining}
+                          onClick={() =>
+                            handleGenerateEmptyDraft(
+                              sec,
+                              quickQuestions.map((qq) => ({
+                                label: qq.label,
+                                answer: secQuickAnswers[qq.id] || '',
+                              }))
+                            )
+                          }
+                          className="px-5 py-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-50 text-[15px] font-bold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <Sparkles size={15} />
+                          <span>
+                            {isSecRefining
+                              ? pick({ ko: 'AI 초안 생성 중...', en: 'Generating...', ja: '生成中...', id: 'Menyusun...' })
+                              : pick({ ko: '답변으로 초안 생성하기', en: 'Generate Draft from Answers', ja: '回答から下書きを生成', id: 'Buat Draf dari Jawaban' })}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {secNotification && (
                     <div className="px-5 py-3.5 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] text-[16px] font-bold flex items-center gap-2.5">

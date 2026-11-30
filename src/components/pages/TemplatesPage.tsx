@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, ArrowRight, Smartphone, Monitor, Zap } from 'lucide-react';
+import { Check, ArrowRight, Smartphone, Monitor, Zap, Loader2, AlertTriangle, SlidersHorizontal } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import {
   getLocalizedTemplates,
   StandardPrdTemplate,
   parseRawIdeaToStandardPlan,
 } from '../../lib/standardTemplates';
+import { synthesizeTemplateFromNotesWithAi } from '../../lib/aiArchitectGuide';
 import {
   EditorialPageLayout,
   EditorialSection,
@@ -23,6 +24,9 @@ export default function TemplatesPage({ onApplyTemplate }: TemplatesPageProps) {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('saas-web-platform');
   const [rawIdeaInput, setRawIdeaInput] = useState<string>('');
   const [parsedPreview, setParsedPreview] = useState<StandardPrdTemplate | null>(null);
+  const [isAnalyzingAi, setIsAnalyzingAi] = useState(false);
+  const [streamChars, setStreamChars] = useState(0);
+  const [aiErrorMsg, setAiErrorMsg] = useState<string | null>(null);
 
   const templates = getLocalizedTemplates(language);
   const currentTemplate =
@@ -33,13 +37,47 @@ export default function TemplatesPage({ onApplyTemplate }: TemplatesPageProps) {
     navigate('/workspace');
   };
 
-  const handleRunSmartParse = () => {
+  const handleRunSmartParse = async () => {
+    if (!rawIdeaInput.trim() || isAnalyzingAi) return;
+    setAiErrorMsg(null);
+    setStreamChars(0);
+    setIsAnalyzingAi(true);
+    try {
+      const aiTemplate = await synthesizeTemplateFromNotesWithAi(
+        rawIdeaInput,
+        language,
+        (chars) => setStreamChars(chars)
+      );
+      setParsedPreview(aiTemplate);
+    } catch (err: any) {
+      setAiErrorMsg(
+        err?.message ||
+          pick({
+            ko: 'AI 사양서 생성에 실패했습니다. 인공지능 엔진 설정을 확인하거나 아래 표준 템플릿 매칭을 이용해 주세요.',
+            en: 'AI blueprint generation failed. Check AI engine settings or use offline standard template matching below.',
+            ja: 'AI仕様書の生成に失敗しました。AI設定をご確認いただくか、標準テンプレートマッチングをご利用ください。',
+            id: 'Pembuatan spesifikasi AI gagal. Periksa pengaturan AI atau gunakan pencocokan templat standar.',
+          })
+      );
+    } finally {
+      setIsAnalyzingAi(false);
+    }
+  };
+
+  const handleRunOfflineFallbackMatch = () => {
     if (!rawIdeaInput.trim()) return;
+    setAiErrorMsg(null);
     setParsedPreview(parseRawIdeaToStandardPlan(rawIdeaInput, language));
   };
 
   const handleApplySmartParse = () => {
     if (!parsedPreview) return;
+    if (parsedPreview.generatedByAi) {
+      onApplyTemplate(parsedPreview);
+      navigate('/workspace');
+      return;
+    }
+
     const defaultProjName = pick({
       ko: '신규 프로젝트',
       en: 'New Project',
@@ -286,10 +324,10 @@ export default function TemplatesPage({ onApplyTemplate }: TemplatesPageProps) {
               </h3>
               <span className="text-[17px] text-[var(--theme-ink-secondary)]">
                 {pick({
-                  ko: '핵심 키워드 기반으로 표준 기획서 규격으로 자동 매핑합니다',
-                  en: 'Automatically maps your keywords to a standard specification blueprint',
-                  ja: '主要キーワードをもとに標準仕様書フォーマットへ自動マッピングします',
-                  id: 'Memetakan otomatis ke struktur spesifikasi standar berdasarkan kata kunci',
+                  ko: 'AI가 메모를 분석해 9개 챕터·화면 구조·도메인 규칙 초안을 맞춤형으로 생성합니다',
+                  en: 'AI analyzes your notes to synthesize a tailored 9-chapter blueprint, screens, and domain rules',
+                  ja: 'AIがメモを分析し、9章構成・画面・ドメインルールをオーダーメイドで生成します',
+                  id: 'AI menganalisis catatan Anda menjadi cetak biru 9 bab, layar, dan aturan domain',
                 })}
               </span>
             </div>
@@ -299,51 +337,151 @@ export default function TemplatesPage({ onApplyTemplate }: TemplatesPageProps) {
               value={rawIdeaInput}
               onChange={(e) => setRawIdeaInput(e.target.value)}
               placeholder={pick({
-                ko: '웹 애플리케이션 요구사항을 자유롭게 입력하세요. (예: 대용량 데이터 시각화 및 실시간 협업 워크스페이스를 위한 엔터프라이즈 모던 웹 SaaS 플랫폼)',
-                en: 'Describe your web app idea freely (e.g., Enterprise SaaS workspace with high-volume data grids and real-time collaboration).',
-                ja: 'Webアプリケーションの要件を自由に入力してください（例：大容量データ可視化とリアルタイム協業のためのSaaSプラットフォーム）。',
-                id: 'Tuliskan kebutuhan aplikasi web Anda secara bebas (cth: Platform SaaS enterprise dengan visualisasi data dan kolaborasi real-time).',
+                ko: '웹/앱 아이디어나 회의 메모를 자유롭게 입력하세요. (예: 동네 반찬가게 주간 식단 정기구독 앱. 고객은 매주 식단을 골라 픽업/배송을 예약하고, 사장님은 당일 조리 수량을 자동 집계하고 싶음)',
+                en: 'Describe your app or service notes freely (e.g., Weekly neighborhood meal subscription with customer pickup scheduling and kitchen batch prep totals).',
+                ja: 'Web/アプリ要件やメモを自由に入力してください。',
+                id: 'Tuliskan catatan ide aplikasi atau layanan Anda secara bebas.',
               })}
               className="w-full p-5 text-[19px] bg-[var(--theme-canvas)] rounded-none border border-[var(--theme-border-strong)] focus:border-[var(--theme-ink-strong)] outline-none leading-[1.8] text-[var(--theme-ink-primary)] placeholder-[var(--theme-ink-muted)]"
             />
 
-            <div className="flex justify-end">
+            {aiErrorMsg && (
+              <div className="p-4 border border-[var(--theme-danger)] bg-[var(--theme-danger-bg)] text-[var(--theme-danger)] text-[15px] space-y-2.5">
+                <div className="flex items-start gap-2.5 font-bold">
+                  <AlertTriangle size={18} className="shrink-0 mt-0.5" />
+                  <span>{aiErrorMsg}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/settings?tab=engine')}
+                    className="inline-flex items-center gap-1.5 text-[14px] font-bold underline cursor-pointer"
+                  >
+                    <SlidersHorizontal size={14} />
+                    <span>
+                      {pick({
+                        ko: '인공지능 엔진 설정으로 이동',
+                        en: 'Configure AI Engine Settings',
+                        ja: 'AIエンジン設定を開く',
+                        id: 'Buka Pengaturan Mesin AI',
+                      })}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRunOfflineFallbackMatch}
+                    className="px-3.5 py-1.5 bg-[var(--theme-canvas)] border border-[var(--theme-border-strong)] text-[var(--theme-ink-strong)] text-[14px] font-bold cursor-pointer hover:border-[var(--theme-ink-strong)]"
+                  >
+                    {pick({
+                      ko: '오프라인 4종 표준 템플릿으로 대신 매칭',
+                      en: 'Match Offline 4-Standard Template Instead',
+                      ja: 'オフライン標準テンプレートで代替マッチング',
+                      id: 'Cocokkan Templat Standar Offline',
+                    })}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={handleRunOfflineFallbackMatch}
+                disabled={!rawIdeaInput.trim() || isAnalyzingAi}
+                className="px-4 py-3 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] disabled:opacity-40 text-[15px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {pick({
+                  ko: 'AI 없이 표준 템플릿 빠른 매칭',
+                  en: 'Quick Offline Standard Match',
+                  ja: 'AIなしで標準テンプレート一致',
+                  id: 'Pencocokan Standar Offline',
+                })}
+              </button>
+
               <button
                 type="button"
                 onClick={handleRunSmartParse}
-                disabled={!rawIdeaInput.trim()}
-                className="px-6 py-3.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] disabled:opacity-40 text-[18px] font-bold transition-colors cursor-pointer flex items-center gap-2"
+                disabled={!rawIdeaInput.trim() || isAnalyzingAi}
+                className="px-6 py-3.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] disabled:opacity-40 text-[18px] font-bold transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap"
               >
-                <Zap size={17} />
+                {isAnalyzingAi ? <Loader2 size={17} className="animate-spin" /> : <Zap size={17} />}
                 <span>
-                  {pick({
-                    ko: '표준 기획서 분석 실행',
-                    en: 'Analyze & Map to Standard Spec',
-                    ja: '標準仕様書分析を実行',
-                    id: 'Jalankan Analisis Spesifikasi',
-                  })}
+                  {isAnalyzingAi
+                    ? pick({
+                        ko: `AI 사양서 생성 중... (${streamChars.toLocaleString()}자)`,
+                        en: `Generating Spec... (${streamChars.toLocaleString()} chars)`,
+                        ja: `AI仕様書を生成中... (${streamChars.toLocaleString()}文字)`,
+                        id: `Menyusun Spesifikasi... (${streamChars.toLocaleString()} karakter)`,
+                      })
+                    : pick({
+                        ko: 'AI 맞춤 사양서 생성',
+                        en: 'Generate Custom AI Spec',
+                        ja: 'AIカスタム仕様書を生成',
+                        id: 'Buat Spesifikasi Kustom AI',
+                      })}
                 </span>
               </button>
             </div>
           </div>
 
           {parsedPreview && (
-            <div className="bg-[var(--theme-elevated)] p-8 border-2 border-[var(--theme-ink-strong)] space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="bg-[var(--theme-elevated)] p-8 border-2 border-[var(--theme-ink-strong)] space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[16px] font-bold text-[var(--theme-ink-secondary)] uppercase tracking-wider">
-                  {pick({
-                    ko: '추천 표준 템플릿 매핑 결과',
-                    en: 'Recommended Template Match',
-                    ja: '推奨標準テンプレート一致結果',
-                    id: 'Hasil Pencocokan Templat Standar',
-                  })}
+                  {parsedPreview.generatedByAi
+                    ? pick({
+                        ko: 'AI 맞춤 구조화 결과',
+                        en: 'AI-Synthesized Specification',
+                        ja: 'AIオーダーメイド構造化結果',
+                        id: 'Hasil Spesifikasi Kustom AI',
+                      })
+                    : pick({
+                        ko: '표준 템플릿 매칭 결과 (오프라인)',
+                        en: 'Standard Template Match (Offline)',
+                        ja: '標準テンプレート一致結果（オフライン）',
+                        id: 'Hasil Pencocokan Templat Standar (Offline)',
+                      })}
                 </span>
-                <span className="px-3.5 py-1 bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] text-[16px] font-bold">
+                <span className="px-3.5 py-1 bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] text-[15px] font-bold">
                   {parsedPreview.badge}
                 </span>
               </div>
               <h3 className="text-[24px] font-extrabold text-[var(--theme-ink-strong)]">{parsedPreview.name}</h3>
-              <p className="text-[19px] text-[var(--theme-ink-body)] leading-[1.8]">{parsedPreview.description}</p>
+              <p className="text-[18px] text-[var(--theme-ink-body)] leading-[1.8]">{parsedPreview.description}</p>
+
+              {parsedPreview.screens && parsedPreview.screens.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  {parsedPreview.screens.map((sc, idx) => (
+                    <div key={idx} className="p-3.5 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-[15px]">
+                        <span className="font-bold text-[var(--theme-ink-strong)] truncate">{sc.name}</span>
+                        <span className="font-mono text-[13px] text-[var(--theme-ink-muted)] shrink-0">{sc.route}</span>
+                      </div>
+                      <p className="text-[14px] text-[var(--theme-ink-secondary)] line-clamp-2">{sc.purpose}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {parsedPreview.businessRules && parsedPreview.businessRules.length > 0 && (
+                <div className="p-4 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] space-y-2 text-[14px]">
+                  <div className="font-bold text-[var(--theme-ink-strong)]">
+                    {pick({
+                      ko: `자동 도출된 도메인 규칙 (${parsedPreview.businessRules.length}건)`,
+                      en: `Synthesized Domain Rules (${parsedPreview.businessRules.length})`,
+                      ja: `自動抽出ドメインルール (${parsedPreview.businessRules.length}件)`,
+                      id: `Aturan Domain Terstruktur (${parsedPreview.businessRules.length})`,
+                    })}
+                  </div>
+                  {parsedPreview.businessRules.slice(0, 3).map((r, i) => (
+                    <div key={i} className="text-[var(--theme-ink-primary)]">
+                      <span className="font-mono font-bold text-[var(--theme-ink-muted)] mr-1.5">WHEN</span>
+                      {r.when} → <span className="font-semibold">{r.then}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="pt-4 flex justify-end">
                 <button
                   type="button"

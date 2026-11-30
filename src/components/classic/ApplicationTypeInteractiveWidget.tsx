@@ -19,6 +19,7 @@ import {
   AppPlatformProfile,
 } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { TermBadge } from '../guide/TermBadge';
 
 interface ApplicationTypeInteractiveWidgetProps {
   plan: SitePlan;
@@ -541,6 +542,7 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
                 id: 'Dukungan PWA & Kemampuan Offline',
               })}
             </span>
+            <TermBadge termId="PWA" />
           </h3>
           {currentProfile.formType === 'mobile_native' && (
             <span className="text-[13px] font-bold text-[var(--theme-ink-muted)]">

@@ -6,6 +6,9 @@ import { LocalUser } from '../../lib/localAuth';
 import { WritingCanvas } from '../classic/WritingCanvas';
 import { SpecPreviewPanel } from '../preview/SpecPreviewPanel';
 import { WorkspaceDropZoneOverlay } from '../classic/WorkspaceDropZoneOverlay';
+import { AiInterviewModal } from '../classic/AiInterviewModal';
+import { SynthesizedBlueprintResult } from '../../lib/aiArchitectGuide';
+import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
 import Navbar from '../classic/layout/Navbar';
 import { useLanguage } from '../../contexts/LanguageContext';
 
@@ -32,6 +35,7 @@ export interface WorkspaceViewProps {
   currentUser: LocalUser | null;
   cachedPrototype?: CachedPrototypeArtifact | null;
   onSavePrototypeArtifact?: (artifact: CachedPrototypeArtifact | null) => void;
+  onApplyAiBlueprint?: (result: SynthesizedBlueprintResult) => void;
 }
 
 export default function WorkspaceView({
@@ -53,10 +57,26 @@ export default function WorkspaceView({
   schedulePersistence,
   cachedPrototype,
   onSavePrototypeArtifact,
+  onApplyAiBlueprint,
 }: WorkspaceViewProps) {
   const { pick } = useLanguage();
   const [mobilePane, setMobilePane] = useState<'editor' | 'preview'>('editor');
+  const [isAiArchitectOpen, setIsAiArchitectOpen] = useState(false);
   const splitContainerRef = useRef<HTMLDivElement>(null);
+
+  const initialInterviewIdea = React.useMemo(() => {
+    const rawName = stripHtmlToPlainText(formInputs?.['1_project_name']?.userRawInput || '');
+    const defaultTitles = new Set([
+      '모던 웹 서비스 기획서',
+      'Modern Web Service Spec',
+      'モダンWebサービス企画書',
+      'Spesifikasi Layanan Web Modern',
+    ]);
+    if (rawName && !defaultTitles.has(rawName)) {
+      return rawName;
+    }
+    return '';
+  }, [formInputs]);
 
   const [splitPercent, setSplitPercent] = useState<number>(() => {
     const saved = localStorage.getItem('goguma_split_percent');
@@ -154,6 +174,7 @@ export default function WorkspaceView({
               updatedChapters={updatedChapters}
               onToggleChapterLock={handleToggleChapterLock}
               cachedPrototypeHtml={cachedPrototype?.html}
+              onOpenAiArchitect={() => setIsAiArchitectOpen(true)}
             />
           </div>
 
@@ -211,6 +232,7 @@ export default function WorkspaceView({
               updatedChapters={updatedChapters}
               cachedPrototype={cachedPrototype}
               onSavePrototypeArtifact={onSavePrototypeArtifact}
+              onOpenAiArchitect={() => setIsAiArchitectOpen(true)}
             />
           </div>
         </div>
@@ -220,6 +242,16 @@ export default function WorkspaceView({
         onProjectLoaded={(loadedPlan) => {
           setPlan(loadedPlan);
           schedulePersistence();
+        }}
+      />
+
+      <AiInterviewModal
+        isOpen={isAiArchitectOpen}
+        onClose={() => setIsAiArchitectOpen(false)}
+        initialIdea={initialInterviewIdea}
+        lockedChapters={project.lockedChapters}
+        onApplyBlueprint={(result) => {
+          onApplyAiBlueprint?.(result);
         }}
       />
     </div>

@@ -93,6 +93,8 @@ export type ApplicationFormType =
   | 'desktop_app'
   | 'multi_platform';
 
+export type AppFormType = ApplicationFormType;
+
 export type PwaSupportMode = 'none' | 'installable' | 'offline_first';
 
 export type TargetDeviceType = 'desktop' | 'mobile' | 'tablet' | 'push_notifications';

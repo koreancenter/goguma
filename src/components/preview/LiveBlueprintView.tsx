@@ -34,6 +34,7 @@ export interface LiveBlueprintViewProps {
   onSelectSection?: (sectionKey: string) => void;
   onOpenPrototypeTab?: () => void;
   onOpenSitemapTab?: () => void;
+  onOpenAiArchitect?: () => void;
   hasCachedPrototype?: boolean;
 }
 
@@ -46,6 +47,7 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
   onSelectSection,
   onOpenPrototypeTab,
   onOpenSitemapTab,
+  onOpenAiArchitect,
   hasCachedPrototype = false,
 }) => {
   const { pick } = useLanguage();
@@ -261,18 +263,32 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenPrototypeTab}
-            className="px-3.5 py-2 rounded-[2px] bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Play size={12} />
-            <span>
-              {hasCachedPrototype
-                ? pick({ ko: 'AI 도메인 시뮬레이션 보기', en: 'Open AI Simulation', ja: 'AIシミュレーションを見る', id: 'Lihat Simulasi AI' })
-                : pick({ ko: 'AI 도메인 프로토타입 생성', en: 'Generate AI Prototype', ja: 'AIプロトタイプ生成', id: 'Buat Prototipe AI' })}
-            </span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenAiArchitect && (
+              <button
+                type="button"
+                onClick={onOpenAiArchitect}
+                className="px-3.5 py-2 rounded-[2px] border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-stage)] text-[var(--theme-ink-strong)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Sparkles size={12} />
+                <span>
+                  {pick({ ko: 'AI 아키텍트 인터뷰', en: 'AI Architect Interview', ja: 'AIインタビュー', id: 'Wawancara AI' })}
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenPrototypeTab}
+              className="px-3.5 py-2 rounded-[2px] bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Play size={12} />
+              <span>
+                {hasCachedPrototype
+                  ? pick({ ko: 'AI 도메인 시뮬레이션 보기', en: 'Open AI Simulation', ja: 'AIシミュレーションを見る', id: 'Lihat Simulasi AI' })
+                  : pick({ ko: 'AI 도메인 프로토타입 생성', en: 'Generate AI Prototype', ja: 'AIプロトタイプ生成', id: 'Buat Prototipe AI' })}
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* 01 · Service Identity, Platform & Design Direction */}

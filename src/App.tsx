@@ -7,6 +7,8 @@ import { INITIAL_SITE_PLAN } from './lib/initialPlan';
 import { GOGUMA_CHAPTERS } from './lib/chapterData';
 import { normalizeBusinessRules, hasMeaningfulRuleContent } from './lib/businessRulesSerializer';
 import { normalizeAttachments, stripHtmlToPlainText } from './lib/documentAttachmentParser';
+import { SynthesizedBlueprintResult } from './lib/aiArchitectGuide';
+import { generateLocalSlug } from './lib/slugify';
 import { db, doc, setDoc, getDoc } from './lib/localDb';
 import { auth, LocalUser } from './lib/localAuth';
 
@@ -646,10 +648,12 @@ export default function App() {
 
   const handleApplyPrdTemplate = useCallback((template: any) => {
     const newName = template.plan?.metadata?.projectName || template.name;
+    const locked = projectRef.current.lockedChapters || [];
+
     setProject(prev => ({
       ...prev,
       name: newName,
-      slug: template.id,
+      slug: template.id || generateLocalSlug(newName) || prev.slug,
       updatedAt: new Date().toISOString(),
     }));
 
@@ -657,18 +661,23 @@ export default function App() {
       ...prev,
       metadata: {
         ...prev.metadata,
-        ...template.plan.metadata,
+        ...template.plan?.metadata,
         projectName: newName,
         title: newName,
+        ...(template.plan?.metadata?.appProfile
+          ? { appProfile: template.plan.metadata.appProfile }
+          : {}),
       },
       design: {
         ...prev.design,
-        ...template.plan.design,
+        ...template.plan?.design,
       },
-      navigation: {
-        ...prev.navigation,
-        ...template.plan.navigation,
-      },
+      navigation: locked.includes(6)
+        ? prev.navigation
+        : {
+            ...prev.navigation,
+            ...template.plan?.navigation,
+          },
     }));
 
     if (template.formInputs) {
@@ -688,22 +697,153 @@ export default function App() {
         if (canonicalMatch) {
           const chapterId = Number(canonicalMatch[1]);
           const sectionKey = canonicalMatch[2];
-          handleInputChange(chapterId, sectionKey, val);
+          if (!locked.includes(chapterId)) {
+            handleInputChange(chapterId, sectionKey, val);
+          }
           return;
         }
         const mapped = legacyKeyMap[rawKey];
         if (mapped) {
-          handleInputChange(mapped[0], mapped[1], val);
+          if (!locked.includes(mapped[0])) {
+            handleInputChange(mapped[0], mapped[1], val);
+          }
           return;
         }
         // Fallback: locate matching sectionKey in GOGUMA_CHAPTERS
         const matchedChapter = GOGUMA_CHAPTERS.find(c => c.sections.some(s => s.key === rawKey));
-        handleInputChange(matchedChapter ? matchedChapter.id : 1, rawKey, val);
+        const targetChapterId = matchedChapter ? matchedChapter.id : 1;
+        if (!locked.includes(targetChapterId)) {
+          handleInputChange(targetChapterId, rawKey, val);
+        }
       });
     }
 
+    if (
+      Array.isArray(template.businessRules) &&
+      template.businessRules.length > 0 &&
+      !locked.includes(4)
+    ) {
+      const convertedRules: DomainBusinessRule[] = template.businessRules.map(
+        (r: { when: string; then: string; exception?: string }, idx: number) => ({
+          id: `rule_tpl_${Date.now()}_${idx}`,
+          when: String(r.when || ''),
+          then: String(r.then || ''),
+          exception: String(r.exception || ''),
+          isLocked: false,
+        })
+      );
+      handleBusinessRulesChange(4, 'business_rules', convertedRules);
+    }
+
+    // Clear stale compiled prototype HTML from previous project spec
+    handleSavePrototypeArtifact(null);
     schedulePersistence();
-  }, [handleInputChange, schedulePersistence]);
+  }, [handleInputChange, handleBusinessRulesChange, handleSavePrototypeArtifact, schedulePersistence]);
+
+  const handleApplyAiBlueprint = useCallback((result: SynthesizedBlueprintResult) => {
+    const locked = projectRef.current.lockedChapters || [];
+    const nextSlug = generateLocalSlug(result.projectName) || 'ai-service-blueprint';
+
+    setProject(prev => ({
+      ...prev,
+      name: result.projectName,
+      slug: nextSlug,
+      updatedAt: new Date().toISOString(),
+    }));
+
+    setPlan(prev => {
+      const nextPages =
+        !locked.includes(6) && Array.isArray(result.pageStructure) && result.pageStructure.length > 0
+          ? result.pageStructure.map((p, idx) => {
+              const routePath = p.route.startsWith('/') ? p.route : `/${p.route}`;
+              const pageSlug = generateLocalSlug(p.name) || routePath.replace(/\//g, '') || `page-${idx + 1}`;
+              return {
+                id: `page_ai_${idx + 1}`,
+                name: p.name,
+                slug: pageSlug,
+                route: routePath,
+                depth: routePath === '/' ? 0 : 1,
+                purpose: p.purpose,
+                script: p.purpose,
+              };
+            })
+          : prev.navigation.pageStructure;
+
+      return {
+        ...prev,
+        metadata: {
+          ...prev.metadata,
+          projectName: result.projectName,
+          title: result.projectName,
+          slogan: result.slogan || prev.metadata.slogan,
+          description: result.description || prev.metadata.description,
+          platform: result.platform,
+          appProfile: {
+            formType: result.formType,
+            pwaSupport:
+              result.formType === 'web_pwa'
+                ? 'installable'
+                : prev.metadata?.appProfile?.pwaSupport || 'none',
+            targetDevices:
+              result.platform === 'APP'
+                ? ['mobile', 'tablet']
+                : ['desktop', 'mobile'],
+            distributionChannel:
+              result.platform === 'APP'
+                ? 'app_store'
+                : result.formType === 'desktop_app'
+                ? 'desktop_binary'
+                : 'web_url',
+          },
+          projectOverview: {
+            ...prev.metadata.projectOverview,
+            purpose: result.description || prev.metadata.projectOverview.purpose,
+            target: result.targetAudience || prev.metadata.projectOverview.target,
+            targetAudience: result.targetAudience || prev.metadata.projectOverview.targetAudience,
+          },
+        },
+        navigation: {
+          ...prev.navigation,
+          pageStructure: nextPages,
+          menus:
+            !locked.includes(6) && nextPages.length > 0
+              ? nextPages.slice(0, 6).map(p => p.name)
+              : prev.navigation.menus,
+        },
+      };
+    });
+
+    if (result.sections) {
+      Object.entries(result.sections).forEach(([rawKey, val]) => {
+        if (typeof val !== 'string' || !val.trim()) return;
+        const match = rawKey.match(/^(\d+)_(.+)$/);
+        if (!match) return;
+        const chapterId = Number(match[1]);
+        const sectionKey = match[2];
+        if (!locked.includes(chapterId)) {
+          handleInputChange(chapterId, sectionKey, val);
+        }
+      });
+    }
+
+    if (
+      Array.isArray(result.businessRules) &&
+      result.businessRules.length > 0 &&
+      !locked.includes(4)
+    ) {
+      const convertedRules: DomainBusinessRule[] = result.businessRules.map((r, idx) => ({
+        id: `rule_ai_${Date.now()}_${idx}`,
+        when: String(r.when || ''),
+        then: String(r.then || ''),
+        exception: String(r.exception || ''),
+        isLocked: false,
+      }));
+      handleBusinessRulesChange(4, 'business_rules', convertedRules);
+    }
+
+    handleSavePrototypeArtifact(null);
+    schedulePersistence();
+  }, [handleInputChange, handleBusinessRulesChange, handleSavePrototypeArtifact, schedulePersistence]);
 
   const handleUpdateProjectName = useCallback((newName: string) => {
     setProject(prev => ({ ...prev, name: newName }));
@@ -762,6 +902,7 @@ export default function App() {
                   currentUser={currentUser}
                   cachedPrototype={cachedPrototype}
                   onSavePrototypeArtifact={handleSavePrototypeArtifact}
+                  onApplyAiBlueprint={handleApplyAiBlueprint}
                 />
               </ProtectedRoute>
             } 
