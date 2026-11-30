@@ -35,7 +35,14 @@ import {
 import { GOGUMA_CHAPTERS } from '../../lib/chapterData';
 import { getDocImpactStatus } from '../../lib/specImpact';
 import { stripHtmlToPlainText, extractProjectTitleFromInput } from '../../lib/documentAttachmentParser';
-import { parseDataColumnsInput, translateColumnsToSchema } from '../../lib/schemaTranslator';
+import {
+  parseDataColumnsInput,
+  translateColumnsToSchema,
+  resolveMultiEntitySchemas,
+  compileMultiEntityTypeScript,
+  compileMultiEntitySqlDdl,
+  compileMultiEntityRestApi,
+} from '../../lib/schemaTranslator';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import VisualSitemap from './VisualSitemap';
@@ -307,15 +314,27 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
     }
   };
 
-  // 4. Dynamic Dev Hub Code Synthesizers for Web/App Architecture (using SSOT schemaTranslator, zero fake fallback)
+  // 4. Dynamic Dev Hub Code Synthesizers for Web/App Architecture (Multi-Entity SSOT, zero fake fallback)
+  const resolvedEntities = useMemo(
+    () =>
+      resolveMultiEntitySchemas(plan, formInputs?.['4_data_columns']?.userRawInput || '', {
+        reservedCamelKeys: ['id', 'status', 'createdAt', 'updatedAt'],
+        reservedSnakeKeys: ['id', 'status', 'created_at', 'updated_at'],
+      }),
+    [plan, formInputs]
+  );
+
   const parsedSchemaFields = useMemo(() => {
+    if (resolvedEntities.length > 0) {
+      return resolvedEntities.flatMap((ent) => ent.fields);
+    }
     const rawFields = parseDataColumnsInput(formInputs?.['4_data_columns']?.userRawInput || '');
     if (rawFields.length === 0) return [];
     return translateColumnsToSchema(rawFields, {
       reservedCamelKeys: ['id', 'status', 'createdAt', 'updatedAt'],
       reservedSnakeKeys: ['id', 'status', 'created_at', 'updated_at'],
     });
-  }, [formInputs]);
+  }, [resolvedEntities, formInputs]);
 
   const domainContext = useMemo(() => {
     const projectName =
@@ -371,14 +390,16 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
     }
 
     const domainCorpus = `${projectName} ${pages.map(p => `${p.name} ${p.route || ''}`).join(' ')} ${parsedSchemaFields.map(f => f.label).join(' ')}`.toLowerCase();
-    let resourceSlug = 'items';
-    if (domainCorpus.includes('예약') || domainCorpus.includes('booking') || domainCorpus.includes('reservation')) resourceSlug = 'bookings';
-    else if (domainCorpus.includes('주문') || domainCorpus.includes('order')) resourceSlug = 'orders';
-    else if (domainCorpus.includes('고객') || domainCorpus.includes('회원') || domainCorpus.includes('customer') || domainCorpus.includes('crm')) resourceSlug = 'customers';
-    else if (domainCorpus.includes('일정') || domainCorpus.includes('스케줄') || domainCorpus.includes('schedule')) resourceSlug = 'schedules';
-    else if (domainCorpus.includes('상담') || domainCorpus.includes('문의') || domainCorpus.includes('ticket')) resourceSlug = 'tickets';
-    else if (domainCorpus.includes('재고') || domainCorpus.includes('상품') || domainCorpus.includes('inventory')) resourceSlug = 'inventories';
-    else if (domainCorpus.includes('정산') || domainCorpus.includes('결제') || domainCorpus.includes('invoice')) resourceSlug = 'invoices';
+    let resourceSlug = resolvedEntities[0]?.tableName || 'items';
+    if (!resolvedEntities[0]?.tableName) {
+      if (domainCorpus.includes('예약') || domainCorpus.includes('booking') || domainCorpus.includes('reservation')) resourceSlug = 'bookings';
+      else if (domainCorpus.includes('주문') || domainCorpus.includes('order')) resourceSlug = 'orders';
+      else if (domainCorpus.includes('고객') || domainCorpus.includes('회원') || domainCorpus.includes('customer') || domainCorpus.includes('crm')) resourceSlug = 'customers';
+      else if (domainCorpus.includes('일정') || domainCorpus.includes('스케줄') || domainCorpus.includes('schedule')) resourceSlug = 'schedules';
+      else if (domainCorpus.includes('상담') || domainCorpus.includes('문의') || domainCorpus.includes('ticket')) resourceSlug = 'tickets';
+      else if (domainCorpus.includes('재고') || domainCorpus.includes('상품') || domainCorpus.includes('inventory')) resourceSlug = 'inventories';
+      else if (domainCorpus.includes('정산') || domainCorpus.includes('결제') || domainCorpus.includes('invoice')) resourceSlug = 'invoices';
+    }
 
     return {
       projectName,
@@ -393,94 +414,32 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
       resourceSlug,
       pages,
     };
-  }, [plan, formInputs, parsedSchemaFields]);
+  }, [plan, formInputs, parsedSchemaFields, resolvedEntities]);
 
   const generatedTypeScript = useMemo(() => {
-    const {
-      projectName,
-      formType,
-      pwaSupport,
-      stackSummary,
-      securitySummary,
-      milestoneLines,
-      collectedRules,
-      pages,
-    } = domainContext;
-
-    const escJs = (value: string) =>
-      value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ');
-
-    const milestoneSection = milestoneLines.length > 0
-      ? `\nexport const ROADMAP_MILESTONES: readonly string[] = [\n${milestoneLines.map(m => `  '${escJs(m)}',`).join('\n')}\n];\n`
-      : '';
-
-    return `/**
- * @file ${projectName} - Core Domain Types & Zod Runtime Schema
- * @platform ${formType}${pwaSupport !== 'none' ? ` (${pwaSupport})` : ''}
- * @stack ${stackSummary}
- * @security ${securitySummary}
- * @domainRules ${collectedRules.length} active constraint(s)
- */
-import { z } from 'zod';
-
-export type EntityStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'ARCHIVED';
-
-export const MainRecordSchema = z.object({
-  id: z.string().uuid(),
-${parsedSchemaFields.length > 0 ? parsedSchemaFields.map(({ label, camelCase, zodType }) => `  ${camelCase}: ${zodType}, // ${label}`).join('\n') : '  // 04 [데이터 항목]에 필드를 입력하면 도메인 스키마가 자동 생성됩니다.'}
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
-
-export type MainRecord = z.infer<typeof MainRecordSchema>;
-
-export interface AppNavigationRoute {
-  name: string;
-  path: string;
-  purpose: string;
-}
-
-export const APP_ROUTES: AppNavigationRoute[] = [
-${pages.map(p => `  { name: '${escJs(p.name)}', path: '${escJs(p.route || p.slug || '/')}', purpose: '${escJs(stripHtmlToPlainText(p.purpose || p.script || ''))}' },`).join('\n')}
-];${milestoneSection}`;
-  }, [domainContext, parsedSchemaFields]);
+    return compileMultiEntityTypeScript(resolvedEntities, {
+      projectName: domainContext.projectName,
+      formType: domainContext.formType,
+      pwaSupport: domainContext.pwaSupport,
+      stackSummary: domainContext.stackSummary,
+      securitySummary: domainContext.securitySummary,
+      domainRuleCount: domainContext.collectedRules.length,
+      isLocalFirst: domainContext.isLocalFirst,
+      pages: domainContext.pages,
+      milestoneLines: domainContext.milestoneLines,
+    });
+  }, [domainContext, resolvedEntities]);
 
   const generatedSqlDdl = useMemo(() => {
-    const {
-      projectName,
-      formType,
-      isLocalFirst,
-      stackSummary,
-      securitySummary,
-      resourceSlug,
-      collectedRules,
-    } = domainContext;
-    const tableName = resourceSlug;
-    const engineLabel = isLocalFirst
-      ? 'SQLite / IndexedDB Sync Store / PostgreSQL'
-      : 'PostgreSQL / SQLite / D1';
-
-    return `-- ============================================================================
--- ${projectName} Schema DDL (${engineLabel})
--- Platform: ${formType} · Stack: ${stackSummary}
--- Security: ${securitySummary} · Domain Rules: ${collectedRules.length}
--- ============================================================================
-
-CREATE TABLE IF NOT EXISTS ${tableName} (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-${parsedSchemaFields.length > 0 ? parsedSchemaFields.map(({ label, snakeCase, sqlType }) => `  ${snakeCase} ${sqlType}, -- ${label}`).join('\n') : '  -- (04 데이터 항목 미정의)'}
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Query Indexes
-CREATE INDEX IF NOT EXISTS idx_${tableName}_created_at ON ${tableName}(created_at DESC);
-
--- Access Control Policy (${isLocalFirst ? 'Local-First Ownership + Optional Sync' : 'Authenticated RBAC Policy'})
-ALTER TABLE ${tableName} ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authorized role access" ON ${tableName}
-  FOR ALL USING (auth.role() = 'authenticated');`;
-  }, [domainContext, parsedSchemaFields]);
+    return compileMultiEntitySqlDdl(resolvedEntities, {
+      projectName: domainContext.projectName,
+      formType: domainContext.formType,
+      stackSummary: domainContext.stackSummary,
+      securitySummary: domainContext.securitySummary,
+      domainRuleCount: domainContext.collectedRules.length,
+      isLocalFirst: domainContext.isLocalFirst,
+    });
+  }, [domainContext, resolvedEntities]);
 
   const generatedApiRoutes = useMemo(() => {
     const {
@@ -500,77 +459,13 @@ CREATE POLICY "Allow authorized role access" ON ${tableName}
         })
       : 'Bearer Session / JWT';
 
-    const fieldPreview = parsedSchemaFields
-      .slice(0, 3)
-      .map(f => f.label)
-      .join(', ');
-
-    const ruleSuffix = collectedRules.length > 0
-      ? ` · 규칙 ${collectedRules.length}건 검증`
-      : '';
-
-    const coreRoutes = [
-      {
-        method: 'GET',
-        path: `/api/v1/${resourceSlug}`,
-        summary: pick({
-          ko: `${projectName} 목록 조회 (${fieldPreview || '전체 필드'} · 상태 필터링 및 검색)`,
-          en: `List ${resourceSlug} (${fieldPreview || 'all fields'}, filtering & search)`,
-          ja: `${projectName} 一覧取得（状態絞り込み・検索）`,
-          id: `Ambil daftar ${resourceSlug} (filter status & pencarian)`,
-        }),
-        auth: authMode,
-        status: '200 OK',
-      },
-      {
-        method: 'POST',
-        path: `/api/v1/${resourceSlug}`,
-        summary: pick({
-          ko: `신규 항목 생성 (${fieldPreview || '필수 스키마'} Zod 검증${ruleSuffix})`,
-          en: `Create ${resourceSlug} record (Zod schema validation${collectedRules.length > 0 ? ` · ${collectedRules.length} rules` : ''})`,
-          ja: `新規レコード作成（Zod スキーマ検証）`,
-          id: `Buat entitas ${resourceSlug} baru (validasi Zod)`,
-        }),
-        auth: authMode,
-        status: '201 Created',
-      },
-      {
-        method: 'GET',
-        path: `/api/v1/${resourceSlug}/:id`,
-        summary: pick({
-          ko: '단일 항목 상세 조회 및 연관 이력 확인',
-          en: 'Fetch single item detail and history',
-          ja: '単一レコード詳細および履歴取得',
-          id: 'Ambil detail item tunggal dan riwayatnya',
-        }),
-        auth: authMode,
-        status: '200 OK',
-      },
-      {
-        method: 'PATCH',
-        path: `/api/v1/${resourceSlug}/:id`,
-        summary: pick({
-          ko: `도메인 상태 업데이트 및 비즈니스 규칙 검증${ruleSuffix}`,
-          en: 'Update domain state & validate business rules',
-          ja: 'ドメイン状態更新およびビジネスルール検証',
-          id: 'Perbarui status domain & validasi aturan bisnis',
-        }),
-        auth: authMode,
-        status: '200 OK',
-      },
-      {
-        method: 'DELETE',
-        path: `/api/v1/${resourceSlug}/:id`,
-        summary: pick({
-          ko: '항목 삭제 및 관리자 권한 감사 기록 (RBAC)',
-          en: 'Soft delete item with RBAC audit log',
-          ja: '論理削除および管理者監査ログ記録 (RBAC)',
-          id: 'Hapus lunak dengan log audit RBAC',
-        }),
-        auth: authMode,
-        status: '204 No Content',
-      },
-    ];
+    const entityRoutes = compileMultiEntityRestApi(resolvedEntities, {
+      projectName,
+      isLocalFirst,
+      authMode,
+      ruleCount: collectedRules.length,
+      pages,
+    });
 
     const screenDerivedRoutes = pages
       .filter(p => p.route && p.route !== '/' && !p.route.includes(resourceSlug))
@@ -578,7 +473,7 @@ CREATE POLICY "Allow authorized role access" ON ${tableName}
       .map(p => {
         const cleanRoute = p.route?.startsWith('/') ? p.route : `/${p.route}`;
         return {
-          method: 'GET',
+          method: 'GET' as const,
           path: `/api/v1${cleanRoute}`,
           summary: `${p.name} — ${stripHtmlToPlainText(p.purpose || p.script || '') || '화면 데이터 조회'}`,
           auth: authMode,
@@ -587,22 +482,10 @@ CREATE POLICY "Allow authorized role access" ON ${tableName}
       });
 
     return [
-      ...coreRoutes,
+      ...entityRoutes,
       ...screenDerivedRoutes,
-      {
-        method: 'GET',
-        path: `/api/v1/${resourceSlug}/summary`,
-        summary: pick({
-          ko: `${projectName} 상태별 집계 및 핵심 KPI 요약`,
-          en: `${projectName} status aggregation & KPI summary`,
-          ja: `${projectName} 状態別集計・KPI サマリー`,
-          id: `Ringkasan agregasi status & KPI ${projectName}`,
-        }),
-        auth: authMode,
-        status: '200 OK',
-      },
     ];
-  }, [domainContext, parsedSchemaFields, language]);
+  }, [domainContext, resolvedEntities, pick]);
 
   const handleCopyDevHubCode = async (content: string, key: string) => {
     try {

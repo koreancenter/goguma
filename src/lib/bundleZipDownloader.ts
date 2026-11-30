@@ -33,10 +33,11 @@ export async function buildBlueprintZip(
   zip.file('prototype.html', bundle.prototypeHtml);
   zip.file('README.md', bundle.readmeMd);
 
-  // 2. Add AI agent configuration files
+  // 2. Add AI agent configuration files & environment variable template
   zip.file('.cursorrules', bundle.cursorrules);
   zip.file('.clinerules', bundle.clinerules);
   zip.file('CLAUDE.md', bundle.claudeMd);
+  zip.file('.env.example', bundle.envExample);
 
   // 3. Create docs/ folder and add all 11 specification files without breaking existing filenames
   const specDocs = docsList.filter(doc => doc.docNumber >= 1 && doc.docNumber <= 11);
@@ -57,7 +58,7 @@ export async function buildBlueprintZip(
   return {
     zipBlob,
     filename,
-    fileCount: specDocs.length + 6, // 11 docs + 00_EXECUTION_PLAYBOOK.md + prototype.html + README.md + .cursorrules + .clinerules + CLAUDE.md
+    fileCount: specDocs.length + 7, // 11 docs + 00_EXECUTION_PLAYBOOK.md + prototype.html + README.md + .cursorrules + .clinerules + CLAUDE.md + .env.example
   };
 }
 

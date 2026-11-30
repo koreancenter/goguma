@@ -39,6 +39,8 @@ export interface WritingCanvasProps {
   onBusinessRulesChange?: (chapterId: number, sectionKey: string, rules: DomainBusinessRule[]) => void;
   onAttachmentsChange?: (chapterId: number, sectionKey: string, attachments: SectionAttachment[]) => void;
   onNavigateSection: (direction: 'prev' | 'next') => void;
+  onSelectChapter?: (chapterId: number) => void;
+  onSelectSection?: (sectionKey: string) => void;
   plan: SitePlan;
   setPlan: (plan: SitePlan) => void;
   saveStatus: 'idle' | 'saving' | 'saved';
@@ -59,6 +61,8 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
   onBusinessRulesChange,
   onAttachmentsChange,
   onNavigateSection,
+  onSelectChapter,
+  onSelectSection,
   plan,
   setPlan,
   largeTextMode = false,
@@ -508,6 +512,9 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
             lockedChapters={lockedChapters}
             updatedChapters={updatedChapters}
             cachedPrototypeHtml={cachedPrototypeHtml}
+            onSelectChapter={onSelectChapter}
+            onSelectSection={onSelectSection}
+            onBusinessRulesChange={onBusinessRulesChange}
           />
         </div>
       </section>

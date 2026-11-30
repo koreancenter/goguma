@@ -166,11 +166,34 @@ export interface DeploymentProfile {
   };
 }
 
+export type EntityRelationType = '1:N' | '1:1' | 'N:M';
+
+export interface EntityRelation {
+  id: string;
+  targetEntityId: string;
+  targetEntityName: string;
+  type: EntityRelationType;
+  foreignKey?: string;
+  description?: string;
+}
+
+export interface DomainEntitySpec {
+  id: string;
+  name: string;
+  tableName: string;
+  description?: string;
+  fieldsRaw: string;
+  relations: EntityRelation[];
+}
+
 export interface SitePlan {
   metadata: MetadataConfig;
   design: DesignConfig;
   navigation: NavigationConfig;
   deploymentProfile?: DeploymentProfile;
+  dataModel?: {
+    entities: DomainEntitySpec[];
+  };
   features?: {
     list: {
       id: string;
@@ -191,6 +214,7 @@ export interface SitePlan {
 
 export function normalizePlan(p: any): SitePlan {
   if (!p) p = {};
+  const rawEntities = Array.isArray(p.dataModel?.entities) ? p.dataModel.entities : null;
   return {
     ...p,
     metadata: {
@@ -272,6 +296,29 @@ export function normalizePlan(p: any): SitePlan {
       menus: [],
       ...p.navigation
     },
+    ...(rawEntities
+      ? {
+          dataModel: {
+            entities: rawEntities.map((ent: any, idx: number) => ({
+              id: typeof ent?.id === 'string' && ent.id ? ent.id : `entity_${idx + 1}`,
+              name: typeof ent?.name === 'string' && ent.name ? ent.name : `Entity${idx + 1}`,
+              tableName: typeof ent?.tableName === 'string' && ent.tableName ? ent.tableName : `entity_${idx + 1}s`,
+              description: typeof ent?.description === 'string' ? ent.description : '',
+              fieldsRaw: typeof ent?.fieldsRaw === 'string' ? ent.fieldsRaw : '',
+              relations: Array.isArray(ent?.relations)
+                ? ent.relations.map((rel: any, rIdx: number) => ({
+                    id: typeof rel?.id === 'string' && rel.id ? rel.id : `rel_${idx}_${rIdx}`,
+                    targetEntityId: String(rel?.targetEntityId || ''),
+                    targetEntityName: String(rel?.targetEntityName || ''),
+                    type: rel?.type === '1:1' || rel?.type === 'N:M' ? rel.type : '1:N',
+                    foreignKey: typeof rel?.foreignKey === 'string' ? rel.foreignKey : undefined,
+                    description: typeof rel?.description === 'string' ? rel.description : undefined,
+                  }))
+                : [],
+            })),
+          },
+        }
+      : {}),
     deploymentProfile: {
       mode: 'DEVELOPMENT',
       region: '',

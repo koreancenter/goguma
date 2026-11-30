@@ -1,12 +1,34 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  Table, Sparkles, Check,
-  Calendar, ToggleLeft, Hash, AlignLeft,
-  Mail, Phone, FileText, Eye
+import {
+  Table,
+  Sparkles,
+  Check,
+  Calendar,
+  ToggleLeft,
+  Hash,
+  AlignLeft,
+  Mail,
+  Phone,
+  FileText,
+  Eye,
+  Plus,
+  Trash2,
+  Link2,
 } from 'lucide-react';
-import { SitePlan } from '../../types';
+import {
+  DomainEntitySpec,
+  EntityRelationType,
+  SitePlan,
+} from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { parseDataColumnsInput, translateColumnsToSchema } from '../../lib/schemaTranslator';
+import {
+  compileMultiEntitySqlDdl,
+  compileMultiEntityTypeScript,
+  resolveMultiEntitySchemas,
+  serializeEntitiesToDataColumnsText,
+  toPascalCaseEntity,
+  toSnakePluralTable,
+} from '../../lib/schemaTranslator';
 import { TermBadge } from '../guide/TermBadge';
 
 export interface SchemaFieldMapping {
@@ -31,67 +53,297 @@ interface VisualSchemaBridgeWidgetProps {
   largeTextMode?: boolean;
 }
 
+interface MultiEntityPreset {
+  name: string;
+  summary: string;
+  entities: DomainEntitySpec[];
+}
+
 export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> = ({
   rawInput,
+  plan,
+  setPlan,
   onInputChange,
   largeTextMode = false,
 }) => {
   const { pick } = useLanguage();
+  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
   const [copiedNotification, setCopiedNotification] = useState<string | null>(null);
+  const [newRelTargetId, setNewRelTargetId] = useState<string>('');
+  const [newRelType, setNewRelType] = useState<EntityRelationType>('1:N');
 
-  const presetDomainTemplates = useMemo(
+  const resolvedEntities = useMemo(
+    () =>
+      resolveMultiEntitySchemas(plan, rawInput, {
+        reservedCamelKeys: ['id', 'createdAt', 'updatedAt', 'status'],
+        reservedSnakeKeys: ['id', 'created_at', 'updated_at', 'status'],
+      }),
+    [plan, rawInput]
+  );
+
+  // If no entity exists yet, expose a virtual placeholder entity for editing UI
+  const entitiesForUi: DomainEntitySpec[] = useMemo(() => {
+    if (resolvedEntities.length > 0) {
+      return resolvedEntities.map((ent) => ({
+        id: ent.id,
+        name: ent.name,
+        tableName: ent.tableName,
+        description: ent.description || '',
+        fieldsRaw: ent.fieldsRaw,
+        relations: ent.relations.map((r) => ({
+          id: r.id,
+          targetEntityId: r.targetEntityId,
+          targetEntityName: r.targetEntityName,
+          type: r.type,
+          foreignKey: r.foreignKeyCamel,
+          description: r.description,
+        })),
+      }));
+    }
+    return [
+      {
+        id: 'entity_1',
+        name: 'MainRecord',
+        tableName: 'main_records',
+        description: '',
+        fieldsRaw: '',
+        relations: [],
+      },
+    ];
+  }, [resolvedEntities]);
+
+  const activeEntitySpec = useMemo(() => {
+    return (
+      entitiesForUi.find((e) => e.id === selectedEntityId) || entitiesForUi[0]
+    );
+  }, [entitiesForUi, selectedEntityId]);
+
+  const activeResolvedEntity = useMemo(() => {
+    return (
+      resolvedEntities.find((e) => e.id === activeEntitySpec.id) ||
+      resolvedEntities[0] ||
+      null
+    );
+  }, [resolvedEntities, activeEntitySpec.id]);
+
+  const siblingTargets = useMemo(
+    () => entitiesForUi.filter((e) => e.id !== activeEntitySpec.id),
+    [entitiesForUi, activeEntitySpec.id]
+  );
+
+  const effectiveTargetId = useMemo(() => {
+    if (siblingTargets.some((t) => t.id === newRelTargetId)) {
+      return newRelTargetId;
+    }
+    return siblingTargets[0]?.id || '';
+  }, [siblingTargets, newRelTargetId]);
+
+  const commitEntities = (nextEntities: DomainEntitySpec[]) => {
+    if (setPlan) {
+      setPlan({
+        ...plan,
+        dataModel: {
+          entities: nextEntities,
+        },
+      });
+    }
+    const serialized = serializeEntitiesToDataColumnsText(nextEntities);
+    onInputChange(4, 'data_columns', serialized);
+  };
+
+  const presetDomainTemplates: MultiEntityPreset[] = useMemo(
     () => [
       {
-        name: pick({ ko: 'B2B SaaS 멀티테넌트', en: 'B2B SaaS Multi-Tenant', ja: 'B2B SaaS マルチテナント', id: 'B2B SaaS Multi-Tenant' }),
-        rawText: pick({
-          ko: '조직명, 워크스페이스, 관리자이메일, 구독플랜, 결제상태, 최근접속일시',
-          en: 'Organization Name, Workspace, Admin Email, Plan, Billing Status, Last Login Date',
-          ja: '組織名, ワークスペース, 管理者メール, プラン, 決済状態, 最終ログイン日時',
-          id: 'Nama Organisasi, Workspace, Email Admin, Paket, Status Pembayaran, Tanggal Login',
+        name: pick({
+          ko: '예약 · 결제 3종 모델',
+          en: 'Booking + User + Payment',
+          ja: '予約・決済 3種モデル',
+          id: 'Model Booking + User + Payment',
         }),
+        summary: 'User 1:N Booking 1:1 Payment',
+        entities: [
+          {
+            id: 'ent_user',
+            name: 'User',
+            tableName: 'users',
+            description: '서비스 회원 및 권한 주체',
+            fieldsRaw: pick({
+              ko: '고객명, 이메일, 연락처, 권한',
+              en: 'Customer Name, Email, Phone, Role',
+              ja: '顧客名, メール, 連絡先, 権限',
+              id: 'Nama Pelanggan, Email, Telepon, Peran',
+            }),
+            relations: [],
+          },
+          {
+            id: 'ent_booking',
+            name: 'Booking',
+            tableName: 'bookings',
+            description: '일정 예약 주문 내역',
+            fieldsRaw: pick({
+              ko: '예약일시, 인원수, 예약상태, 요청메모',
+              en: 'Scheduled Date, Guest Count, Status, Notes',
+              ja: '予約日時, 人数, 状態, メモ',
+              id: 'Tanggal Jadwal, Jumlah Tamu, Status, Catatan',
+            }),
+            relations: [
+              {
+                id: 'rel_booking_user',
+                targetEntityId: 'ent_user',
+                targetEntityName: 'User',
+                type: '1:N',
+                foreignKey: 'userId',
+              },
+            ],
+          },
+          {
+            id: 'ent_payment',
+            name: 'Payment',
+            tableName: 'payments',
+            description: '결제 승인 및 환불 원장',
+            fieldsRaw: pick({
+              ko: '결제금액, 결제상태, 승인일시',
+              en: 'Payment Amount, Billing Status, Recorded Date',
+              ja: '支払金額, 決済状態, 承認日時',
+              id: 'Jumlah Bayar, Status Pembayaran, Tanggal Catat',
+            }),
+            relations: [
+              {
+                id: 'rel_payment_booking',
+                targetEntityId: 'ent_booking',
+                targetEntityName: 'Booking',
+                type: '1:1',
+                foreignKey: 'bookingId',
+              },
+            ],
+          },
+        ],
       },
       {
-        name: pick({ ko: '모바일 O2O 주문배달', en: 'Mobile O2O Delivery', ja: 'モバイル O2O 配送', id: 'Pengiriman O2O Mobile' }),
-        rawText: pick({
-          ko: '주문번호, 고객명, 배달주소, 결제금액, 주문상태, 라이더연락처',
-          en: 'Order ID, Customer Name, Delivery Address, Payment Amount, Order Status, Courier Phone',
-          ja: '注文番号, 顧客名, 配達先住所, 支払金額, 注文状態, 配達員連絡先',
-          id: 'Nomor Pesanan, Nama Pelanggan, Alamat, Jumlah Bayar, Status Pesanan, Telepon Kurir',
+        name: pick({
+          ko: 'B2B SaaS 워크스페이스',
+          en: 'B2B SaaS Workspace',
+          ja: 'B2B SaaS ワークスペース',
+          id: 'B2B SaaS Workspace',
         }),
+        summary: 'Organization 1:N Member + Project',
+        entities: [
+          {
+            id: 'ent_org',
+            name: 'Organization',
+            tableName: 'organizations',
+            description: '팀/기업 테넌트 계정',
+            fieldsRaw: pick({
+              ko: '조직명, 구독플랜, 결제상태, 관리자이메일',
+              en: 'Organization Name, Subscription Plan, Billing Status, Admin Email',
+              ja: '組織名, プラン, 決済状態, 管理者メール',
+              id: 'Nama Organisasi, Paket, Status Pembayaran, Email Admin',
+            }),
+            relations: [],
+          },
+          {
+            id: 'ent_project',
+            name: 'Project',
+            tableName: 'projects',
+            description: '조직 내 핵심 업무 프로젝트',
+            fieldsRaw: pick({
+              ko: '제목, 우선순위, 마감일, 상세내용',
+              en: 'Title, Priority, Due Date, Description',
+              ja: 'タイトル, 優先度, 期日, 詳細',
+              id: 'Judul, Prioritas, Tanggal Tenggat, Deskripsi',
+            }),
+            relations: [
+              {
+                id: 'rel_project_org',
+                targetEntityId: 'ent_org',
+                targetEntityName: 'Organization',
+                type: '1:N',
+                foreignKey: 'organizationId',
+              },
+            ],
+          },
+        ],
       },
       {
-        name: pick({ ko: 'AI 파이프라인 & 토큰', en: 'AI Pipeline & Tokens', ja: 'AI パイプライン & トークン', id: 'Pipeline AI & Token' }),
-        rawText: pick({
-          ko: '모델명, 추론엔드포인트, 입력토큰, 레이턴시ms, 실행상태, 결과로그',
-          en: 'Model Name, Inference Endpoint, Token Count, Latency ms, Run Status, Output Memo',
-          ja: 'モデル名, 推論エンドポイント, 入力トークン数, レイテンシms, 実行状態, 出力メモ',
-          id: 'Nama Model, Endpoint Inferensi, Jumlah Token, Latensi ms, Status Jalan, Catatan Output',
+        name: pick({
+          ko: 'O2O 주문 · 배달 2종',
+          en: 'O2O Order + Delivery',
+          ja: 'O2O 注文・配送 2種',
+          id: 'O2O Order + Pengiriman',
         }),
+        summary: 'Order 1:1 Delivery',
+        entities: [
+          {
+            id: 'ent_order',
+            name: 'Order',
+            tableName: 'orders',
+            description: '고객 결제 주문 정보',
+            fieldsRaw: pick({
+              ko: '주문번호, 고객명, 결제금액, 주문상태',
+              en: 'Order ID, Customer Name, Payment Amount, Order Status',
+              ja: '注文番号, 顧客名, 支払金額, 注文状態',
+              id: 'Nomor Pesanan, Nama Pelanggan, Jumlah Bayar, Status Pesanan',
+            }),
+            relations: [],
+          },
+          {
+            id: 'ent_delivery',
+            name: 'Delivery',
+            tableName: 'deliveries',
+            description: '실시간 배달 수행 내역',
+            fieldsRaw: pick({
+              ko: '배달주소, 라이더연락처, 배송상태, 요청메모',
+              en: 'Delivery Address, Courier Phone, Status, Notes',
+              ja: '配達先住所, 配達員連絡先, 状態, メモ',
+              id: 'Alamat Pengiriman, Telepon Kurir, Status, Catatan',
+            }),
+            relations: [
+              {
+                id: 'rel_delivery_order',
+                targetEntityId: 'ent_order',
+                targetEntityName: 'Order',
+                type: '1:1',
+                foreignKey: 'orderId',
+              },
+            ],
+          },
+        ],
       },
       {
-        name: pick({ ko: '클라우드 엔지니어링 스프린트', en: 'Cloud Engineering Sprint', ja: 'クラウド開発スプリント', id: 'Sprint Teknik Cloud' }),
-        rawText: pick({
-          ko: '기능명세, 담당엔지니어, 마감스프린트, 우선순위, 파이프라인상태, 구현메모',
-          en: 'Feature Name, Assignee Engineer, Due Date, Priority, Pipeline Status, Implementation Notes',
-          ja: '機能名, 担当エンジニア, 期日, 優先度, パイプライン状態, 実装メモ',
-          id: 'Nama Fitur, Insinyur, Tanggal Tenggat, Prioritas, Status Pipeline, Catatan Implementasi',
+        name: pick({
+          ko: 'AI 파이프라인 실행 로그',
+          en: 'AI Pipeline & Token Log',
+          ja: 'AIパイプライン実行ログ',
+          id: 'Log Pipeline AI & Token',
         }),
+        summary: 'Single Entity',
+        entities: [
+          {
+            id: 'ent_run',
+            name: 'InferenceRun',
+            tableName: 'inference_runs',
+            description: 'AI 모델 추론 및 토큰 감사 이력',
+            fieldsRaw: pick({
+              ko: '모델명, 입력토큰, 레이턴시ms, 실행상태, 결과로그',
+              en: 'Model Name, Token Count, Latency ms, Run Status, Output Memo',
+              ja: 'モデル名, 入力トークン数, レイテンシms, 実行状態, 出力メモ',
+              id: 'Nama Model, Jumlah Token, Latensi ms, Status Jalan, Catatan Output',
+            }),
+            relations: [],
+          },
+        ],
       },
     ],
     [pick]
   );
 
-  // Parse raw text input via SSOT schemaTranslator (no forced fallback sample fields)
+  // Map active entity fields into interactive rows
   const detectedFields: SchemaFieldMapping[] = useMemo(() => {
-    const uniqueTokens = parseDataColumnsInput(rawInput).slice(0, 8);
-    if (uniqueTokens.length === 0) return [];
-    const translated = translateColumnsToSchema(uniqueTokens, {
-      reservedCamelKeys: ['id', 'createdAt', 'updatedAt'],
-      reservedSnakeKeys: ['id', 'created_at', 'updated_at'],
-    });
+    const fields = activeResolvedEntity?.fields || [];
+    if (fields.length === 0) return [];
 
-    return translated.map((field) => {
+    return fields.map((field) => {
       switch (field.uiKind) {
         case 'datetime':
           return {
@@ -145,7 +397,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
             uiIcon: Hash,
             tsType: field.tsAnnotatedType,
             sqlType: field.sqlType,
-            sampleValue: pick({ ko: '2', en: '2', ja: '2', id: '2' }),
+            sampleValue: '2',
             validationRule: pick({ ko: '0 이상의 유효한 정수', en: 'Valid integer >= 0', ja: '0以上の有効な整数', id: 'Bilangan bulat >= 0' }),
             isRequired: field.isRequired,
           };
@@ -212,52 +464,154 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
         }
       }
     });
-  }, [rawInput, pick]);
+  }, [activeResolvedEntity, pick]);
 
-  const handleApplyPreset = (templateText: string) => {
-    onInputChange(4, 'data_columns', templateText);
-    setCopiedNotification(
-      pick({
-        ko: '샘플 템플릿 필드가 원고에 반영되었습니다.',
-        en: 'Sample domain fields applied to your specification.',
-        ja: 'サンプルドメイン項目を仕様書に反映しました。',
-        id: 'Kolom templat domain telah diterapkan ke spesifikasi.',
-      })
-    );
+  const showNotice = (msg: string) => {
+    setCopiedNotification(msg);
     setTimeout(() => setCopiedNotification(null), 2500);
   };
 
+  const handleApplyPreset = (preset: MultiEntityPreset) => {
+    commitEntities(preset.entities);
+    setSelectedEntityId(preset.entities[0]?.id || null);
+    showNotice(
+      pick({
+        ko: `[${preset.name}] 엔터티 스키마(${preset.entities.length}종)가 반영되었습니다.`,
+        en: `Applied [${preset.name}] schema (${preset.entities.length} entity models).`,
+        ja: `[${preset.name}] スキーマ(${preset.entities.length}種)を反映しました。`,
+        id: `Skema [${preset.name}] (${preset.entities.length} entitas) diterapkan.`,
+      })
+    );
+  };
+
+  const handleAddEntity = () => {
+    const nextIdx = entitiesForUi.length + 1;
+    const defaultName = `Entity${nextIdx}`;
+    const newId = `entity_${Date.now()}`;
+    const nextEntities: DomainEntitySpec[] = [
+      ...entitiesForUi,
+      {
+        id: newId,
+        name: defaultName,
+        tableName: toSnakePluralTable(defaultName),
+        description: '',
+        fieldsRaw: pick({
+          ko: '제목, 상태, 생성일시',
+          en: 'Title, Status, Created At',
+          ja: 'タイトル, 状態, 作成日時',
+          id: 'Judul, Status, Dibuat Pada',
+        }),
+        relations: [],
+      },
+    ];
+    commitEntities(nextEntities);
+    setSelectedEntityId(newId);
+  };
+
+  const handleDeleteEntity = (entityId: string) => {
+    if (entitiesForUi.length <= 1) return;
+    const filtered = entitiesForUi
+      .filter((e) => e.id !== entityId)
+      .map((e) => ({
+        ...e,
+        relations: e.relations.filter((r) => r.targetEntityId !== entityId),
+      }));
+    commitEntities(filtered);
+    if (selectedEntityId === entityId) {
+      setSelectedEntityId(filtered[0]?.id || null);
+    }
+  };
+
+  const handleUpdateActiveEntity = (patch: Partial<DomainEntitySpec>) => {
+    const nextEntities = entitiesForUi.map((ent) => {
+      if (ent.id !== activeEntitySpec.id) return ent;
+      const updated = { ...ent, ...patch };
+      if (patch.name !== undefined && patch.tableName === undefined) {
+        updated.tableName = toSnakePluralTable(patch.name);
+      }
+      return updated;
+    });
+    // Also keep relation targetEntityName synced if an entity was renamed
+    const nameMap = new Map(nextEntities.map((e) => [e.id, toPascalCaseEntity(e.name)]));
+    const synced = nextEntities.map((ent) => ({
+      ...ent,
+      relations: ent.relations.map((rel) => ({
+        ...rel,
+        targetEntityName: nameMap.get(rel.targetEntityId) || rel.targetEntityName,
+      })),
+    }));
+    commitEntities(synced);
+  };
+
+  const handleAddRelation = () => {
+    if (!effectiveTargetId) return;
+    const target = entitiesForUi.find((e) => e.id === effectiveTargetId);
+    if (!target) return;
+    const alreadyExists = activeEntitySpec.relations.some(
+      (r) => r.targetEntityId === target.id && r.type === newRelType
+    );
+    if (alreadyExists) return;
+
+    const targetPascal = toPascalCaseEntity(target.name);
+    const fkCamel = `${targetPascal.charAt(0).toLowerCase() + targetPascal.slice(1)}Id`;
+    handleUpdateActiveEntity({
+      relations: [
+        ...activeEntitySpec.relations,
+        {
+          id: `rel_${Date.now()}`,
+          targetEntityId: target.id,
+          targetEntityName: targetPascal,
+          type: newRelType,
+          foreignKey: fkCamel,
+        },
+      ],
+    });
+  };
+
+  const handleRemoveRelation = (relId: string) => {
+    handleUpdateActiveEntity({
+      relations: activeEntitySpec.relations.filter((r) => r.id !== relId),
+    });
+  };
+
   const handleCopySchemaDefinition = async () => {
-    const tsDefinition = `// Goguma Auto-Generated Schema from Domain Terms\nexport interface AppRecord {\n  id: string;\n${detectedFields.map(f => `  ${f.fieldName}${f.isRequired ? '' : '?'}: ${f.tsType.split(' ')[0]}; // ${f.domainName} (${f.uiComponent})`).join('\n')}\n  createdAt: string;\n}`;
+    const projectName = plan.metadata?.projectName?.trim() || 'GOGUMA App';
+    const tsDefinition = compileMultiEntityTypeScript(resolvedEntities, {
+      projectName,
+      formType: plan.metadata?.appProfile?.formType,
+      pwaSupport: plan.metadata?.appProfile?.pwaSupport,
+    });
     try {
       await navigator.clipboard.writeText(tsDefinition);
-      setCopiedNotification(
+      showNotice(
         pick({
-          ko: 'TypeScript 타입 인터페이스가 복사되었습니다!',
-          en: 'TypeScript interface copied to clipboard!',
-          ja: 'TypeScript 型定義をコピーしました！',
-          id: 'Antarmuka tipe TypeScript berhasil disalin!',
+          ko: `TypeScript + Zod 스키마(${resolvedEntities.length}개 엔터티)가 복사되었습니다!`,
+          en: `Copied TypeScript + Zod schemas (${resolvedEntities.length} entities)!`,
+          ja: `TypeScript + Zod スキーマ(${resolvedEntities.length}件)をコピーしました！`,
+          id: `Skema TypeScript + Zod (${resolvedEntities.length} entitas) berhasil disalin!`,
         })
       );
-      setTimeout(() => setCopiedNotification(null), 2500);
     } catch {
       // ignore
     }
   };
 
   const handleCopySqlDdl = async () => {
-    const sqlDefinition = `-- Goguma Production SQL DDL Migration (PostgreSQL / Cloudflare D1 / Supabase)\nCREATE TABLE app_records (\n  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n${detectedFields.map(f => `  ${f.snakeName} ${f.sqlType}, -- ${f.domainName}`).join('\n')}\n  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n);\n\nCREATE INDEX idx_app_records_created_at ON app_records(created_at DESC);`;
+    const projectName = plan.metadata?.projectName?.trim() || 'GOGUMA App';
+    const sqlDefinition = compileMultiEntitySqlDdl(resolvedEntities, {
+      projectName,
+      formType: plan.metadata?.appProfile?.formType,
+    });
     try {
       await navigator.clipboard.writeText(sqlDefinition);
-      setCopiedNotification(
+      showNotice(
         pick({
-          ko: 'SQL DDL 마이그레이션 쿼리가 복사되었습니다!',
-          en: 'SQL DDL migration script copied to clipboard!',
-          ja: 'SQL DDL マイグレーションクエリをコピーしました！',
-          id: 'Kueri migrasi SQL DDL berhasil disalin!',
+          ko: `관계형 SQL DDL(${resolvedEntities.length}개 테이블)이 복사되었습니다!`,
+          en: `Copied relational SQL DDL (${resolvedEntities.length} tables)!`,
+          ja: `SQL DDL (${resolvedEntities.length}テーブル)をコピーしました！`,
+          id: `SQL DDL relasional (${resolvedEntities.length} tabel) berhasil disalin!`,
         })
       );
-      setTimeout(() => setCopiedNotification(null), 2500);
     } catch {
       // ignore
     }
@@ -278,10 +632,10 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
               }`}
             >
               {pick({
-                ko: '엑셀 장부 1:1 자동 매핑 미리보기',
-                en: 'Live Domain Schema & UI Mapping Preview',
-                ja: 'データ台帳 1:1 自動マッピングプレビュー',
-                id: 'Pratinjau Pemetaan Skema Data 1:1',
+                ko: '다중 엔터티 & 관계형 스키마 빌더',
+                en: 'Multi-Entity & Relational Schema Builder',
+                ja: 'マルチエンティティ・リレーショナルスキーマ',
+                id: 'Pembangun Skema Multi-Entitas & Relasional',
               })}
             </h2>
             <TermBadge termId="PK_FK" />
@@ -290,10 +644,10 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
           </div>
           <p className={`text-[var(--theme-ink-secondary)] pl-9 ${largeTextMode ? 'text-[17px]' : 'text-[15px]'}`}>
             {pick({
-              ko: '서술하신 업무 단어가 실제 소프트웨어의 입력창과 데이터베이스로 어떻게 변환되는지 실시간으로 보여줍니다.',
-              en: 'Preview in real time how your domain terms translate into UI form fields and database columns.',
-              ja: '記述した業務項目が実際のソフトウェアの入力フォームとデータベースにどう変換されるかをリアルタイムで表示します。',
-              id: 'Lihat secara real time bagaimana istilah bisnis Anda diubah menjadi kolom UI dan skema basis data.',
+              ko: '회원(User), 예약(Booking), 결제(Payment)처럼 여러 데이터 묶음을 추가하고 1:N / 1:1 관계를 연결하면 실제 DB 외래키와 API 라우트로 자동 변환됩니다.',
+              en: 'Model multiple entities (e.g. User, Booking, Payment) and link 1:N or 1:1 relations to generate SQL foreign keys, Zod types, and nested APIs.',
+              ja: '複数のエンティティを追加して 1:N / 1:1 リレーションを設定すると、SQL外部キーとZod型へ自動変換されます。',
+              id: 'Tambahkan beberapa entitas dan hubungkan relasi 1:N / 1:1 untuk menghasilkan SQL Foreign Key dan skema Zod otomatis.',
             })}
           </p>
         </div>
@@ -302,9 +656,9 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
           <button
             type="button"
             onClick={handleCopySqlDdl}
-            disabled={detectedFields.length === 0}
+            disabled={resolvedEntities.length === 0}
             className="flex items-center gap-2 px-4 py-2.5 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] text-[15px] font-bold text-[var(--theme-ink-primary)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
-            title={pick({ ko: 'PostgreSQL / D1 SQL DDL 쿼리 복사', en: 'Copy PostgreSQL / D1 SQL DDL', ja: 'PostgreSQL / D1 SQL DDL をコピー', id: 'Salin SQL DDL PostgreSQL / D1' })}
+            title={pick({ ko: '다중 엔터티 PostgreSQL / SQLite DDL 복사', en: 'Copy Multi-Entity SQL DDL', ja: 'SQL DDL をコピー', id: 'Salin SQL DDL' })}
           >
             <Table size={15} />
             <span>{pick({ ko: 'SQL DDL 복사', en: 'Copy SQL DDL', ja: 'SQL DDL コピー', id: 'Salin SQL DDL' })}</span>
@@ -312,13 +666,189 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
           <button
             type="button"
             onClick={handleCopySchemaDefinition}
-            disabled={detectedFields.length === 0}
+            disabled={resolvedEntities.length === 0}
             className="flex items-center gap-2 px-4 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[15px] font-bold text-[var(--theme-btn-text)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
-            title={pick({ ko: 'TypeScript 인터페이스 규격 복사', en: 'Copy TypeScript Interface', ja: 'TypeScript インターフェースをコピー', id: 'Salin Antarmuka TypeScript' })}
+            title={pick({ ko: '전체 엔터티 TypeScript + Zod 규격 복사', en: 'Copy TypeScript + Zod Schemas', ja: 'TypeScript + Zod をコピー', id: 'Salin Tipe TS + Zod' })}
           >
             <Sparkles size={15} />
-            <span>{pick({ ko: 'TS 타입 복사', en: 'Copy TS Types', ja: 'TS 型コピー', id: 'Salin Tipe TS' })}</span>
+            <span>{pick({ ko: 'TS + Zod 복사', en: 'Copy TS + Zod', ja: 'TS + Zod コピー', id: 'Salin TS + Zod' })}</span>
           </button>
+        </div>
+      </div>
+
+      {/* Multi-Entity Selector & Relation Editor */}
+      <div className="bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] rounded-none p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--theme-border-hairline)]">
+          <div className="flex flex-wrap items-center gap-2">
+            {entitiesForUi.map((ent, idx) => {
+              const isActive = ent.id === activeEntitySpec.id;
+              return (
+                <button
+                  key={ent.id}
+                  type="button"
+                  onClick={() => setSelectedEntityId(ent.id)}
+                  className={`px-3.5 py-2 rounded-none text-[14px] font-bold border transition-colors cursor-pointer inline-flex items-center gap-2 ${
+                    isActive
+                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                      : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                  }`}
+                >
+                  <span className="font-mono text-[12px] opacity-70 tabular-nums">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span>{toPascalCaseEntity(ent.name)}</span>
+                  {ent.relations.length > 0 && (
+                    <span className="font-mono text-[11px] opacity-75 tabular-nums">
+                      · {ent.relations.length}FK
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={handleAddEntity}
+              className="px-3.5 py-2 rounded-none text-[14px] font-bold border border-dashed border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <Plus size={14} />
+              <span>{pick({ ko: '엔터티 추가', en: 'Add Entity', ja: 'エンティティ追加', id: 'Tambah Entitas' })}</span>
+            </button>
+          </div>
+
+          {entitiesForUi.length > 1 && (
+            <button
+              type="button"
+              onClick={() => handleDeleteEntity(activeEntitySpec.id)}
+              className="px-3 py-1.5 rounded-none text-[13px] font-bold border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-danger)] hover:border-[var(--theme-danger)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <Trash2 size={13} />
+              <span>{pick({ ko: '선택 엔터티 삭제', en: 'Delete Entity', ja: '削除', id: 'Hapus Entitas' })}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Active Entity Properties */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div className="md:col-span-4 space-y-1.5">
+            <label className="block text-[13px] font-bold text-[var(--theme-ink-secondary)]">
+              {pick({ ko: '엔터티 이름 (영문 모델명)', en: 'Entity Name (PascalCase)', ja: 'エンティティ名', id: 'Nama Entitas' })}
+            </label>
+            <input
+              type="text"
+              value={activeEntitySpec.name}
+              onChange={(e) => handleUpdateActiveEntity({ name: e.target.value })}
+              placeholder="Booking"
+              className="w-full px-3.5 py-2.5 text-[15px] font-mono font-bold bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] outline-none rounded-none"
+            />
+            <div className="text-[12px] font-mono text-[var(--theme-ink-muted)]">
+              SQL table: <span className="text-[var(--theme-ink-primary)]">{activeEntitySpec.tableName}</span>
+            </div>
+          </div>
+
+          <div className="md:col-span-8 space-y-1.5">
+            <label className="block text-[13px] font-bold text-[var(--theme-ink-secondary)]">
+              {pick({ ko: '이 엔터티의 데이터 항목 (쉼표로 구분)', en: 'Entity Fields (comma-separated)', ja: 'データ項目（カンマ区切り）', id: 'Kolom Entitas (pisahkan koma)' })}
+            </label>
+            <input
+              type="text"
+              value={activeEntitySpec.fieldsRaw}
+              onChange={(e) => handleUpdateActiveEntity({ fieldsRaw: e.target.value })}
+              placeholder={pick({
+                ko: '예: 예약자명, 예약일시, 인원수, 결제금액, 예약상태',
+                en: 'e.g. Customer Name, Scheduled Date, Guest Count, Amount, Status',
+                ja: '例: 顧客名, 予約日時, 人数, 金額, 状態',
+                id: 'Contoh: Nama Pelanggan, Tanggal, Jumlah, Status',
+              })}
+              className="w-full px-3.5 py-2.5 text-[15px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] outline-none rounded-none"
+            />
+          </div>
+        </div>
+
+        {/* Relation Builder Row */}
+        <div className="pt-3 border-t border-[var(--theme-border-hairline)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[14px] font-extrabold text-[var(--theme-ink-strong)]">
+              <Link2 size={14} />
+              <span>
+                {pick({
+                  ko: `${toPascalCaseEntity(activeEntitySpec.name)} 엔터티 연결 관계 (FK)`,
+                  en: `${toPascalCaseEntity(activeEntitySpec.name)} Foreign Key Relations`,
+                  ja: `${toPascalCaseEntity(activeEntitySpec.name)} リレーション (FK)`,
+                  id: `Relasi Foreign Key ${toPascalCaseEntity(activeEntitySpec.name)}`,
+                })}
+              </span>
+            </div>
+
+            {siblingTargets.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={newRelType}
+                  onChange={(e) => setNewRelType(e.target.value as EntityRelationType)}
+                  className="px-2.5 py-1.5 text-[13px] font-mono font-bold bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-strong)] rounded-none outline-none cursor-pointer"
+                >
+                  <option value="1:N">1:N (소속/다중)</option>
+                  <option value="1:1">1:1 (단일 짝)</option>
+                  <option value="N:M">N:M (다대다)</option>
+                </select>
+                <span className="text-[13px] text-[var(--theme-ink-muted)]">→</span>
+                <select
+                  value={effectiveTargetId}
+                  onChange={(e) => setNewRelTargetId(e.target.value)}
+                  className="px-3 py-1.5 text-[13px] font-bold bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-strong)] rounded-none outline-none cursor-pointer"
+                >
+                  {siblingTargets.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {toPascalCaseEntity(t.name)} ({t.tableName})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={handleAddRelation}
+                  className="px-3.5 py-1.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-[13px] font-bold cursor-pointer inline-flex items-center gap-1"
+                >
+                  <Plus size={13} />
+                  <span>{pick({ ko: '관계 연결', en: 'Link', ja: '接続', id: 'Hubungkan' })}</span>
+                </button>
+              </div>
+            ) : (
+              <span className="text-[13px] text-[var(--theme-ink-muted)]">
+                {pick({
+                  ko: '엔터티를 2개 이상 추가하면 테이블 간 1:N / 1:1 관계를 연결할 수 있습니다.',
+                  en: 'Add 2+ entities to connect 1:N or 1:1 foreign-key relations.',
+                  ja: 'エンティティを2つ以上追加するとリレーションを設定できます。',
+                  id: 'Tambahkan minimal 2 entitas untuk menghubungkan relasi.',
+                })}
+              </span>
+            )}
+          </div>
+
+          {activeEntitySpec.relations.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {activeEntitySpec.relations.map((rel) => (
+                <div
+                  key={rel.id}
+                  className="px-3 py-1.5 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-none text-[13px] flex items-center gap-2.5"
+                >
+                  <span className="font-mono font-bold text-[var(--theme-ink-strong)]">
+                    {toPascalCaseEntity(activeEntitySpec.name)} → {rel.targetEntityName}
+                  </span>
+                  <span className="font-mono text-[12px] text-[var(--theme-ink-secondary)]">
+                    {rel.type} · FK: {rel.foreignKey || 'id'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveRelation(rel.id)}
+                    className="text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer"
+                    aria-label="Remove relation"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -326,21 +856,22 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
       <div className="bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] rounded-none p-6 sm:p-7 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[16px] font-extrabold text-[var(--theme-ink-strong)]">
-            {pick({ ko: '업무 도메인 템플릿 빠른 적용', en: 'Quick Domain Schema Presets', ja: '業務ドメインテンプレートのクイック適用', id: 'Templat Cepat Skema Domain' })}
+            {pick({ ko: '다중 엔터티 도메인 템플릿 빠른 적용', en: 'Multi-Entity Domain Presets', ja: 'マルチエンティティテンプレート', id: 'Templat Cepat Multi-Entitas' })}
           </span>
           <span className="text-[15px] text-[var(--theme-ink-muted)]">
-            {pick({ ko: '클릭 시 데이터 스키마 즉시 채움', en: 'Click to populate data schema immediately', ja: 'クリックするとデータスキーマを即時入力', id: 'Klik untuk mengisi skema data seketika' })}
+            {pick({ ko: '클릭 시 복수 테이블 및 관계 즉시 생성', en: 'Click to populate entities & FK relations', ja: 'クリックすると複数テーブルとFKを即座生成', id: 'Klik untuk mengisi entitas & relasi FK seketika' })}
           </span>
         </div>
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {presetDomainTemplates.map((tmpl) => (
             <button
               key={tmpl.name}
               type="button"
-              onClick={() => handleApplyPreset(tmpl.rawText)}
-              className="px-4 py-2.5 rounded-none bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-primary)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] text-[15px] font-bold transition-colors cursor-pointer flex items-center gap-2"
+              onClick={() => handleApplyPreset(tmpl)}
+              className="px-4 py-3 rounded-none bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-primary)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] text-left transition-colors cursor-pointer flex items-center justify-between gap-2"
             >
-              <span>{tmpl.name}</span>
+              <span className="text-[15px] font-bold">{tmpl.name}</span>
+              <span className="font-mono text-[12px] opacity-75 shrink-0">{tmpl.summary}</span>
             </button>
           ))}
         </div>
@@ -353,18 +884,18 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
         </div>
       )}
 
-      {/* 1:1 Spreadsheet Live Mapping Table */}
+      {/* 1:1 Spreadsheet Live Mapping Table for Active Entity */}
       <div className="overflow-x-auto bg-[var(--theme-canvas)] border-t-2 border-t-[var(--theme-ink-strong)] border-b border-b-[var(--theme-ink-strong)]">
         <div className="min-w-[600px]">
-          {/* Table Column Headers */}
           <div className="bg-[var(--theme-bar-bg)] px-5 py-3.5 grid grid-cols-12 text-[15px] font-bold text-[var(--theme-bar-text)] select-none">
-            <div className="col-span-3">{pick({ ko: '도메인 필드', en: 'Domain Field', ja: 'ドメイン項目', id: 'Kolom Domain' })}</div>
+            <div className="col-span-3">
+              {pick({ ko: '도메인 필드', en: 'Domain Field', ja: 'ドメイン項目', id: 'Kolom Domain' })} ({toPascalCaseEntity(activeEntitySpec.name)})
+            </div>
             <div className="col-span-4">{pick({ ko: '화면 입력 UI', en: 'UI Input Widget', ja: '画面入力 UI', id: 'Komponen Input UI' })}</div>
             <div className="col-span-3">{pick({ ko: '데이터 규격', en: 'Data Type', ja: 'データ型', id: 'Tipe Data' })}</div>
             <div className="col-span-2 text-right">{pick({ ko: '장부 예시', en: 'Sample Value', ja: 'サンプル値', id: 'Contoh Nilai' })}</div>
           </div>
 
-          {/* Dynamic Mapping Rows */}
           <div className="divide-y divide-[var(--theme-border-hairline)]">
             {detectedFields.length === 0 ? (
               <div className="px-6 py-10 text-center space-y-2">
@@ -378,10 +909,10 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                 </p>
                 <p className="text-[15px] text-[var(--theme-ink-muted)]">
                   {pick({
-                    ko: '위 [핵심 데이터 항목] 입력란에 쉼표로 항목을 적거나 도메인 프리셋을 클릭하면 실제 UI와 SQL 타입으로 즉시 변환됩니다.',
-                    en: 'Type comma-separated fields above or choose a quick preset to translate them into UI widgets and SQL types.',
-                    ja: '上の入力欄にカンマ区切りで項目を書くかテンプレートをクリックすると、UIとSQL型へ即座に変換されます。',
-                    id: 'Ketik kolom dipisahkan koma di atas atau pilih templat preset untuk mengonversi menjadi widget UI dan tipe SQL.',
+                    ko: '위 [이 엔터티의 데이터 항목]에 쉼표로 항목을 적거나 다중 엔터티 템플릿을 선택하면 UI와 SQL/Zod 스키마가 자동 생성됩니다.',
+                    en: 'Type comma-separated fields above or pick a multi-entity preset to generate UI widgets, Zod schemas, and SQL DDL.',
+                    ja: '上の入力欄にカンマ区切りで項目を書くかテンプレートを選択してください。',
+                    id: 'Ketik kolom dipisahkan koma di atas atau pilih templat multi-entitas.',
                   })}
                 </p>
               </div>
@@ -391,14 +922,13 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                 const isSelected = selectedFieldId === field.id;
 
                 return (
-                  <div 
+                  <div
                     key={field.id}
                     onClick={() => setSelectedFieldId(isSelected ? null : field.id)}
                     className={`px-5 py-4 grid grid-cols-12 items-center text-[16px] transition-colors cursor-pointer ${
                       isSelected ? 'bg-[var(--theme-stage)]' : 'hover:bg-[var(--theme-stage)]/60'
                     }`}
                   >
-                    {/* 1. Domain Term */}
                     <div className="col-span-3 flex items-center gap-2 truncate pr-2">
                       <span className="font-bold text-[var(--theme-ink-strong)] truncate">
                         {field.domainName}
@@ -408,7 +938,6 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                       </span>
                     </div>
 
-                    {/* 2. UI Component Representation */}
                     <div className="col-span-4 flex items-center gap-2.5 truncate pr-2">
                       <Icon size={15} className="text-[var(--theme-ink-strong)] shrink-0" />
                       <span className="text-[var(--theme-ink-body)] truncate text-[15px] font-medium">
@@ -416,7 +945,6 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                       </span>
                     </div>
 
-                    {/* 3. Software Type */}
                     <div className="col-span-3 flex items-center gap-2 truncate pr-2">
                       <span className="font-mono text-[14px] px-2.5 py-1 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-strong)] font-bold truncate">
                         {field.tsType}
@@ -428,7 +956,6 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                       </span>
                     </div>
 
-                    {/* 4. Realistic Spreadsheet Cell Preview */}
                     <div className="col-span-2 text-right truncate">
                       <span className="text-[15px] font-bold tabular-nums text-[var(--theme-ink-strong)] inline-block truncate max-w-full">
                         {field.sampleValue}
@@ -442,7 +969,7 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
         </div>
       </div>
 
-      {/* Interactive Live Row Preview (Soft Tonal Callout) */}
+      {/* Interactive Live Row Preview */}
       {detectedFields.length > 0 && (
         <div className="bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] rounded-none p-6 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[16px]">
@@ -450,19 +977,19 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
               <Eye size={17} className="text-[var(--theme-ink-strong)]" />
               <span className="font-extrabold text-[var(--theme-ink-strong)]">
                 {pick({
-                  ko: '실제 서비스 화면 생성 시 시뮬레이션',
-                  en: 'Generated Service Form Simulation',
-                  ja: '実サービス画面生成シミュレーション',
-                  id: 'Simulasi Tampilan Formulir Layanan',
+                  ko: `[${toPascalCaseEntity(activeEntitySpec.name)}] 실제 화면 생성 시뮬레이션`,
+                  en: `[${toPascalCaseEntity(activeEntitySpec.name)}] Generated Form Simulation`,
+                  ja: `[${toPascalCaseEntity(activeEntitySpec.name)}] 画面生成シミュレーション`,
+                  id: `[${toPascalCaseEntity(activeEntitySpec.name)}] Simulasi Formulir`,
                 })}
               </span>
             </div>
-            <span className="text-[15px] font-bold text-[var(--theme-ink-secondary)]">
+            <span className="text-[15px] font-bold text-[var(--theme-ink-secondary)] tabular-nums">
               {pick({
-                ko: `${detectedFields.length}개 필드 자동 반영 중`,
-                en: `${detectedFields.length} fields synced automatically`,
-                ja: `${detectedFields.length}項目が自動反映中`,
-                id: `${detectedFields.length} kolom tersinkron otomatis`,
+                ko: `총 ${resolvedEntities.length}개 엔터티 · 현재 ${detectedFields.length}개 필드`,
+                en: `${resolvedEntities.length} entities · ${detectedFields.length} fields`,
+                ja: `計${resolvedEntities.length}エンティティ・${detectedFields.length}項目`,
+                id: `${resolvedEntities.length} entitas · ${detectedFields.length} kolom`,
               })}
             </span>
           </div>

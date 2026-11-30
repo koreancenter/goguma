@@ -22,6 +22,7 @@ export const DOC_CONTRIBUTING_CHAPTERS: Record<string, number[]> = {
   '10_agent': [1, 3, 4, 5, 6, 7, 8],
   '11_system-instructions': [1, 3, 4, 5, 6, 7, 8],
   cursorrules: [3, 4, 5, 7],
+  env_example: [1, 3, 4, 7],
 };
 
 // Specs that aggregate cross-chapter domain business rules across chapters 1..9

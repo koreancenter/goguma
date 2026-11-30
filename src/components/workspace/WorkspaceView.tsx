@@ -165,6 +165,8 @@ export default function WorkspaceView({
               onBusinessRulesChange={handleBusinessRulesChange}
               onAttachmentsChange={handleAttachmentsChange}
               onNavigateSection={handleNavigateSection}
+              onSelectChapter={handleSelectChapter}
+              onSelectSection={handleSelectSection}
               plan={plan}
               setPlan={setPlan}
               saveStatus={saveStatus}

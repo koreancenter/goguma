@@ -10,6 +10,8 @@ import {
   Shield,
   GitBranch,
   Play,
+  AlertTriangle,
+  Link2,
 } from 'lucide-react';
 import { SitePlan, FormInputEntity } from '../../types';
 import { GOGUMA_CHAPTERS } from '../../lib/chapterData';
@@ -22,7 +24,8 @@ import {
   stripHtmlToPlainText,
   extractProjectTitleFromInput,
 } from '../../lib/documentAttachmentParser';
-import { parseDataColumnsInput, translateColumnsToSchema } from '../../lib/schemaTranslator';
+import { resolveMultiEntitySchemas } from '../../lib/schemaTranslator';
+import { analyzeSpecGapsDeterministic } from '../../lib/specGapAnalyzer';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface LiveBlueprintViewProps {
@@ -50,7 +53,7 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
   onOpenAiArchitect,
   hasCachedPrototype = false,
 }) => {
-  const { pick } = useLanguage();
+  const { language, pick } = useLanguage();
 
   const jumpTo = (chapterId: number, sectionKey?: string) => {
     onSelectChapter?.(chapterId);
@@ -58,6 +61,11 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
       setTimeout(() => onSelectSection?.(sectionKey), 0);
     }
   };
+
+  const gapReport = useMemo(
+    () => analyzeSpecGapsDeterministic(plan, formInputs, lockedChapters, language),
+    [plan, formInputs, lockedChapters, language]
+  );
 
   const blueprint = useMemo(() => {
     const projectName =
@@ -104,14 +112,15 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
       .map((s) => s.replace(/^[-*•\d.)\s]+/, '').trim())
       .filter((s) => s.length > 0);
 
-    const rawColumns = parseDataColumnsInput(formInputs?.['4_data_columns']?.userRawInput || '');
-    const translatedFields =
-      rawColumns.length > 0
-        ? translateColumnsToSchema(rawColumns, {
-            reservedCamelKeys: ['id', 'createdAt', 'updatedAt'],
-            reservedSnakeKeys: ['id', 'created_at', 'updated_at'],
-          })
-        : [];
+    const entities = resolveMultiEntitySchemas(
+      plan,
+      formInputs?.['4_data_columns']?.userRawInput || '',
+      {
+        reservedCamelKeys: ['id', 'createdAt', 'updatedAt'],
+        reservedSnakeKeys: ['id', 'created_at', 'updated_at'],
+      }
+    );
+    const translatedFields = entities.flatMap((e) => e.fields);
 
     const rules: Array<{
       id: string;
@@ -180,6 +189,7 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
       userProblems,
       features,
       happyPathSteps,
+      entities,
       translatedFields,
       rules,
       pages,
@@ -290,6 +300,65 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* 0ms Cross-Chapter Consistency & Gap Report */}
+        {gapReport.issues.length > 0 && (
+          <div className="p-4 rounded-[2px] border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-[var(--theme-ink-strong)]">
+                <AlertTriangle size={13} className="text-[var(--theme-warning)] shrink-0" />
+                <span>
+                  {pick({
+                    ko: '교차 챕터 정합성 점검 (0ms)',
+                    en: 'Cross-Chapter Consistency Check',
+                    ja: '章間整合性チェック',
+                    id: 'Pemeriksaan Konsistensi Lintas Bab',
+                  })}
+                </span>
+                <span className="font-mono text-[11px] text-[var(--theme-ink-muted)] tabular-nums">
+                  · {gapReport.issues.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => jumpTo(9)}
+                className="text-[11px] font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
+              >
+                {pick({ ko: 'Ch.09 엣지 케이스 감사 →', en: 'Full Audit in Ch.09 →', ja: 'Ch.09 で詳細監査 →', id: 'Audit Lengkap di Bab 09 →' })}
+              </button>
+            </div>
+            <div className="divide-y divide-[var(--theme-border-hairline)] border border-[var(--theme-border-hairline)] rounded-[2px]">
+              {gapReport.issues.slice(0, 4).map((issue) => (
+                <div
+                  key={issue.id}
+                  className="px-3 py-2 flex items-center justify-between gap-3 text-xs bg-[var(--theme-stage)]"
+                >
+                  <div className="min-w-0 flex items-center gap-2">
+                    <span
+                      className={`font-mono text-[10px] font-bold uppercase shrink-0 ${
+                        issue.severity === 'critical'
+                          ? 'text-[var(--theme-danger)]'
+                          : issue.severity === 'warning'
+                          ? 'text-[var(--theme-warning)]'
+                          : 'text-[var(--theme-ink-muted)]'
+                      }`}
+                    >
+                      [{issue.severity}]
+                    </span>
+                    <span className="text-[var(--theme-ink-primary)] truncate">{issue.title}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => jumpTo(issue.targetChapter, issue.targetSection)}
+                    className="text-[11px] font-medium text-[var(--theme-ink-strong)] hover:underline shrink-0 cursor-pointer whitespace-nowrap"
+                  >
+                    Ch.0{issue.targetChapter} →
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* 01 · Service Identity, Platform & Design Direction */}
         <section className={`p-5 rounded-[2px] border space-y-4 transition-colors ${sectionBorderClass([1, 5])}`}>
@@ -538,22 +607,64 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
             </button>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--theme-ink-muted)]">
-              <Database size={12} />
-              <span>{pick({ ko: '도메인 데이터 필드', en: 'Data Fields', ja: 'データフィールド', id: 'Kolom Data' })}</span>
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--theme-ink-muted)]">
+              <div className="flex items-center gap-1.5">
+                <Database size={12} />
+                <span>
+                  {pick({
+                    ko: `도메인 데이터 모델 (${blueprint.entities.length}개 엔터티 · ${blueprint.translatedFields.length}개 필드)`,
+                    en: `Domain Data Model (${blueprint.entities.length} entities · ${blueprint.translatedFields.length} fields)`,
+                    ja: `データモデル (${blueprint.entities.length}エンティティ・${blueprint.translatedFields.length}項目)`,
+                    id: `Model Data (${blueprint.entities.length} entitas · ${blueprint.translatedFields.length} kolom)`,
+                  })}
+                </span>
+              </div>
             </div>
-            {blueprint.translatedFields.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {blueprint.translatedFields.map((field) => (
+            {blueprint.entities.length > 0 && blueprint.translatedFields.length > 0 ? (
+              <div className="space-y-2.5">
+                {blueprint.entities.map((ent) => (
                   <div
-                    key={field.id}
-                    className="px-3 py-2 rounded-[2px] border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] flex items-center justify-between gap-2 text-xs"
+                    key={ent.id}
+                    className="p-3 rounded-[2px] border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] space-y-2"
                   >
-                    <span className="font-semibold text-[var(--theme-ink-strong)] truncate">{field.label}</span>
-                    <span className="font-mono text-[11px] text-[var(--theme-ink-muted)] shrink-0">
-                      {field.camelCase} · {field.tsType}
-                    </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="font-mono font-bold text-[var(--theme-ink-strong)]">
+                          {ent.name}
+                        </span>
+                        <span className="font-mono text-[11px] text-[var(--theme-ink-muted)]">
+                          ({ent.tableName})
+                        </span>
+                      </div>
+                      {ent.relations.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[var(--theme-ink-secondary)]">
+                          {ent.relations.map((rel) => (
+                            <span key={rel.id} className="inline-flex items-center gap-1">
+                              <Link2 size={10} />
+                              <span>
+                                {rel.type} → {rel.targetEntityName} ({rel.foreignKeySnake})
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {ent.fields.map((field) => (
+                        <div
+                          key={`${ent.id}_${field.id}`}
+                          className="px-2.5 py-1.5 rounded-[2px] border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="font-semibold text-[var(--theme-ink-strong)] truncate">
+                            {field.label}
+                          </span>
+                          <span className="font-mono text-[11px] text-[var(--theme-ink-muted)] shrink-0">
+                            {field.camelCase} · {field.tsType}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>

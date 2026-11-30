@@ -10,7 +10,14 @@ import {
 import { GOGUMA_CHAPTERS } from './chapterData';
 import { generateExecutionPlaybook } from './executionPlaybook';
 import { stripHtmlToPlainText, htmlToCleanMarkdown } from './documentAttachmentParser';
-import { parseDataColumnsInput, translateColumnsToSchema } from './schemaTranslator';
+import {
+  parseDataColumnsInput,
+  translateColumnsToSchema,
+  resolveMultiEntitySchemas,
+  compileMultiEntityTypeScript,
+  compileMultiEntitySqlDdl,
+} from './schemaTranslator';
+import { generateEnvSpec } from './envSpecGenerator';
 
 export interface GogumaMarkdownBundle {
   executionPlaybookMd: string;   // 00_EXECUTION_PLAYBOOK.md
@@ -29,6 +36,7 @@ export interface GogumaMarkdownBundle {
   clinerules: string;            // .clinerules
   claudeMd: string;              // CLAUDE.md
   readmeMd: string;              // README.md
+  envExample: string;            // .env.example
   prototypeHtml: string;         // prototype.html
 }
 
@@ -124,10 +132,15 @@ export function compileMarkdownBundle(
   const keyFeatures = getRaw('3_key_features', '1. SSO 및 토큰 기반 사용자 인증 / 권한 제어\n2. 실시간 대시보드 지표 모니터링 및 상태 시각화\n3. 대용량 데이터 그리드, 다중 조건 필터링 및 검색');
   const happyPath = getRaw('3_happy_path', '접속 ➔ 인증 로그인 ➔ 메인 대시보드 진입 ➔ 데이터 작업 수행 ➔ 실시간 상태 반영 및 결과 확인');
 
-  // Ch 4 Inputs
-  const rawCols = parseDataColumnsInput(formInputs?.['4_data_columns']?.userRawInput || '');
+  // Ch 4 Inputs (Multi-Entity & Single-Entity Backward Compatibility)
+  const rawCh4ColumnsText = formInputs?.['4_data_columns']?.userRawInput || '';
+  const rawCols = parseDataColumnsInput(rawCh4ColumnsText);
   const dataColumns = rawCols.length > 0 ? rawCols : ['id', 'title', 'status', 'ownerId', 'createdAt'];
   const translatedFields = translateColumnsToSchema(dataColumns, {
+    reservedCamelKeys: ['id', 'createdAt', 'updatedAt', 'status', 'metadata'],
+    reservedSnakeKeys: ['id', 'created_at', 'updated_at', 'status', 'metadata'],
+  });
+  const resolvedEntities = resolveMultiEntitySchemas(plan, rawCh4ColumnsText, {
     reservedCamelKeys: ['id', 'createdAt', 'updatedAt', 'status', 'metadata'],
     reservedSnakeKeys: ['id', 'created_at', 'updated_at', 'status', 'metadata'],
   });
@@ -408,22 +421,45 @@ ${allDomainRulesMd}` : ''}
   // --------------------------------------------------------------------------
   // 6. docs/06_DATA_SCHEMA.md
   // --------------------------------------------------------------------------
-  const dataSchemaMd = `# ${projectName} - 데이터 모델 및 API 스키마 (06_DATA_SCHEMA.md)
-
-> **목적**: 서비스 엔터티 모델 및 TypeScript 인터페이스 규약
-
----
-
-## 1. 데이터 엔터티 필드 정의
-\`\`\`text
+  const envSpec = generateEnvSpec(plan, formInputs);
+  const hasMultiEntityModel = resolvedEntities.length > 0;
+  const entityRelationLines = resolvedEntities.flatMap((ent) =>
+    ent.relations.map(
+      (rel) =>
+        `- **${ent.name}** (\`${ent.tableName}\`) ➔ **${rel.targetEntityName}** (\`${rel.targetTableName}\`) · \`${rel.type}\` · FK: \`${rel.foreignKeySnake}\``
+    )
+  );
+  const multiEntityOverviewMd = hasMultiEntityModel
+    ? resolvedEntities
+        .map(
+          (ent, idx) =>
+            `### ${idx + 1}. \`${ent.name}\` (테이블: \`${ent.tableName}\`)${ent.description ? ` — ${ent.description}` : ''}
+- **컬럼**: ${ent.fields.length > 0 ? ent.fields.map((f) => `${f.label}(\`${f.camelCase}\`)`).join(', ') : '(미정의)'}${
+              ent.relations.length > 0
+                ? `\n- **연결 관계**: ${ent.relations.map((r) => `${r.type} → ${r.targetEntityName}(\`${r.foreignKeySnake}\`)`).join(', ')}`
+                : ''
+            }`
+        )
+        .join('\n\n')
+    : `\`\`\`text
 ${dataColumns.join(', ')}
-\`\`\`
+\`\`\``;
 
----
+  const isLocalFirstArch =
+    formType === 'desktop_app' ||
+    pwaSupport === 'offline_first' ||
+    customStackPlain.toLowerCase().includes('indexeddb');
 
-## 2. TypeScript 인터페이스 정의
-\`\`\`typescript
-export type EntityStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED' | 'SUSPENDED';
+  const multiTsCode = hasMultiEntityModel
+    ? compileMultiEntityTypeScript(resolvedEntities, {
+        projectName,
+        formType,
+        pwaSupport,
+        stackSummary: archProfile.uiStack,
+        securitySummary: dataSovereignty.split('\n')[0] || 'RBAC + TLS',
+        isLocalFirst: isLocalFirstArch,
+      })
+    : `export type EntityStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED' | 'SUSPENDED';
 
 export interface MainResourceEntity {
   id: string;               // 고유 식별자 (UUIDv4)
@@ -435,12 +471,52 @@ export interface MainResourceEntity {
 ${translatedFields.map(f => `  ${f.camelCase}${f.isRequired ? '' : '?'}: ${f.tsType}; // ${f.label} (${f.snakeCase})`).join('\n')}
   
   metadata?: Record<string, unknown>; // 확장 메타데이터
-}
-\`\`\`
+}`;
+
+  const multiSqlCode = hasMultiEntityModel
+    ? compileMultiEntitySqlDdl(resolvedEntities, {
+        projectName,
+        formType,
+        stackSummary: archProfile.uiStack,
+        securitySummary: dataSovereignty.split('\n')[0] || 'RBAC + TLS',
+        isLocalFirst: isLocalFirstArch,
+      })
+    : '';
+
+  const dataSchemaMd = `# ${projectName} - 데이터 모델 및 API 스키마 (06_DATA_SCHEMA.md)
+
+> **목적**: 서비스 엔터티 모델, 엔터티 간 관계(${resolvedEntities.length || 1}개 모델), TypeScript/Zod 및 SQL DDL 규약
 
 ---
 
-## 3. 비즈니스 로직 및 유효성 검증 규칙
+## 1. 데이터 엔터티 및 관계 정의
+${multiEntityOverviewMd}${
+    entityRelationLines.length > 0
+      ? `\n\n### 엔터티 간 외래키(FK) 관계 요약\n${entityRelationLines.join('\n')}`
+      : ''
+  }
+
+---
+
+## 2. TypeScript / Zod 인터페이스 정의
+\`\`\`typescript
+${multiTsCode.trim()}
+\`\`\`${
+    multiSqlCode
+      ? `
+
+---
+
+## 3. SQL DDL 및 관계형 제약 조건
+\`\`\`sql
+${multiSqlCode.trim()}
+\`\`\``
+      : ''
+  }
+
+---
+
+## ${multiSqlCode ? '4' : '3'}. 비즈니스 로직 및 유효성 검증 규칙
 ${businessRules}${allDomainRulesMd && !ch4StructuredRules ? `
 
 ### 전 챕터 도메인 제약 사항 (Cross-Chapter Constraints)
@@ -509,7 +585,7 @@ ${domainRuleAssertionsMd}` : ''}
   // --------------------------------------------------------------------------
   const envSetupMd = `# ${projectName} - 개발 환경 세팅 & 배포 가이드 (09_ENV_SETUP.md)
 
-> **목적**: 프로젝트 클론 후 로컬 개발 서버 구동 및 배포 파이프라인 가이드
+> **목적**: 프로젝트 클론 후 로컬 개발 서버 구동, 외부 연동 환경변수(.env) 구성 및 배포 가이드
 
 ---
 
@@ -523,12 +599,19 @@ ${domainRuleAssertionsMd}` : ''}
 # 1. 의존성 설치
 npm install
 
-# 2. 로컬 개발 서버 구동 (포트 3000)
+# 2. 환경변수 파일 복사 및 실제 키 입력 (.env는 절대 Git 커밋 금지)
+cp .env.example .env
+
+# 3. 로컬 개발 서버 구동 (포트 3000)
 npm run dev
 
-# 3. 프로덕션 빌드 검증
+# 4. 프로덕션 빌드 검증
 npm run build
 \`\`\`
+
+---
+
+${envSpec.envSetupMarkdownSection}
 `;
 
   // --------------------------------------------------------------------------
@@ -621,6 +704,7 @@ ${allDomainRulesMd}` : ''}
 ## 📦 패키지 구성
 - \`00_EXECUTION_PLAYBOOK.md\`: 단계별 바이브 코딩 실행 플레이북 및 도메인 전문가 QA 체크리스트
 - \`prototype.html\`: 별도 서버나 설치 없이 브라우저에서 즉시 열리는 단일 파일 인터랙티브 프로토타입
+- \`.env.example\`: 감지된 외부 연동(DB/인증/결제/AI/알림) 기준 환경변수 템플릿
 - \`.cursorrules\`: Cursor AI 에이전트를 위한 아키텍처 및 구현 지침
 - \`CLAUDE.md\`: Claude Code CLI 에이전트를 위한 프로젝트 가이드라인
 - \`docs/\`: 11종 표준 기술 사양서 마크다운 문서
@@ -632,14 +716,15 @@ ${allDomainRulesMd}` : ''}
   - \`06_DATA_SCHEMA.md\`: 데이터 모델 및 TypeScript 엔터티 스키마
   - \`07_SECURITY.md\`: 보안 정책 및 로컬 퍼스트 규정
   - \`08_TEST_CHECKLIST.md\`: 기능 및 반응형 검수 체크리스트
-  - \`09_ENV_SETUP.md\`: 개발 환경 셋업 가이드
+  - \`09_ENV_SETUP.md\`: 개발 환경 셋업 및 환경변수(\`.env\`) 가이드
   - \`10_agent.md\`: AI 코딩 에이전트 작업 지침
   - \`11_system-instructions.md\`: 시스템 프롬프트
 
 ## 🚀 빠른 시작 (Quick Start)
 1. \`00_EXECUTION_PLAYBOOK.md\`를 열어 Phase 1 ~ Phase 4 실행 가이드를 확인합니다.
 2. \`prototype.html\`을 더블 클릭하여 브라우저에서 인터랙티브 동작 화면을 확인합니다.
-3. Cursor 또는 Claude Code에서 본 폴더를 열고 \`00_EXECUTION_PLAYBOOK.md\`의 Phase 1 프롬프트를 입력해 개발을 시작합니다.
+3. \`cp .env.example .env\` 후 \`docs/09_ENV_SETUP.md\` 안내에 따라 필요한 키를 입력합니다.
+4. Cursor 또는 Claude Code에서 본 폴더를 열고 \`00_EXECUTION_PLAYBOOK.md\`의 Phase 1 프롬프트를 입력해 개발을 시작합니다.
 `;
 
   // --------------------------------------------------------------------------
@@ -673,6 +758,7 @@ ${allDomainRulesMd}` : ''}
     clinerules,
     claudeMd,
     readmeMd,
+    envExample: envSpec.envExampleText,
     prototypeHtml,
   };
 }
@@ -811,6 +897,16 @@ export function getMarkdownDocsList(bundle: GogumaMarkdownBundle): MarkdownDocIn
       engTitle: 'Cursor Rules',
       description: 'Cursor AI 에이전트 불변 행동 규칙 및 라이브러리 통제',
       content: bundle.cursorrules,
+    },
+    {
+      id: 'env_example',
+      docNumber: 13,
+      filename: '.env.example',
+      relativePath: '.env.example',
+      title: '환경변수 템플릿 (.env.example)',
+      engTitle: 'Environment Variables Template',
+      description: '서버 전용 시크릿과 VITE_ 공개 변수가 구분된 실행 환경변수 템플릿',
+      content: bundle.envExample,
     },
   ];
 }
