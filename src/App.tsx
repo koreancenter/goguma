@@ -1040,12 +1040,12 @@ export default function App() {
           <Route path="/community" element={<div className="min-h-screen bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)] flex flex-col font-sans"><Navbar /><main className="flex-1"><Community /></main><Footer /></div>} />
           <Route path="/blog" element={<div className="min-h-screen bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)] flex flex-col font-sans"><Navbar /><main className="flex-1"><BlogPage /></main><Footer /></div>} />
           <Route path="/dev-notes" element={<div className="min-h-screen bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)] flex flex-col font-sans"><Navbar /><main className="flex-1"><DevNotesPage /></main><Footer /></div>} />
+          <Route path="/" element={<LandingPage />} />
           <Route path="/welcome" element={<LandingPage />} />
           <Route path="/landing" element={<LandingPage />} />
 
-          {/* Fallbacks: Root access checks session */}
-          <Route path="/" element={currentUser ? <Navigate to="/workspace" replace /> : <Navigate to="/login" replace />} />
-          <Route path="*" element={currentUser ? <Navigate to="/workspace" replace /> : <Navigate to="/login" replace />} />
+          {/* Fallback */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
 

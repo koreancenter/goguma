@@ -230,7 +230,7 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
     {
       id: 'studio-guide',
       label: pick({ ko: '스튜디오 안내', en: 'Studio Guide', ja: 'スタジオ案内', id: 'Panduan Studio' }),
-      action: () => navigateFromMenu('/landing'),
+      action: () => navigateFromMenu('/'),
     },
     {
       id: 'interactive-tour',
@@ -307,7 +307,7 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
         <div className="flex items-center gap-3 sm:gap-4 h-full min-w-0">
           <button
             type="button"
-            onClick={() => navigateFromMenu('/landing')}
+            onClick={() => navigateFromMenu('/')}
             className="h-full px-3 sm:px-4 -ml-3 sm:-ml-4 flex items-center gap-1.5 text-[13px] sm:text-[14px] font-bold text-[var(--theme-bar-text)] bg-[var(--theme-bar-bg)] rounded-none hover:text-[var(--theme-bar-accent)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             title={pick({ ko: '고구마 스튜디오 홈으로 이동', en: 'Go to GOGUMA Studio Home', ja: 'GOGUMAスタジオホームへ', id: 'Ke Beranda GOGUMA Studio' })}
           >
