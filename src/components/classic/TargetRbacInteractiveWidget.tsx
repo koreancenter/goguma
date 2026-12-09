@@ -404,10 +404,10 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
 
     if (nextRoles.length > 0) {
       const roleLines = nextRoles.map(
-        (r) => `- **${r.name}**: ${r.summary || pick({ ko: '서비스 역할', en: 'Service role', ja: 'ロール', id: 'Peran layanan' })}`
+        (r) => `- **${r.name}**: ${r.summary.trim() || pick({ ko: '서비스 이용자 역할', en: 'Service user role', ja: 'ロール', id: 'Peran layanan' })}`
       );
       blocks.push(
-        `### ${pick({ ko: '사용자 역할 (RBAC Roles)', en: 'User Roles (RBAC)', ja: 'ユーザー役割 (RBAC)', id: 'Peran Pengguna (RBAC)' })}`,
+        `### ${pick({ ko: '서비스 이용자 종류 및 역할 (RBAC Roles)', en: 'Service User Types & Roles (RBAC)', ja: '利用者種別と役割 (RBAC)', id: 'Tipe & Peran Pengguna (RBAC)' })}`,
         ...roleLines
       );
     }
@@ -578,7 +578,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
     const newRole: RbacRoleDef = {
       id: `role_${Date.now()}`,
       name: trimmed,
-      summary: pick({ ko: '사용자 정의 역할', en: 'Custom service role', ja: 'カスタム役割', id: 'Peran khusus' }),
+      summary: '',
     };
     const nextRoles = [...roles, newRole];
     const nextResources = resources.map((res) => ({
@@ -592,6 +592,13 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
     setResources(nextResources);
     setNewRoleInput('');
     syncRbacToPlan(nextRoles, nextResources, authFlags);
+  };
+
+  const handleUpdateRoleSummary = (roleId: string, summary: string) => {
+    if (isLocked) return;
+    const nextRoles = roles.map((r) => (r.id === roleId ? { ...r, summary } : r));
+    setRoles(nextRoles);
+    syncRbacToPlan(nextRoles, resources, authFlags);
   };
 
   const handleRemoveRole = (roleId: string) => {
@@ -1734,17 +1741,17 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
         </div>
       )}
 
-      {/* Section A: Role Chips Manager */}
+      {/* Section A: Service User Types Manager */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[18px] font-extrabold text-[var(--theme-ink-strong)] flex items-center gap-2">
             <Users size={17} />
             <span>
               {pick({
-                ko: 'A. 서비스 이용자 역할',
-                en: 'A. Service User Roles',
-                ja: 'A. サービス利用者ロール',
-                id: 'A. Peran Pengguna',
+                ko: 'A. 서비스 이용자 종류',
+                en: 'A. Service User Types',
+                ja: 'A. サービス利用者種別',
+                id: 'A. Jenis Pengguna Layanan',
               })}
             </span>
             <span className="text-xs font-mono text-[var(--theme-ink-muted)] tabular-nums">
@@ -1756,10 +1763,10 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
         {roles.length === 0 && (
           <p className="text-xs text-[var(--theme-ink-muted)]">
             {pick({
-              ko: '현재 등록된 역할이 없습니다. 상단의 [샘플 불러오기]로 유형별 세트를 선택하거나 아래에 역할을 직접 추가하세요.',
-              en: 'No roles added yet. Use Load Sample above or add your first role below.',
-              ja: 'まだ役割が登録されていません。上の「サンプル読込」から選ぶか、下で直接追加してください。',
-              id: 'Belum ada peran. Pilih lewat Muat Sampel di atas atau tambahkan di bawah.',
+              ko: '현재 등록된 이용자 종류가 없습니다. 상단의 [AI 유형 추천] 또는 [샘플 불러오기]를 사용하거나 아래에서 이용자 종류를 직접 추가하세요.',
+              en: 'No user types added yet. Use AI Recommend or Load Sample above, or add your first user type below.',
+              ja: 'まだ利用者種別が登録されていません。上の「AIタイプ推薦」または「サンプル読込」を使うか、下で直接追加してください。',
+              id: 'Belum ada jenis pengguna. Gunakan Rekomendasi AI, Muat Sampel, atau tambahkan di bawah.',
             })}
           </p>
         )}
@@ -1772,7 +1779,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
             >
               <span className="text-sm font-bold text-[var(--theme-ink-strong)]">{role.name}</span>
               <Tooltip
-                content={pick({ ko: `${role.name} 역할 삭제`, en: `Remove ${role.name}`, ja: `${role.name} 削除`, id: `Hapus ${role.name}` })}
+                content={pick({ ko: `${role.name} 삭제`, en: `Remove ${role.name}`, ja: `${role.name} 削除`, id: `Hapus ${role.name}` })}
                 position="top"
               >
                 <button
@@ -1780,7 +1787,7 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
                   disabled={isLocked}
                   onClick={() => handleRemoveRole(role.id)}
                   className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed rounded-none"
-                  aria-label={pick({ ko: `${role.name} 역할 삭제`, en: `Remove ${role.name}`, ja: `${role.name} 削除`, id: `Hapus ${role.name}` })}
+                  aria-label={pick({ ko: `${role.name} 삭제`, en: `Remove ${role.name}`, ja: `${role.name} 削除`, id: `Hapus ${role.name}` })}
                 >
                   <Trash2 size={13} />
                 </button>
@@ -1800,15 +1807,15 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
                   handleAddRole();
                 }
               }}
-              placeholder={pick({ ko: '새 역할명 (예: 배송기사)', en: 'New role (e.g. Courier)', ja: '新しい役割', id: 'Peran baru' })}
-              className="px-3 py-2 text-xs bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none rounded-none w-44 disabled:opacity-60 disabled:cursor-not-allowed"
+              placeholder={pick({ ko: '새 이용자 종류 (예: 배송기사)', en: 'New user type (e.g. Courier)', ja: '新しい利用者種別', id: 'Jenis pengguna baru' })}
+              className="px-3 py-2 text-xs bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none rounded-none w-48 disabled:opacity-60 disabled:cursor-not-allowed"
             />
-            <Tooltip content={pick({ ko: '새 역할 추가', en: 'Add Role', ja: '役割を追加', id: 'Tambah Peran' })} position="top">
+            <Tooltip content={pick({ ko: '새 이용자 종류 추가', en: 'Add User Type', ja: '利用者種別を追加', id: 'Tambah Jenis Pengguna' })} position="top">
               <button
                 type="button"
                 disabled={isLocked}
                 onClick={handleAddRole}
-                aria-label={pick({ ko: '새 역할 추가', en: 'Add Role', ja: '役割を追加', id: 'Tambah Peran' })}
+                aria-label={pick({ ko: '새 이용자 종류 추가', en: 'Add User Type', ja: '利用者種別を追加', id: 'Tambah Jenis Pengguna' })}
                 className="w-8 h-8 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] inline-flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 rounded-none"
               >
                 <Plus size={14} />
@@ -1818,17 +1825,130 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
         </div>
       </div>
 
-      {/* Section B: Interactive RBAC Matrix */}
+      {/* Section B: Service User Roles Definition (Pre-permission Responsibility Split) */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[18px] font-extrabold text-[var(--theme-ink-strong)] flex items-center gap-2">
+            <Users size={17} />
+            <span>
+              {pick({
+                ko: 'B. 서비스 이용자 역할',
+                en: 'B. Service User Roles',
+                ja: 'B. サービス利用者の役割',
+                id: 'B. Peran Pengguna Layanan',
+              })}
+            </span>
+          </h3>
+          <span className="text-xs text-[var(--theme-ink-secondary)]">
+            {pick({
+              ko: '하단(C)에서 세부 권한을 나누기 전, 각 이용자 종류별 담당 역할 정의',
+              en: 'Define each user type’s core responsibility before assigning matrix permissions below',
+              ja: '下表(C)で権限を割り振る前に、各利用者種別の担当役割を定義します',
+              id: 'Tetapkan tanggung jawab tiap jenis pengguna sebelum membagi izin di bagian C',
+            })}
+          </span>
+        </div>
+
+        {roles.length === 0 ? (
+          <div className="px-4 py-4 border border-dashed border-[var(--theme-border-strong)] bg-[var(--theme-stage)] text-xs text-[var(--theme-ink-secondary)]">
+            {pick({
+              ko: '위의 [A. 서비스 이용자 종류]에 이용자를 추가하면 각 이용자별 담당 역할과 책임 범위를 여기에 기록하고 하단(C)에서 세부 권한을 나눌 수 있습니다.',
+              en: 'Add user types in Section A above to define their roles here before splitting permissions in Section C.',
+              ja: '上の「A. サービス利用者種別」を追加すると、それぞれの役割をここで定義し下の(C)で権限を分割できます。',
+              id: 'Tambahkan jenis pengguna pada Bagian A di atas untuk mendefinisikan perannya di sini.',
+            })}
+          </div>
+        ) : (
+          <div className="border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] divide-y divide-[var(--theme-border-hairline)]">
+            {roles.map((role) => {
+              const activeResourcesCount = resources.filter((res) => {
+                const p = res.perms[role.id];
+                return p && (p.read || p.create || p.update || p.delete || p.approve);
+              }).length;
+              return (
+                <div
+                  key={`role-def-${role.id}`}
+                  className="p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4"
+                >
+                  <div className="sm:w-44 shrink-0 flex items-center justify-between sm:block">
+                    <div className="text-xs font-extrabold text-[var(--theme-ink-strong)] truncate">
+                      {role.name}
+                    </div>
+                    <div className="text-[11px] font-mono text-[var(--theme-ink-muted)] tabular-nums">
+                      {resources.length > 0
+                        ? pick({
+                            ko: `권한 배분 ${activeResourcesCount}/${resources.length}개`,
+                            en: `${activeResourcesCount}/${resources.length} rows granted`,
+                            ja: `権限配分 ${activeResourcesCount}/${resources.length}`,
+                            id: `${activeResourcesCount}/${resources.length} izin aktif`,
+                          })
+                        : pick({
+                            ko: '하단 C에서 권한 배분',
+                            en: 'Assign in C below',
+                            ja: '下表Cで権限設定',
+                            id: 'Atur di bagian C',
+                          })}
+                    </div>
+                  </div>
+
+                  <div className="flex-1 flex items-center gap-1.5 min-w-0">
+                    <input
+                      type="text"
+                      value={role.summary}
+                      disabled={isLocked}
+                      onChange={(e) => handleUpdateRoleSummary(role.id, e.target.value)}
+                      placeholder={pick({
+                        ko: `${role.name}의 서비스 내 핵심 역할을 입력하세요 (예: 공문 작성 및 승인 요청)`,
+                        en: `Describe ${role.name}’s core responsibility...`,
+                        ja: `${role.name}の主な役割を入力してください`,
+                        id: `Jelaskan peran utama ${role.name}...`,
+                      })}
+                      className="w-full px-3 py-2 text-xs bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] focus:bg-[var(--theme-canvas)] outline-none rounded-none disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                    {role.summary && !isLocked && (
+                      <Tooltip
+                        content={pick({
+                          ko: `${role.name} 역할 설명 비우기`,
+                          en: `Clear ${role.name} role description`,
+                          ja: `${role.name} の役割説明をクリア`,
+                          id: `Hapus deskripsi peran ${role.name}`,
+                        })}
+                        position="top"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateRoleSummary(role.id, '')}
+                          aria-label={pick({
+                            ko: `${role.name} 역할 설명 비우기`,
+                            en: `Clear ${role.name} role description`,
+                            ja: `${role.name} の役割説明をクリア`,
+                            id: `Hapus deskripsi peran ${role.name}`,
+                          })}
+                          className="w-8 h-8 shrink-0 inline-flex items-center justify-center border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] hover:border-[var(--theme-danger)] rounded-none cursor-pointer"
+                        >
+                          <X size={12} />
+                        </button>
+                      </Tooltip>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Section C: Interactive RBAC Matrix */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-[18px] font-extrabold text-[var(--theme-ink-strong)] flex items-center gap-2">
             <Shield size={17} />
             <span>
               {pick({
-                ko: 'B. 기능 · 데이터별 권한 매트릭스',
-                en: 'B. Resource Permission Matrix',
-                ja: 'B. 機能・データ別権限マトリクス',
-                id: 'B. Matriks Izin Fitur',
+                ko: 'C. 기능 · 데이터별 권한 매트릭스',
+                en: 'C. Resource Permission Matrix',
+                ja: 'C. 機能・データ別権限マトリクス',
+                id: 'C. Matriks Izin Fitur',
               })}
             </span>
           </h3>
@@ -1842,19 +1962,19 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
             <p className="text-xs text-[var(--theme-ink-secondary)] leading-relaxed max-w-xl mx-auto">
               {roles.length === 0 && resources.length === 0
                 ? pick({
-                    ko: '아직 권한 매트릭스 데이터가 비어 있습니다. 기본 샘플 없이 시작하거나 [샘플 불러오기] 버튼으로 유형별 기본 역할 세트를 선택해 바로 시작할 수 있습니다.',
-                    en: 'No sample data is preloaded. Start from scratch by adding roles & features, or click Load Sample to pick a role set.',
-                    ja: 'サンプルデータは未読込の状態です。「サンプル読込」から基本役割セットを選ぶか、役割と機能を直接追加してください。',
-                    id: 'Belum ada data sampel. Mulai dari awal atau pilih paket lewat tombol Muat Sampel.',
+                    ko: '아직 권한 매트릭스 데이터가 비어 있습니다. 기본 샘플 없이 시작하거나 [AI 유형 추천] · [샘플 불러오기] 버튼으로 바로 시작할 수 있습니다.',
+                    en: 'No sample data is preloaded. Start from scratch by adding user types & features, or click AI Recommend / Load Sample.',
+                    ja: 'サンプルデータは未読込の状態です。「AIタイプ推薦」や「サンプル読込」から始めるか、種別と機能を直接追加してください。',
+                    id: 'Belum ada data sampel. Mulai dari awal atau pilih lewat Rekomendasi AI / Muat Sampel.',
                   })
                 : roles.length === 0
                 ? pick({
-                    ko: `기능 항목 ${resources.length}개가 추가되었습니다. 위의 [A. 서비스 이용자 역할]에서 역할을 1개 이상 추가하면 권한 체크 매트릭스가 표시됩니다.`,
-                    en: `${resources.length} resource(s) added. Add at least one role in Section A to configure permissions.`,
+                    ko: `기능 항목 ${resources.length}개가 추가되었습니다. 위의 [A. 서비스 이용자 종류]에서 이용자 종류를 1개 이상 추가하면 권한 체크 매트릭스가 표시됩니다.`,
+                    en: `${resources.length} resource(s) added. Add at least one user type in Section A to configure permissions.`,
                   })
                 : pick({
-                    ko: `역할 ${roles.length}개가 추가되었습니다. 아래 입력창에서 기능/데이터 항목을 1개 이상 추가하면 권한 체크 매트릭스가 표시됩니다.`,
-                    en: `${roles.length} role(s) added. Add at least one feature/resource row below to configure permissions.`,
+                    ko: `이용자 종류 ${roles.length}개가 추가되었습니다. 아래 입력창에서 기능/데이터 항목을 1개 이상 추가하면 권한 체크 매트릭스가 표시됩니다.`,
+                    en: `${roles.length} user type(s) added. Add at least one feature/resource row below to configure permissions.`,
                   })}
             </p>
             <div className="flex flex-wrap justify-center gap-2.5">
@@ -2045,16 +2165,16 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
         </div>
       </div>
 
-      {/* Section C: Access & Authentication Policy */}
+      {/* Section D: Access & Authentication Policy */}
       <div className="space-y-3 pt-4 border-t border-[var(--theme-border-hairline)]">
         <h3 className="text-[16px] font-extrabold text-[var(--theme-ink-strong)] flex items-center gap-2">
           <KeyRound size={16} />
           <span>
             {pick({
-              ko: 'C. 로그인 및 접근 보안 정책',
-              en: 'C. Authentication & Access Policy',
-              ja: 'C. 認証・アクセス方針',
-              id: 'C. Kebijakan Login & Akses',
+              ko: 'D. 로그인 및 접근 보안 정책',
+              en: 'D. Authentication & Access Policy',
+              ja: 'D. 認証・アクセス方針',
+              id: 'D. Kebijakan Login & Akses',
             })}
           </span>
         </h3>

@@ -390,7 +390,7 @@ export function parseRbacFromMarkdown(
   }
 
   const hasStructuredMarker =
-    /사용자 역할 \(RBAC Roles\)|User Roles \(RBAC\)|인증 및 보안 접근 정책|Auth & Access Policy/i.test(plain);
+    /사용자 역할 \(RBAC Roles\)|서비스 이용자 종류 및 역할|User Roles \(RBAC\)|Service User Types & Roles|인증 및 보안 접근 정책|Auth & Access Policy/i.test(plain);
   const hasAnyAuthFlag = Object.values(authFlags).some(Boolean);
   if (hasStructuredMarker || bulletRoles.length > 0 || hasAnyAuthFlag) {
     if (bulletRoles.length > 0 || hasStructuredMarker) {
