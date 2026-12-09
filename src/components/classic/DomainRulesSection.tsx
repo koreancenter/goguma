@@ -1,7 +1,8 @@
 import React from 'react';
-import { Lock, Unlock, Trash2 } from 'lucide-react';
+import { Lock, Unlock, Trash2, Plus } from 'lucide-react';
 import { DomainBusinessRule } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { Tooltip } from '../guide/Tooltip';
 
 export interface DomainRulesSectionProps {
   rules: DomainBusinessRule[];
@@ -110,23 +111,28 @@ export const DomainRulesSection: React.FC<DomainRulesSectionProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleAddRule}
-          disabled={isParentLocked}
-          className={`inline-flex items-center justify-center px-4 py-2.5 rounded-none text-[16px] font-bold transition-colors whitespace-nowrap shrink-0 border ${
-            isParentLocked
-              ? 'text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] cursor-not-allowed'
-              : 'text-[var(--theme-ink-primary)] border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] cursor-pointer'
-          }`}
-          title={
+        <Tooltip
+          content={
             isParentLocked
               ? pick({ ko: '잠금 상태에서는 새 규칙을 추가할 수 없습니다', en: 'Cannot add rules while locked', ja: 'ロック中はルールを追加できません', id: 'Tidak dapat menambah aturan saat terkunci' })
-              : pick({ ko: '새 도메인 규칙 추가', en: 'Add new domain rule', ja: '新しいドメインルールを追加', id: 'Tambah aturan domain baru' })
+              : pick({ ko: '규칙 추가', en: 'Add new domain rule', ja: '新しいドメインルールを追加', id: 'Tambah aturan domain baru' })
           }
+          position="left"
         >
-          <span>{pick({ ko: '+ 규칙 추가', en: '+ Add Rule', ja: '+ ルール追加', id: '+ Tambah Aturan' })}</span>
-        </button>
+          <button
+            type="button"
+            onClick={handleAddRule}
+            disabled={isParentLocked}
+            aria-label={pick({ ko: '규칙 추가', en: 'Add Rule', ja: 'ルール追加', id: 'Tambah Aturan' })}
+            className={`inline-flex items-center justify-center p-2.5 rounded-none transition-colors shrink-0 border ${
+              isParentLocked
+                ? 'text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] cursor-not-allowed'
+                : 'text-[var(--theme-ink-primary)] border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] cursor-pointer'
+            }`}
+          >
+            <Plus size={16} />
+          </button>
+        </Tooltip>
       </div>
 
       {/* Rule Blocks (Sharp Editorial Architecture) */}
@@ -159,57 +165,55 @@ export const DomainRulesSection: React.FC<DomainRulesSectionProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleLock(rule.id)}
-                      disabled={isParentLocked}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none text-[15px] font-bold transition-colors whitespace-nowrap border ${
-                        isParentLocked
-                          ? 'text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] cursor-not-allowed'
-                          : isSelfLocked
-                          ? 'text-[var(--theme-active-text)] bg-[var(--theme-active-bg)] border-[var(--theme-ink-strong)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] cursor-pointer'
-                          : 'text-[var(--theme-ink-primary)] bg-[var(--theme-elevated)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] cursor-pointer'
-                      }`}
-                      title={
+                    <Tooltip
+                      content={
                         isParentLocked
                           ? pick({ ko: '상위 챕터가 잠금되어 있습니다', en: 'Parent chapter is locked', ja: '上位チャプターがロックされています', id: 'Bab induk terkunci' })
                           : isSelfLocked
-                          ? pick({ ko: '편집을 위해 규칙 잠금 해제', en: 'Unlock rule for editing', ja: '編集のためロック解除', id: 'Buka kunci aturan' })
-                          : pick({ ko: '규칙 사양 잠금 (AI drift 방지)', en: 'Lock rule to prevent edits & AI drift', ja: 'ルールをロックして変更・AIドリフトを防止', id: 'Kunci aturan untuk melindungi dari perubahan' })
+                          ? pick({ ko: 'Unlock · 편집을 위해 규칙 잠금 해제', en: 'Unlock rule for editing', ja: '編集のためロック解除', id: 'Buka kunci aturan' })
+                          : pick({ ko: 'Lock Spec · 규칙 사양 잠금 (AI drift 방지)', en: 'Lock rule to prevent edits & AI drift', ja: 'ルールをロックして変更・AIドリフトを防止', id: 'Kunci aturan untuk melindungi dari perubahan' })
                       }
-                      aria-label={isSelfLocked ? `Rule ${ruleNumber} Unlock` : `Rule ${ruleNumber} Lock Spec`}
+                      position="top"
                     >
-                      {isSelfLocked ? (
-                        <>
-                          <Unlock size={14} />
-                          <span>{pick({ ko: 'Unlock', en: 'Unlock', ja: '解除', id: 'Buka Kunci' })}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Lock size={14} />
-                          <span>{pick({ ko: 'Lock Spec', en: 'Lock Spec', ja: 'ロック', id: 'Kunci' })}</span>
-                        </>
-                      )}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleLock(rule.id)}
+                        disabled={isParentLocked}
+                        className={`inline-flex items-center justify-center p-2.5 rounded-none transition-colors border ${
+                          isParentLocked
+                            ? 'text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] cursor-not-allowed'
+                            : isSelfLocked
+                            ? 'text-[var(--theme-active-text)] bg-[var(--theme-active-bg)] border-[var(--theme-ink-strong)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] cursor-pointer'
+                            : 'text-[var(--theme-ink-primary)] bg-[var(--theme-elevated)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] cursor-pointer'
+                        }`}
+                        aria-label={isSelfLocked ? `Rule ${ruleNumber} Unlock` : `Rule ${ruleNumber} Lock Spec`}
+                      >
+                        {isSelfLocked ? <Unlock size={15} /> : <Lock size={15} />}
+                      </button>
+                    </Tooltip>
 
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteRule(rule.id)}
-                      disabled={isLocked}
-                      className={`inline-flex items-center justify-center h-10 w-10 rounded-none border border-[var(--theme-border-hairline)] transition-colors shrink-0 ${
-                        isLocked
-                          ? 'opacity-35 cursor-not-allowed text-[var(--theme-ink-muted)] bg-[var(--theme-subtle)]'
-                          : 'text-[var(--theme-ink-secondary)] bg-[var(--theme-elevated)] hover:text-[var(--theme-hover-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] cursor-pointer'
-                      }`}
-                      title={
+                    <Tooltip
+                      content={
                         isLocked
                           ? pick({ ko: '잠금 상태에서는 삭제할 수 없습니다', en: 'Cannot delete while locked', ja: 'ロック中は削除できません', id: 'Tidak dapat dihapus saat terkunci' })
                           : pick({ ko: '규칙 삭제', en: 'Delete rule', ja: 'ルール削除', id: 'Hapus aturan' })
                       }
-                      aria-label={`Rule ${ruleNumber} ${pick({ ko: '삭제', en: 'Delete', ja: '削除', id: 'Hapus' })}`}
+                      position="top"
                     >
-                      <Trash2 size={16} />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRule(rule.id)}
+                        disabled={isLocked}
+                        className={`inline-flex items-center justify-center h-10 w-10 rounded-none border border-[var(--theme-border-hairline)] transition-colors shrink-0 ${
+                          isLocked
+                            ? 'opacity-35 cursor-not-allowed text-[var(--theme-ink-muted)] bg-[var(--theme-subtle)]'
+                            : 'text-[var(--theme-ink-secondary)] bg-[var(--theme-elevated)] hover:text-[var(--theme-hover-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] cursor-pointer'
+                        }`}
+                        aria-label={`Rule ${ruleNumber} ${pick({ ko: '삭제', en: 'Delete', ja: '削除', id: 'Hapus' })}`}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
 

@@ -94,17 +94,17 @@ export default function App() {
   // Local-First Auth State (Zero Server Independent Session)
   // --------------------------------------------------------------------------
   const [currentUser, setCurrentUser] = useState<LocalUser | null>(() => auth.currentUser);
+  const currentUserRef = useRef<LocalUser | null>(currentUser);
+  currentUserRef.current = currentUser;
+  const prevUserRef = useRef<LocalUser | null | undefined>(undefined);
+  const languageRef = useRef(language);
+  languageRef.current = language;
 
   useEffect(() => {
     return auth.onAuthStateChanged((user) => {
       setCurrentUser(user);
     });
   }, []);
-
-  const handleLogout = async () => {
-    await auth.signOut();
-    navigate('/login', { replace: true, state: null });
-  };
 
   // --------------------------------------------------------------------------
   // 1. Unidirectional Local-First State (docs/06_DATA_SCHEMA.md)
@@ -149,7 +149,9 @@ export default function App() {
   // --------------------------------------------------------------------------
   // 3. Persistence Indicator State (Clean UX: Saving... -> Saved at hh:mm:ss)
   // --------------------------------------------------------------------------
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'guest'>(() =>
+    auth.currentUser?.isAnonymous ? 'guest' : 'idle'
+  );
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
 
@@ -163,11 +165,33 @@ export default function App() {
   const cachedPrototypeRef = useRef(cachedPrototype);
   cachedPrototypeRef.current = cachedPrototype;
 
+  const resetWorkspaceToBlank = useCallback((nextStatus: 'idle' | 'guest' = 'idle') => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    setProject(createInitialProject(languageRef.current));
+    setPlan(INITIAL_SITE_PLAN);
+    setFormInputs({});
+    setUpdatedChapters(new Set());
+    setCachedPrototype(null);
+    setLastSavedTime(null);
+    setSaveStatus(nextStatus);
+  }, []);
+
+  const handleLogout = async () => {
+    await auth.signOut();
+    resetWorkspaceToBlank('idle');
+    navigate('/', { replace: true, state: null });
+  };
+
   // --------------------------------------------------------------------------
-  // 4. Initial Local Storage (IndexedDB) Hydration
+  // 4. Auth-Scoped Local Storage (IndexedDB) Hydration & Guest Sandbox Isolation
   // --------------------------------------------------------------------------
   useEffect(() => {
     let isMounted = true;
+    const prevUser = prevUserRef.current;
+    prevUserRef.current = currentUser;
 
     async function hydrateFromLocalDb() {
       try {
@@ -268,7 +292,84 @@ export default function App() {
       }
     }
 
-    hydrateFromLocalDb();
+    async function flushGuestSandboxToLocalDb() {
+      setSaveStatus('saving');
+      try {
+        await Promise.all([
+          setDoc(doc(db, 'projects', 'active_project'), projectRef.current),
+          setDoc(doc(db, 'plans', 'active_plan'), planRef.current),
+          setDoc(doc(db, 'form_inputs', 'active_inputs'), formInputsRef.current),
+        ]);
+
+        if (cachedPrototypeRef.current) {
+          const { compileMarkdownBundle } = await import('./lib/markdownBundleCompiler');
+          const bundle = compileMarkdownBundle(
+            planRef.current,
+            formInputsRef.current,
+            projectRef.current.lockedChapters,
+            cachedPrototypeRef.current.html
+          );
+          const entity: CompiledArtifactEntity = {
+            projectId: projectRef.current.id,
+            proposalMd: bundle.proposalMd,
+            roadmapMd: bundle.roadmapMd,
+            designMd: bundle.designMd,
+            specMd: bundle.specMd,
+            archConstitutionMd: bundle.archConstitutionMd,
+            dataSchemaMd: bundle.dataSchemaMd,
+            securityMd: bundle.securityMd,
+            testChecklistMd: bundle.testChecklistMd,
+            envSetupMd: bundle.envSetupMd,
+            systemInstructionsMd: bundle.systemInstructionsMd,
+            prototypeHtml: cachedPrototypeRef.current.html,
+            specSignature: cachedPrototypeRef.current.specSignature || '',
+            modelLabel: cachedPrototypeRef.current.modelLabel || '',
+            compiledAt: cachedPrototypeRef.current.generatedAt || new Date().toISOString(),
+          };
+          await setDoc(doc(db, 'compiled_artifacts', 'active_artifact'), entity);
+        }
+
+        if (isMounted) {
+          const now = new Date();
+          const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+          setLastSavedTime(timeStr);
+          setSaveStatus('saved');
+        }
+      } catch (err) {
+        console.error('Failed to promote guest sandbox to local storage:', err);
+        if (isMounted) setSaveStatus('idle');
+      }
+    }
+
+    // 1. Logged out: keep workspace isolated & clean in memory (do not read persisted user artifacts)
+    if (!currentUser) {
+      if (prevUser !== undefined) {
+        resetWorkspaceToBlank('idle');
+      }
+      return;
+    }
+
+    // 2. Guest Mode: isolated ephemeral in-memory sandbox (never reads or overwrites persisted localDb)
+    if (currentUser.isAnonymous) {
+      if (prevUser === undefined || !prevUser || !prevUser.isAnonymous || prevUser.uid !== currentUser.uid) {
+        resetWorkspaceToBlank('guest');
+      } else {
+        setSaveStatus('guest');
+      }
+      return;
+    }
+
+    // 3. Guest -> Registered upgrade: preserve in-memory guest sandbox work and flush immediately to localDb
+    if (prevUser?.isAnonymous && !currentUser.isAnonymous) {
+      flushGuestSandboxToLocalDb();
+      return;
+    }
+
+    // 4. Normal Registered Session sign-in / initial load: hydrate saved artifacts from localDb
+    if (prevUser === undefined || prevUser === null || prevUser.uid !== currentUser.uid) {
+      setSaveStatus('idle');
+      hydrateFromLocalDb();
+    }
 
     return () => {
       isMounted = false;
@@ -276,18 +377,38 @@ export default function App() {
         clearTimeout(debounceTimerRef.current);
       }
     };
-  }, []);
+  }, [currentUser, resetWorkspaceToBlank]);
 
   // --------------------------------------------------------------------------
   // 5. Auto-persistence Debounce (300ms) with Zero-Flicker Status Feedback
   // --------------------------------------------------------------------------
   const schedulePersistence = useCallback(() => {
-    setSaveStatus('saving');
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
 
+    const activeUser = currentUserRef.current;
+    if (!activeUser) {
+      setSaveStatus('idle');
+      return;
+    }
+
+    // Guest Mode is strictly non-persistent: keep edits in React memory only
+    if (activeUser.isAnonymous) {
+      setSaveStatus('guest');
+      return;
+    }
+
+    setSaveStatus('saving');
+
     debounceTimerRef.current = window.setTimeout(async () => {
+      const targetUser = currentUserRef.current;
+      if (!targetUser || targetUser.isAnonymous) {
+        setSaveStatus(targetUser?.isAnonymous ? 'guest' : 'idle');
+        return;
+      }
+
       try {
         await Promise.all([
           setDoc(doc(db, 'projects', 'active_project'), projectRef.current),
@@ -559,6 +680,11 @@ export default function App() {
 
   const handleSavePrototypeArtifact = useCallback(async (artifact: CachedPrototypeArtifact | null) => {
     setCachedPrototype(artifact);
+    const activeUser = currentUserRef.current;
+    if (!activeUser || activeUser.isAnonymous) {
+      return;
+    }
+
     try {
       const { compileMarkdownBundle } = await import('./lib/markdownBundleCompiler');
       const bundle = compileMarkdownBundle(
@@ -976,6 +1102,7 @@ export default function App() {
                     formInputs={formInputs}
                     lockedChapters={project.lockedChapters}
                     cachedPrototypeHtml={cachedPrototype?.html}
+                    isGuestMode={Boolean(currentUser?.isAnonymous)}
                   />
                 </main>
                 <Footer />

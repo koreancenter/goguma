@@ -15,6 +15,8 @@ import {
   Trash2,
   Link2,
   Lock,
+  FileCode,
+  Circle,
 } from 'lucide-react';
 import {
   DomainEntitySpec,
@@ -31,6 +33,7 @@ import {
   toSnakePluralTable,
 } from '../../lib/schemaTranslator';
 import { TermBadge } from '../guide/TermBadge';
+import { Tooltip } from '../guide/Tooltip';
 
 export interface SchemaFieldMapping {
   id: string;
@@ -663,26 +666,34 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleCopySqlDdl}
-            disabled={resolvedEntities.length === 0}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] text-[15px] font-bold text-[var(--theme-ink-primary)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
-            title={pick({ ko: '다중 엔터티 PostgreSQL / SQLite DDL 복사', en: 'Copy Multi-Entity SQL DDL', ja: 'SQL DDL をコピー', id: 'Salin SQL DDL' })}
+          <Tooltip
+            content={pick({ ko: '다중 엔터티 PostgreSQL / SQLite DDL 복사', en: 'Copy Multi-Entity SQL DDL', ja: 'SQL DDL をコピー', id: 'Salin SQL DDL' })}
+            position="bottom"
           >
-            <Table size={15} />
-            <span>{pick({ ko: 'SQL DDL 복사', en: 'Copy SQL DDL', ja: 'SQL DDL コピー', id: 'Salin SQL DDL' })}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleCopySchemaDefinition}
-            disabled={resolvedEntities.length === 0}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[15px] font-bold text-[var(--theme-btn-text)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
-            title={pick({ ko: '전체 엔터티 TypeScript + Zod 규격 복사', en: 'Copy TypeScript + Zod Schemas', ja: 'TypeScript + Zod をコピー', id: 'Salin Tipe TS + Zod' })}
+            <button
+              type="button"
+              onClick={handleCopySqlDdl}
+              disabled={resolvedEntities.length === 0}
+              aria-label={pick({ ko: 'SQL DDL 복사', en: 'Copy SQL DDL', ja: 'SQL DDL コピー', id: 'Salin SQL DDL' })}
+              className="flex items-center justify-center w-9 h-9 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Table size={16} />
+            </button>
+          </Tooltip>
+          <Tooltip
+            content={pick({ ko: '전체 엔터티 TypeScript + Zod 규격 복사', en: 'Copy TypeScript + Zod Schemas', ja: 'TypeScript + Zod をコピー', id: 'Salin Tipe TS + Zod' })}
+            position="bottom"
           >
-            <Sparkles size={15} />
-            <span>{pick({ ko: 'TS + Zod 복사', en: 'Copy TS + Zod', ja: 'TS + Zod コピー', id: 'Salin TS + Zod' })}</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleCopySchemaDefinition}
+              disabled={resolvedEntities.length === 0}
+              aria-label={pick({ ko: 'TS + Zod 복사', en: 'Copy TS + Zod', ja: 'TS + Zod コピー', id: 'Salin TS + Zod' })}
+              className="flex items-center justify-center w-9 h-9 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <FileCode size={16} />
+            </button>
+          </Tooltip>
         </div>
       </div>
 
@@ -704,12 +715,24 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
           <div className="flex flex-wrap items-center gap-2">
             {entitiesForUi.map((ent, idx) => {
               const isActive = ent.id === activeEntitySpec.id;
+              const entityLabel = `${toPascalCaseEntity(ent.name)}`;
+              const entityTip = isActive
+                ? pick({ ko: `${entityLabel} 편집 중`, en: `Editing ${entityLabel}`, ja: `${entityLabel} 編集中`, id: `Mengedit ${entityLabel}` })
+                : pick({ ko: `${entityLabel} 선택`, en: `Select ${entityLabel}`, ja: `${entityLabel} を選択`, id: `Pilih ${entityLabel}` });
               return (
-                <button
+                <div
                   key={ent.id}
-                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  tabIndex={0}
                   onClick={() => setSelectedEntityId(ent.id)}
-                  className={`px-3.5 py-2 rounded-none text-[14px] font-bold border transition-colors cursor-pointer inline-flex items-center gap-2 ${
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedEntityId(ent.id);
+                    }
+                  }}
+                  className={`pl-3 pr-1.5 py-1.5 rounded-none text-[14px] font-bold border transition-colors cursor-pointer inline-flex items-center gap-2 outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
                     isActive
                       ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                       : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -718,37 +741,59 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                   <span className="font-mono text-[12px] opacity-70 tabular-nums">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
-                  <span>{toPascalCaseEntity(ent.name)}</span>
+                  <span>{entityLabel}</span>
                   {ent.relations.length > 0 && (
                     <span className="font-mono text-[11px] opacity-75 tabular-nums">
                       · {ent.relations.length}FK
                     </span>
                   )}
-                </button>
+                  <Tooltip content={entityTip} position="top">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedEntityId(ent.id);
+                      }}
+                      aria-label={entityTip}
+                      aria-pressed={isActive}
+                      className={`w-5 h-5 inline-flex items-center justify-center border rounded-none cursor-pointer ${
+                        isActive
+                          ? 'border-current/40 text-current'
+                          : 'border-[var(--theme-border-hairline)] text-[var(--theme-ink-muted)] hover:text-[var(--theme-ink-strong)]'
+                      }`}
+                    >
+                      {isActive ? <Check size={11} /> : <Circle size={9} />}
+                    </button>
+                  </Tooltip>
+                </div>
               );
             })}
 
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={handleAddEntity}
-              className="px-3.5 py-2 rounded-none text-[14px] font-bold border border-dashed border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
-            >
-              <Plus size={14} />
-              <span>{pick({ ko: '엔터티 추가', en: 'Add Entity', ja: 'エンティティ追加', id: 'Tambah Entitas' })}</span>
-            </button>
+            <Tooltip content={pick({ ko: '엔터티 추가', en: 'Add Entity', ja: 'エンティティ追加', id: 'Tambah Entitas' })} position="top">
+              <button
+                type="button"
+                disabled={isLocked}
+                onClick={handleAddEntity}
+                aria-label={pick({ ko: '엔터티 추가', en: 'Add Entity', ja: 'エンティティ追加', id: 'Tambah Entitas' })}
+                className="w-9 h-9 rounded-none border border-dashed border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center"
+              >
+                <Plus size={15} />
+              </button>
+            </Tooltip>
           </div>
 
           {entitiesForUi.length > 1 && (
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={() => handleDeleteEntity(activeEntitySpec.id)}
-              className="px-3 py-1.5 rounded-none text-[13px] font-bold border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-danger)] hover:border-[var(--theme-danger)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
-            >
-              <Trash2 size={13} />
-              <span>{pick({ ko: '선택 엔터티 삭제', en: 'Delete Entity', ja: '削除', id: 'Hapus Entitas' })}</span>
-            </button>
+            <Tooltip content={pick({ ko: '선택 엔터티 삭제', en: 'Delete Entity', ja: '選択エンティティを削除', id: 'Hapus Entitas' })} position="left">
+              <button
+                type="button"
+                disabled={isLocked}
+                onClick={() => handleDeleteEntity(activeEntitySpec.id)}
+                aria-label={pick({ ko: '선택 엔터티 삭제', en: 'Delete Entity', ja: '選択エンティティを削除', id: 'Hapus Entitas' })}
+                className="w-9 h-9 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-danger)] hover:border-[var(--theme-danger)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center"
+              >
+                <Trash2 size={14} />
+              </button>
+            </Tooltip>
           )}
         </div>
 
@@ -831,15 +876,17 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  disabled={isLocked}
-                  onClick={handleAddRelation}
-                  className="px-3.5 py-1.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-[13px] font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1"
-                >
-                  <Plus size={13} />
-                  <span>{pick({ ko: '관계 연결', en: 'Link', ja: '接続', id: 'Hubungkan' })}</span>
-                </button>
+                <Tooltip content={pick({ ko: '외래키(FK) 관계 연결', en: 'Link Relation', ja: 'リレーション接続', id: 'Hubungkan Relasi' })} position="top">
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    onClick={handleAddRelation}
+                    aria-label={pick({ ko: '외래키(FK) 관계 연결', en: 'Link Relation', ja: 'リレーション接続', id: 'Hubungkan Relasi' })}
+                    className="w-8 h-8 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center shrink-0"
+                  >
+                    <Link2 size={14} />
+                  </button>
+                </Tooltip>
               </div>
             ) : (
               <span className="text-[13px] text-[var(--theme-ink-muted)]">
@@ -866,15 +913,17 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
                   <span className="font-mono text-[12px] text-[var(--theme-ink-secondary)]">
                     {rel.type} · FK: {rel.foreignKey || 'id'}
                   </span>
-                  <button
-                    type="button"
-                    disabled={isLocked}
-                    onClick={() => handleRemoveRelation(rel.id)}
-                    className="text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    aria-label="Remove relation"
-                  >
-                    <Trash2 size={12} />
-                  </button>
+                  <Tooltip content={pick({ ko: '연결 관계 삭제', en: 'Remove relation', ja: '接続を削除', id: 'Hapus relasi' })} position="top">
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      onClick={() => handleRemoveRelation(rel.id)}
+                      className="p-0.5 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed rounded-none"
+                      aria-label={pick({ ko: '연결 관계 삭제', en: 'Remove relation', ja: '接続を削除', id: 'Hapus relasi' })}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </Tooltip>
                 </div>
               ))}
             </div>
@@ -893,18 +942,51 @@ export const VisualSchemaBridgeWidget: React.FC<VisualSchemaBridgeWidgetProps> =
           </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {presetDomainTemplates.map((tmpl) => (
-            <button
-              key={tmpl.name}
-              type="button"
-              disabled={isLocked}
-              onClick={() => handleApplyPreset(tmpl)}
-              className="px-4 py-3 rounded-none bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-primary)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] text-left transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-between gap-2"
-            >
-              <span className="text-[15px] font-bold">{tmpl.name}</span>
-              <span className="font-mono text-[12px] opacity-75 shrink-0">{tmpl.summary}</span>
-            </button>
-          ))}
+          {presetDomainTemplates.map((tmpl) => {
+            const presetTip = pick({
+              ko: `${tmpl.name} 템플릿 적용`,
+              en: `Apply ${tmpl.name} preset`,
+              ja: `${tmpl.name} 適用`,
+              id: `Terapkan ${tmpl.name}`,
+            });
+            return (
+              <div
+                key={tmpl.name}
+                role="button"
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && handleApplyPreset(tmpl)}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleApplyPreset(tmpl);
+                  }
+                }}
+                className={`px-4 py-3 rounded-none bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] text-left transition-colors flex items-center justify-between gap-2 outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="text-[15px] font-bold truncate">{tmpl.name}</div>
+                  <div className="font-mono text-[12px] text-[var(--theme-ink-muted)] truncate">{tmpl.summary}</div>
+                </div>
+                <Tooltip content={presetTip} position="left">
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleApplyPreset(tmpl);
+                    }}
+                    aria-label={presetTip}
+                    className="w-7 h-7 inline-flex items-center justify-center border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] rounded-none cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    <Sparkles size={13} />
+                  </button>
+                </Tooltip>
+              </div>
+            );
+          })}
         </div>
       </div>
 

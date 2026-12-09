@@ -7,7 +7,9 @@ import {
   Copy, Check, ChevronLeft, ChevronRight,
   Monitor, Tablet, Smartphone, Search, FileDown,
   Code, Database, Layers, CheckCheck, Bot, RotateCcw,
-  SlidersHorizontal, ArrowRight, Sparkles, Trash2, AlertTriangle
+  SlidersHorizontal, ArrowRight, Sparkles, Trash2, AlertTriangle,
+  LayoutDashboard, Play, FileText, Network, Code2, Download,
+  ArrowLeft, X, Settings, CheckCircle2, Inbox, Ban, Users, User, Shield
 } from 'lucide-react';
 import CodeMirror, { EditorView } from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
@@ -48,6 +50,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import VisualSitemap from './VisualSitemap';
 import LiveBlueprintView from './LiveBlueprintView';
 import { TermBadge } from '../guide/TermBadge';
+import { Tooltip } from '../guide/Tooltip';
 
 interface SpecPreviewPanelProps {
   plan: SitePlan;
@@ -658,68 +661,95 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
       className={`${width ? '' : 'w-full'} h-full flex flex-col bg-[var(--theme-stage)] p-4 sm:p-6 gap-3 shrink-0 select-none text-[var(--theme-ink-primary)] font-sans overflow-hidden`}
       aria-label={pick({ ko: '실시간 기획 청사진 및 기획 사양서', en: 'Live Blueprint & Spec Docs', ja: 'リアルタイム設計図＆仕様書', id: 'Blueprint Langsung & Dokumen Spek' })}
     >
-      {/* Flat 5-Tab Editorial Underline Switcher */}
+      {/* Flat 5-Tab Editorial Underline Switcher (Icon + Tooltip) */}
       <div className="flex items-center justify-between gap-4 shrink-0 border-b border-[var(--theme-border-hairline)] overflow-x-auto no-scrollbar">
-        <div className="inline-flex items-center gap-4 sm:gap-6">
+        <div role="tablist" className="inline-flex items-center gap-1.5 sm:gap-2 pb-1">
           {(
             [
               {
                 id: 'blueprint',
                 label: pick({ ko: '라이브 청사진', en: 'Live Blueprint', ja: 'ライブ設計図', id: 'Blueprint Langsung' }),
+                Icon: LayoutDashboard,
               },
               {
                 id: 'prototype',
                 label: pick({ ko: 'AI 시뮬레이션', en: 'AI Simulation', ja: 'AIシミュレーション', id: 'Simulasi AI' }),
+                Icon: Play,
               },
               {
                 id: 'docs',
                 label: pick({ ko: '기획 사양서', en: 'Spec Docs', ja: '企画仕様書', id: 'Dokumen Spek' }),
+                Icon: FileText,
               },
               {
                 id: 'sitemap',
                 label: pick({ ko: '화면 구조도', en: 'Screen Map', ja: '画面構造図', id: 'Peta Layar' }),
+                Icon: Network,
               },
               {
                 id: 'devhub',
                 label: pick({ ko: '개발 코드 · 프롬프트', en: 'Code & Prompt', ja: '開発コード・プロンプト', id: 'Kode & Prompt' }),
+                Icon: Code2,
               },
             ] as const
-          ).map((tab) => {
-            const isActive = activeTab === tab.id;
+          ).map(({ id, label, Icon }) => {
+            const isActive = activeTab === id;
+            const tooltipLabel =
+              id === 'blueprint' && isSyncing
+                ? `${label} · ${pick({ ko: '반영 중', en: 'Syncing', ja: '反映中', id: 'Sinkron' })}`
+                : label;
             return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative pb-2.5 text-[13px] transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                  isActive
-                    ? 'text-[var(--theme-ink-strong)] font-semibold'
-                    : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] font-medium'
-                }`}
-              >
-                <span>{tab.label}</span>
-                {tab.id === 'blueprint' && isSyncing && (
-                  <span className="text-[10px] text-[var(--theme-ink-muted)] font-normal">
-                    · {pick({ ko: '반영 중', en: 'Syncing', ja: '反映中', id: 'Sinkron' })}
-                  </span>
-                )}
-                {isActive && (
-                  <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--theme-ink-strong)]" />
-                )}
-              </button>
+              <Tooltip key={id} content={tooltipLabel}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={tooltipLabel}
+                  onClick={() => setActiveTab(id)}
+                  className={`relative w-9 h-8 flex items-center justify-center rounded-[2px] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                    isActive
+                      ? 'text-[var(--theme-ink-strong)] bg-[var(--theme-canvas)]'
+                      : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                  }`}
+                >
+                  <Icon size={15} />
+                  {id === 'blueprint' && isSyncing && (
+                    <span
+                      className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[var(--theme-seal)] animate-pulse"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {isActive && (
+                    <span className="absolute -bottom-1 left-0 right-0 h-[2px] bg-[var(--theme-ink-strong)]" />
+                  )}
+                </button>
+              </Tooltip>
             );
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigate('/export')}
-          className="pb-2.5 text-[11px] font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0"
-          title={pick({ ko: '전체 산출물 및 프롬프트 내보내기', en: 'Export bundle & prompts', ja: '成果物・プロンプト出力', id: 'Ekspor bundel & prompt' })}
+        <Tooltip
+          content={pick({
+            ko: '전체 산출물 및 프롬프트 내보내기',
+            en: 'Export bundle & prompts',
+            ja: '成果物・プロンプト出力',
+            id: 'Ekspor bundel & prompt',
+          })}
         >
-          <Bot size={12} />
-          <span>{pick({ ko: '전체 내보내기', en: 'Export', ja: 'エクスポート', id: 'Ekspor' })}</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => navigate('/export')}
+            aria-label={pick({
+              ko: '전체 산출물 및 프롬프트 내보내기',
+              en: 'Export bundle & prompts',
+              ja: '成果物・プロンプト出力',
+              id: 'Ekspor bundel & prompt',
+            })}
+            className="w-8 h-8 mb-1 flex items-center justify-center rounded-[2px] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+          >
+            <Download size={14} />
+          </button>
+        </Tooltip>
       </div>
 
       {/* Left ↔ Right Live Sync Context Strip */}
@@ -737,42 +767,56 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
           </span>
         </div>
 
-        {(activeTab === 'blueprint' || activeTab === 'prototype') && currentChapter === 6 && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('sitemap')}
-            className="text-[11px] font-medium text-[var(--theme-ink-strong)] hover:underline cursor-pointer shrink-0"
-          >
-            {pick({ ko: '화면 구조도 보기 →', en: 'Open Screen Map →', ja: '画面構造図 →', id: 'Lihat Peta Layar →' })}
-          </button>
-        )}
-        {(activeTab === 'blueprint' || activeTab === 'prototype') && (currentChapter === 4 || currentChapter === 7) && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('devhub')}
-            className="text-[11px] font-medium text-[var(--theme-ink-strong)] hover:underline cursor-pointer shrink-0"
-          >
-            {pick({ ko: '코드 · DB 스키마 보기 →', en: 'View Code & Schema →', ja: 'コード・DB設計 →', id: 'Lihat Kode & Skema →' })}
-          </button>
-        )}
-        {(activeTab === 'blueprint' || activeTab === 'prototype') && (currentChapter === 8 || currentChapter === 9) && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('docs')}
-            className="text-[11px] font-medium text-[var(--theme-ink-strong)] hover:underline cursor-pointer shrink-0"
-          >
-            {pick({ ko: '사양서 보기 →', en: 'View Specs →', ja: '仕様書を見る →', id: 'Lihat Spek →' })}
-          </button>
-        )}
-        {activeTab !== 'blueprint' && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('blueprint')}
-            className="text-[11px] font-medium text-[var(--theme-ink-strong)] hover:underline cursor-pointer shrink-0"
-          >
-            {pick({ ko: '라이브 청사진 →', en: 'Live Blueprint →', ja: 'ライブ設計図 →', id: 'Blueprint Langsung →' })}
-          </button>
-        )}
+        <div className="flex items-center gap-1 shrink-0">
+          {(activeTab === 'blueprint' || activeTab === 'prototype') && currentChapter === 6 && (
+            <Tooltip content={pick({ ko: '화면 구조도 보기', en: 'Open Screen Map', ja: '画面構造図', id: 'Lihat Peta Layar' })}>
+              <button
+                type="button"
+                onClick={() => setActiveTab('sitemap')}
+                aria-label={pick({ ko: '화면 구조도 보기', en: 'Open Screen Map', ja: '画面構造図', id: 'Lihat Peta Layar' })}
+                className="w-6 h-6 flex items-center justify-center rounded-[2px] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <Network size={13} />
+              </button>
+            </Tooltip>
+          )}
+          {(activeTab === 'blueprint' || activeTab === 'prototype') && (currentChapter === 4 || currentChapter === 7) && (
+            <Tooltip content={pick({ ko: '코드 · DB 스키마 보기', en: 'View Code & Schema', ja: 'コード・DB設計', id: 'Lihat Kode & Skema' })}>
+              <button
+                type="button"
+                onClick={() => setActiveTab('devhub')}
+                aria-label={pick({ ko: '코드 · DB 스키마 보기', en: 'View Code & Schema', ja: 'コード・DB設計', id: 'Lihat Kode & Skema' })}
+                className="w-6 h-6 flex items-center justify-center rounded-[2px] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <Code2 size={13} />
+              </button>
+            </Tooltip>
+          )}
+          {(activeTab === 'blueprint' || activeTab === 'prototype') && (currentChapter === 8 || currentChapter === 9) && (
+            <Tooltip content={pick({ ko: '사양서 보기', en: 'View Specs', ja: '仕様書を見る', id: 'Lihat Spek' })}>
+              <button
+                type="button"
+                onClick={() => setActiveTab('docs')}
+                aria-label={pick({ ko: '사양서 보기', en: 'View Specs', ja: '仕様書を見る', id: 'Lihat Spek' })}
+                className="w-6 h-6 flex items-center justify-center rounded-[2px] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <FileText size={13} />
+              </button>
+            </Tooltip>
+          )}
+          {activeTab !== 'blueprint' && (
+            <Tooltip content={pick({ ko: '라이브 청사진 보기', en: 'Live Blueprint', ja: 'ライブ設計図', id: 'Blueprint Langsung' })}>
+              <button
+                type="button"
+                onClick={() => setActiveTab('blueprint')}
+                aria-label={pick({ ko: '라이브 청사진 보기', en: 'Live Blueprint', ja: 'ライブ設計図', id: 'Blueprint Langsung' })}
+                className="w-6 h-6 flex items-center justify-center rounded-[2px] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <LayoutDashboard size={13} />
+              </button>
+            </Tooltip>
+          )}
+        </div>
       </div>
 
       {/* Exhibition Piece Surface */}
@@ -858,62 +902,57 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
                   </div>
 
                   {prototypeError && (
-                    <div className="p-3.5 rounded-[2px] border border-[var(--theme-danger)] bg-[var(--theme-danger-bg)] text-[var(--theme-danger)] text-xs flex items-start gap-2">
-                      <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-                      <div className="space-y-1">
+                    <div className="p-3.5 rounded-[2px] border border-[var(--theme-danger)] bg-[var(--theme-danger-bg)] text-[var(--theme-danger)] text-xs flex items-center justify-between gap-2">
+                      <div className="flex items-start gap-2 min-w-0">
+                        <AlertTriangle size={14} className="shrink-0 mt-0.5" />
                         <p className="font-medium leading-relaxed">{prototypeError}</p>
+                      </div>
+                      <Tooltip content={pick({ ko: 'AI 환경 설정 열기', en: 'Open AI Settings', ja: 'AI設定を開く', id: 'Buka Pengaturan AI' })}>
                         <button
                           type="button"
                           onClick={() => navigate('/settings')}
-                          className="underline font-semibold cursor-pointer"
+                          aria-label={pick({ ko: 'AI 환경 설정 열기', en: 'Open AI Settings', ja: 'AI設定を開く', id: 'Buka Pengaturan AI' })}
+                          className="w-7 h-7 shrink-0 flex items-center justify-center rounded-[2px] border border-[var(--theme-danger)] bg-[var(--theme-canvas)] text-[var(--theme-danger)] hover:opacity-80 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-danger)]"
                         >
-                          {pick({ ko: 'AI 환경 설정 열기 →', en: 'Open AI Settings →', ja: 'AI設定を開く →', id: 'Buka Pengaturan AI →' })}
+                          <Settings size={13} />
                         </button>
-                      </div>
+                      </Tooltip>
                     </div>
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('blueprint')}
-                      className="px-3.5 py-2 rounded-[2px] border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-xs font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer"
-                    >
-                      {pick({ ko: '← 청사진 계속 작성', en: '← Back to Blueprint', ja: '← 設計図に戻る', id: '← Kembali ke Blueprint' })}
-                    </button>
+                    <Tooltip content={pick({ ko: '청사진 계속 작성', en: 'Back to Blueprint', ja: '設計図に戻る', id: 'Kembali ke Blueprint' })}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('blueprint')}
+                        aria-label={pick({ ko: '청사진 계속 작성', en: 'Back to Blueprint', ja: '設計図に戻る', id: 'Kembali ke Blueprint' })}
+                        className="w-9 h-9 rounded-[2px] border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                      >
+                        <ArrowLeft size={14} />
+                      </button>
+                    </Tooltip>
 
-                    <button
-                      type="button"
-                      onClick={handleGenerateAiPrototype}
-                      disabled={isGeneratingPrototype || !prototypeReadiness.ready}
-                      className="px-4 py-2.5 rounded-[2px] bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-45 text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                    <Tooltip
+                      content={
+                        isGeneratingPrototype
+                          ? pick({ ko: '도메인 시뮬레이션 생성 중...', en: 'Generating Prototype...', ja: 'プロトタイプ生成中...', id: 'Membuat Prototipe...' })
+                          : pick({ ko: '현재 기획안으로 도메인 프로토타입 생성', en: 'Generate Domain Prototype', ja: '現在の企画案でプロトタイプ生成', id: 'Buat Prototipe Domain' })
+                      }
                     >
-                      {isGeneratingPrototype ? (
-                        <>
-                          <RefreshCw size={13} className="animate-spin" />
-                          <span>
-                            {pick({
-                              ko: '도메인 시뮬레이션 생성 중...',
-                              en: 'Generating Prototype...',
-                              ja: 'プロトタイプ生成中...',
-                              id: 'Membuat Prototipe...',
-                            })}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles size={13} />
-                          <span>
-                            {pick({
-                              ko: '현재 기획안으로 도메인 프로토타입 생성',
-                              en: 'Generate Domain Prototype',
-                              ja: '現在の企画案でプロトタイプ生成',
-                              id: 'Buat Prototipe Domain',
-                            })}
-                          </span>
-                        </>
-                      )}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={handleGenerateAiPrototype}
+                        disabled={isGeneratingPrototype || !prototypeReadiness.ready}
+                        aria-label={pick({ ko: '현재 기획안으로 도메인 프로토타입 생성', en: 'Generate Domain Prototype', ja: '現在の企画案でプロトタイプ生成', id: 'Buat Prototipe Domain' })}
+                        className="w-9 h-9 rounded-[2px] bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-45 flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                      >
+                        {isGeneratingPrototype ? (
+                          <RefreshCw size={14} className="animate-spin" />
+                        ) : (
+                          <Sparkles size={14} />
+                        )}
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
               </div>
@@ -922,13 +961,16 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
                 {prototypeError && (
                   <div className="px-4 py-2 bg-[var(--theme-danger-bg)] border-b border-[var(--theme-danger)] text-[var(--theme-danger)] text-xs flex items-center justify-between gap-2 shrink-0">
                     <span>{prototypeError}</span>
-                    <button
-                      type="button"
-                      onClick={() => setPrototypeError(null)}
-                      className="underline cursor-pointer shrink-0"
-                    >
-                      {pick({ ko: '닫기', en: 'Dismiss', ja: '閉じる', id: 'Tutup' })}
-                    </button>
+                    <Tooltip content={pick({ ko: '닫기', en: 'Dismiss', ja: '閉じる', id: 'Tutup' })}>
+                      <button
+                        type="button"
+                        onClick={() => setPrototypeError(null)}
+                        aria-label={pick({ ko: '닫기', en: 'Dismiss', ja: '閉じる', id: 'Tutup' })}
+                        className="w-6 h-6 flex items-center justify-center rounded-[2px] hover:bg-[var(--theme-canvas)] cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-danger)]"
+                      >
+                        <X size={13} />
+                      </button>
+                    </Tooltip>
                   </div>
                 )}
             {/* Clean Planner-Focused Toolbar */}
@@ -944,102 +986,100 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
                         { id: 'mobile', label: pick({ ko: '모바일', en: 'Mobile', ja: 'モバイル', id: 'Seluler' }), Icon: Smartphone },
                       ] as const
                     ).map(({ id, label, Icon }) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => setViewportMode(id)}
-                        title={label}
-                        className={`px-2.5 py-1 rounded-[2px] text-[11px] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                          viewportMode === id
-                            ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                            : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                        }`}
-                      >
-                        <Icon size={12} />
-                        <span>{label}</span>
-                      </button>
+                      <Tooltip key={id} content={label}>
+                        <button
+                          type="button"
+                          onClick={() => setViewportMode(id)}
+                          aria-label={label}
+                          className={`w-7 h-7 rounded-[2px] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                            viewportMode === id
+                              ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                              : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                          }`}
+                        >
+                          <Icon size={13} />
+                        </button>
+                      </Tooltip>
                     ))}
                   </div>
                 </div>
 
                 {/* Right: Regenerate AI Prototype, Clear, State Simulation Toggle & Window Actions */}
                 <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={handleGenerateAiPrototype}
-                    disabled={isGeneratingPrototype || !prototypeReadiness.ready}
-                    className={`px-2.5 py-1 rounded-[2px] border text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 ${
-                      isPrototypeStale
-                        ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] border-[var(--theme-ink-strong)] font-semibold'
-                        : 'bg-[var(--theme-canvas)] border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)]'
-                    }`}
-                    title={pick({
-                      ko: '최신 기획안으로 도메인 프로토타입 다시 생성',
-                      en: 'Regenerate prototype from latest spec',
-                      ja: '最新企画でプロトタイプを再生成',
-                      id: 'Buat ulang prototipe dari spek terbaru',
-                    })}
-                  >
-                    <Sparkles size={12} className={isGeneratingPrototype ? 'animate-spin' : ''} />
-                    <span>
-                      {isGeneratingPrototype
+                  <Tooltip
+                    content={
+                      isGeneratingPrototype
                         ? pick({ ko: '재생성 중...', en: 'Regenerating...', ja: '再生成中...', id: 'Membuat ulang...' })
                         : isPrototypeStale
-                        ? pick({ ko: '기획 변경됨 · 다시 생성', en: 'Spec Changed · Regenerate', ja: '企画変更 · 再生成', id: 'Spek Berubah · Buat Ulang' })
-                        : pick({ ko: 'AI 다시 생성', en: 'Regenerate AI', ja: 'AI再生成', id: 'Buat Ulang AI' })}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleClearAiPrototype}
-                    title={pick({ ko: '캐시된 AI 프로토타입 비우기', en: 'Clear cached prototype', ja: 'キャッシュをクリア', id: 'Hapus cache prototipe' })}
-                    className="p-1.5 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-danger)] hover:border-[var(--theme-danger)] transition-colors cursor-pointer shrink-0"
+                        ? pick({ ko: '기획 변경됨 · 최신 기획안으로 다시 생성', en: 'Spec Changed · Regenerate AI Prototype', ja: '企画変更 · AI再生成', id: 'Spek Berubah · Buat Ulang AI' })
+                        : pick({ ko: '최신 기획안으로 도메인 프로토타입 다시 생성', en: 'Regenerate prototype from latest spec', ja: '最新企画でプロトタイプを再生成', id: 'Buat ulang prototipe dari spek terbaru' })
+                    }
                   >
-                    <Trash2 size={12} />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={handleGenerateAiPrototype}
+                      disabled={isGeneratingPrototype || !prototypeReadiness.ready}
+                      aria-label={pick({ ko: 'AI 다시 생성', en: 'Regenerate AI', ja: 'AI再生成', id: 'Buat Ulang AI' })}
+                      className={`w-7 h-7 rounded-[2px] border inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-45 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                        isPrototypeStale
+                          ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] border-[var(--theme-ink-strong)]'
+                          : 'bg-[var(--theme-canvas)] border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)]'
+                      }`}
+                    >
+                      <Sparkles size={13} className={isGeneratingPrototype ? 'animate-spin' : ''} />
+                    </button>
+                  </Tooltip>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowStateTester(prev => !prev)}
-                    className={`px-2.5 py-1 rounded-[2px] border text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      showStateTester || previewState !== 'default'
-                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)] font-semibold'
-                        : 'bg-[var(--theme-canvas)] border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)]'
-                    }`}
-                    title={pick({ ko: '데이터 없음 · 오류 차단 · 사용자 권한별 화면 테스트', en: 'Test empty, blocked, and role states', ja: '空状態・エラー・権限別テスト', id: 'Uji kondisi kosong, error, dan peran' })}
-                  >
-                    <SlidersHorizontal size={12} />
-                    <span>{pick({ ko: '동작 테스트', en: 'Test States', ja: '動作テスト', id: 'Uji Kondisi' })}</span>
-                    {previewState !== 'default' && (
-                      <span className="text-[10px] opacity-85">
-                        · {previewState === 'empty'
-                          ? pick({ ko: '빈 화면', en: 'Empty', ja: '空', id: 'Kosong' })
-                          : previewState === 'error'
-                          ? pick({ ko: '규칙 차단', en: 'Blocked', ja: '遮断', id: 'Blokir' })
-                          : pick({ ko: '권한', en: 'Role', ja: '権限', id: 'Peran' })}
-                      </span>
-                    )}
-                  </button>
+                  <Tooltip content={pick({ ko: '캐시된 AI 프로토타입 비우기', en: 'Clear cached prototype', ja: 'キャッシュをクリア', id: 'Hapus cache prototipe' })}>
+                    <button
+                      type="button"
+                      onClick={handleClearAiPrototype}
+                      aria-label={pick({ ko: '캐시된 AI 프로토타입 비우기', en: 'Clear cached prototype', ja: 'キャッシュをクリア', id: 'Hapus cache prototipe' })}
+                      className="w-7 h-7 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-danger)] hover:border-[var(--theme-danger)] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-danger)]"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </Tooltip>
 
-                  <button
-                    type="button"
-                    onClick={() => setReloadKey(k => k + 1)}
-                    title={pick({ ko: '미리보기 새로고침', en: 'Reload preview', ja: 'プレビュー再読込', id: 'Muat ulang pratinjau' })}
-                    className="p-1.5 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)] transition-colors cursor-pointer shrink-0"
-                  >
-                    <RefreshCw size={12} />
-                  </button>
+                  <Tooltip content={pick({ ko: '동작 테스트 (데이터 없음 · 오류 차단 · 권한별 화면)', en: 'Test States (empty, blocked, and role states)', ja: '動作テスト (空状態・エラー・権限別)', id: 'Uji Kondisi (kosong, error, dan peran)' })}>
+                    <button
+                      type="button"
+                      onClick={() => setShowStateTester(prev => !prev)}
+                      aria-label={pick({ ko: '동작 테스트', en: 'Test States', ja: '動作テスト', id: 'Uji Kondisi' })}
+                      className={`relative w-7 h-7 rounded-[2px] border inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                        showStateTester || previewState !== 'default'
+                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                          : 'bg-[var(--theme-canvas)] border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)]'
+                      }`}
+                    >
+                      <SlidersHorizontal size={13} />
+                      {previewState !== 'default' && (
+                        <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[var(--theme-seal)]" aria-hidden="true" />
+                      )}
+                    </button>
+                  </Tooltip>
 
-                  <button
-                    type="button"
-                    onClick={handleOpenStandalone}
-                    title={pick({ ko: '새 창에서 크게 보기', en: 'Open in new window', ja: '新しいウィンドウで開く', id: 'Buka di jendela baru' })}
-                    className="px-2.5 py-1 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[11px] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)] transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <ExternalLink size={12} />
-                    <span className="hidden sm:inline">{pick({ ko: '새 창', en: 'New Tab', ja: '別タブ', id: 'Tab Baru' })}</span>
-                  </button>
+                  <Tooltip content={pick({ ko: '미리보기 새로고침', en: 'Reload preview', ja: 'プレビュー再読込', id: 'Muat ulang pratinjau' })}>
+                    <button
+                      type="button"
+                      onClick={() => setReloadKey(k => k + 1)}
+                      aria-label={pick({ ko: '미리보기 새로고침', en: 'Reload preview', ja: 'プレビュー再読込', id: 'Muat ulang pratinjau' })}
+                      className="w-7 h-7 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                    >
+                      <RefreshCw size={13} />
+                    </button>
+                  </Tooltip>
+
+                  <Tooltip content={pick({ ko: '새 창에서 크게 보기', en: 'Open in new window', ja: '新しいウィンドウで開く', id: 'Buka di jendela baru' })}>
+                    <button
+                      type="button"
+                      onClick={handleOpenStandalone}
+                      aria-label={pick({ ko: '새 창에서 크게 보기', en: 'Open in new window', ja: '新しいウィンドウで開く', id: 'Buka di jendela baru' })}
+                      className="w-7 h-7 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-border-strong)] transition-colors inline-flex items-center justify-center cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                    >
+                      <ExternalLink size={13} />
+                    </button>
+                  </Tooltip>
                 </div>
               </div>
 
@@ -1052,54 +1092,62 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
                     <div className="inline-flex items-center p-0.5 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px]">
                       {(
                         [
-                          { id: 'default', label: pick({ ko: '기본 화면', en: 'Normal', ja: '通常', id: 'Normal' }) },
-                          { id: 'empty', label: pick({ ko: '데이터 없음', en: 'Empty', ja: 'データなし', id: 'Kosong' }) },
-                          { id: 'error', label: pick({ ko: '규칙 차단', en: 'Blocked', ja: 'ルール遮断', id: 'Diblokir' }) },
-                          { id: 'role', label: pick({ ko: '권한 비교', en: 'Roles', ja: '権限比較', id: 'Peran' }) },
+                          { id: 'default', label: pick({ ko: '기본 화면', en: 'Normal', ja: '通常', id: 'Normal' }), Icon: CheckCircle2 },
+                          { id: 'empty', label: pick({ ko: '데이터 없음', en: 'Empty', ja: 'データなし', id: 'Kosong' }), Icon: Inbox },
+                          { id: 'error', label: pick({ ko: '규칙 차단', en: 'Blocked', ja: 'ルール遮断', id: 'Diblokir' }), Icon: Ban },
+                          { id: 'role', label: pick({ ko: '권한 비교', en: 'Roles', ja: '権限比較', id: 'Peran' }), Icon: Users },
                         ] as const
-                      ).map((mode) => {
-                        const isActive = previewState === mode.id;
+                      ).map(({ id, label, Icon }) => {
+                        const isActive = previewState === id;
                         return (
-                          <button
-                            key={mode.id}
-                            type="button"
-                            onClick={() => setPreviewState(mode.id)}
-                            className={`px-2.5 py-1 rounded-[2px] text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                              isActive
-                                ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                                : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                            }`}
-                          >
-                            {mode.label}
-                          </button>
+                          <Tooltip key={id} content={label}>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewState(id)}
+                              aria-label={label}
+                              className={`w-7 h-7 rounded-[2px] flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                                isActive
+                                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                                  : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                              }`}
+                            >
+                              <Icon size={13} />
+                            </button>
+                          </Tooltip>
                         );
                       })}
                     </div>
 
                     {previewState === 'role' && (
                       <div className="inline-flex items-center p-0.5 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px]">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewRole('user')}
-                          className={`px-2 py-1 rounded-[2px] text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                            previewRole === 'user'
-                              ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] font-semibold'
-                              : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                          }`}
-                        >
-                          {pick({ ko: '일반 사용자', en: 'User', ja: '一般', id: 'User' })}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPreviewRole('admin')}
-                          className={`px-2 py-1 rounded-[2px] text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                            previewRole === 'admin'
-                              ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] font-semibold'
-                              : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                          }`}
-                        >
-                          {pick({ ko: '관리자', en: 'Admin', ja: '管理者', id: 'Admin' })}
-                        </button>
+                        <Tooltip content={pick({ ko: '일반 사용자', en: 'User', ja: '一般', id: 'User' })}>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewRole('user')}
+                            aria-label={pick({ ko: '일반 사용자', en: 'User', ja: '一般', id: 'User' })}
+                            className={`w-7 h-7 rounded-[2px] flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                              previewRole === 'user'
+                                ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)]'
+                                : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                            }`}
+                          >
+                            <User size={13} />
+                          </button>
+                        </Tooltip>
+                        <Tooltip content={pick({ ko: '관리자', en: 'Admin', ja: '管理者', id: 'Admin' })}>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewRole('admin')}
+                            aria-label={pick({ ko: '관리자', en: 'Admin', ja: '管理者', id: 'Admin' })}
+                            className={`w-7 h-7 rounded-[2px] flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                              previewRole === 'admin'
+                                ? 'bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)]'
+                                : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                            }`}
+                          >
+                            <Shield size={13} />
+                          </button>
+                        </Tooltip>
                       </div>
                     )}
                   </div>
@@ -1207,101 +1255,110 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
                 </select>
 
                 <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handlePrevDoc}
-                    disabled={activeDocIndex <= 0}
-                    title={pick({ ko: '이전 사양서', en: 'Previous spec', ja: '前の仕様書', id: 'Dokumen sebelumnya' })}
-                    className="p-1.5 rounded-[2px] text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] hover:text-[var(--theme-ink-strong)] disabled:opacity-35 transition-colors cursor-pointer"
-                  >
-                    <ChevronLeft size={13} />
-                  </button>
+                  <Tooltip content={pick({ ko: '이전 사양서', en: 'Previous spec', ja: '前の仕様書', id: 'Dokumen sebelumnya' })}>
+                    <button
+                      type="button"
+                      onClick={handlePrevDoc}
+                      disabled={activeDocIndex <= 0}
+                      aria-label={pick({ ko: '이전 사양서', en: 'Previous spec', ja: '前の仕様書', id: 'Dokumen sebelumnya' })}
+                      className="w-7 h-7 flex items-center justify-center rounded-[2px] text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] hover:text-[var(--theme-ink-strong)] disabled:opacity-35 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                    >
+                      <ChevronLeft size={13} />
+                    </button>
+                  </Tooltip>
                   <span className="text-[11px] font-sans text-[var(--theme-ink-secondary)] px-1 tabular-nums whitespace-nowrap">
                     {activeDocIndex + 1}/{docsList.length}
                   </span>
-                  <button
-                    type="button"
-                    onClick={handleNextDoc}
-                    disabled={activeDocIndex >= docsList.length - 1}
-                    title={pick({ ko: '다음 사양서', en: 'Next spec', ja: '次の仕様書', id: 'Dokumen berikutnya' })}
-                    className="p-1.5 rounded-[2px] text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] hover:text-[var(--theme-ink-strong)] disabled:opacity-35 transition-colors cursor-pointer"
-                  >
-                    <ChevronRight size={13} />
-                  </button>
+                  <Tooltip content={pick({ ko: '다음 사양서', en: 'Next spec', ja: '次の仕様書', id: 'Dokumen berikutnya' })}>
+                    <button
+                      type="button"
+                      onClick={handleNextDoc}
+                      disabled={activeDocIndex >= docsList.length - 1}
+                      aria-label={pick({ ko: '다음 사양서', en: 'Next spec', ja: '次の仕様書', id: 'Dokumen berikutnya' })}
+                      className="w-7 h-7 flex items-center justify-center rounded-[2px] text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] hover:text-[var(--theme-ink-strong)] disabled:opacity-35 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                    >
+                      <ChevronRight size={13} />
+                    </button>
+                  </Tooltip>
                 </div>
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
                 <div className="inline-flex items-center p-0.5 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px]">
-                  <button
-                    type="button"
-                    onClick={() => setDocViewMode('formatted')}
-                    className={`px-2 py-1 rounded-[2px] text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
-                      docViewMode === 'formatted'
-                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                        : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                    }`}
-                  >
-                    {pick({ ko: '문서 보기', en: 'Formatted', ja: '整形表示', id: 'Terformat' })}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDocViewMode('raw')}
-                    className={`px-2 py-1 rounded-[2px] text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
-                      docViewMode === 'raw'
-                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                        : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                    }`}
-                  >
-                    {pick({ ko: '원문', en: 'Raw', ja: '原文', id: 'Mentah' })}
-                  </button>
+                  <Tooltip content={pick({ ko: '문서 보기', en: 'Formatted', ja: '整形表示', id: 'Terformat' })}>
+                    <button
+                      type="button"
+                      onClick={() => setDocViewMode('formatted')}
+                      aria-label={pick({ ko: '문서 보기', en: 'Formatted', ja: '整形表示', id: 'Terformat' })}
+                      className={`w-7 h-7 rounded-[2px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                        docViewMode === 'formatted'
+                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                          : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                      }`}
+                    >
+                      <FileText size={13} />
+                    </button>
+                  </Tooltip>
+                  <Tooltip content={pick({ ko: '원문', en: 'Raw', ja: '原文', id: 'Mentah' })}>
+                    <button
+                      type="button"
+                      onClick={() => setDocViewMode('raw')}
+                      aria-label={pick({ ko: '원문', en: 'Raw', ja: '原文', id: 'Mentah' })}
+                      className={`w-7 h-7 rounded-[2px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                        docViewMode === 'raw'
+                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                          : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                      }`}
+                    >
+                      <Code size={13} />
+                    </button>
+                  </Tooltip>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleDownloadCurrentDoc}
-                  title={pick({ ko: '이 사양서 파일 저장 (.md)', en: 'Download this spec (.md)', ja: 'この仕様書を保存 (.md)', id: 'Unduh spesifikasi (.md)' })}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-xs text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <FileDown size={13} className="text-[var(--theme-ink-strong)]" />
-                  <span className="hidden sm:inline">{pick({ ko: '.md 저장', en: 'Save .md', ja: '.md 保存', id: 'Simpan .md' })}</span>
-                </button>
+                <Tooltip content={pick({ ko: '이 사양서 파일 저장 (.md)', en: 'Download this spec (.md)', ja: 'この仕様書を保存 (.md)', id: 'Unduh spesifikasi (.md)' })}>
+                  <button
+                    type="button"
+                    onClick={handleDownloadCurrentDoc}
+                    aria-label={pick({ ko: '이 사양서 파일 저장 (.md)', en: 'Download this spec (.md)', ja: 'この仕様書を保存 (.md)', id: 'Unduh spesifikasi (.md)' })}
+                    className="w-7 h-7 flex items-center justify-center rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                  >
+                    <FileDown size={13} />
+                  </button>
+                </Tooltip>
 
-                <button
-                  type="button"
-                  onClick={handleCopyVibeCodingPrompt}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] bg-[var(--theme-subtle)] hover:bg-[var(--theme-btn-bg)] hover:text-[var(--theme-btn-text)] text-xs text-[var(--theme-ink-primary)] font-medium transition-colors cursor-pointer whitespace-nowrap"
+                <Tooltip
+                  content={
+                    copiedVibePrompt
+                      ? pick({ ko: '바이브 프롬프트 복사됨', en: 'Copied Vibe Prompt', ja: 'コピー済', id: 'Disalin' })
+                      : pick({ ko: '바이브코딩 프롬프트 복사', en: 'Copy Vibe Prompt', ja: 'プロンプトコピー', id: 'Salin Prompt' })
+                  }
                 >
-                  {copiedVibePrompt ? (
-                    <>
-                      <Check size={13} />
-                      <span>{pick({ ko: '복사됨', en: 'Copied', ja: 'コピー済', id: 'Disalin' })}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Bot size={13} />
-                      <span>{pick({ ko: '프롬프트 복사', en: 'Copy Prompt', ja: 'プロンプトコピー', id: 'Salin Prompt' })}</span>
-                    </>
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyVibeCodingPrompt}
+                    aria-label={pick({ ko: '바이브코딩 프롬프트 복사', en: 'Copy Vibe Prompt', ja: 'プロンプトコピー', id: 'Salin Prompt' })}
+                    className="w-7 h-7 flex items-center justify-center rounded-[2px] bg-[var(--theme-subtle)] hover:bg-[var(--theme-btn-bg)] hover:text-[var(--theme-btn-text)] text-[var(--theme-ink-primary)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                  >
+                    {copiedVibePrompt ? <Check size={13} /> : <Bot size={13} />}
+                  </button>
+                </Tooltip>
 
-                <button
-                  type="button"
-                  onClick={handleCopyCurrentDoc}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] text-xs text-[var(--theme-ink-primary)] font-medium transition-colors cursor-pointer whitespace-nowrap"
+                <Tooltip
+                  content={
+                    copiedDoc
+                      ? pick({ ko: '문서 복사됨', en: 'Copied Spec', ja: 'コピー済', id: 'Disalin' })
+                      : pick({ ko: '현재 사양서 복사', en: 'Copy Current Spec', ja: '仕様書をコピー', id: 'Salin Dokumen' })
+                  }
                 >
-                  {copiedDoc ? (
-                    <>
-                      <Check size={13} className="text-[var(--theme-success)]" />
-                      <span className="text-[var(--theme-success)]">{pick({ ko: '복사됨', en: 'Copied', ja: 'コピー済', id: 'Disalin' })}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy size={13} />
-                      <span>{pick({ ko: '복사', en: 'Copy', ja: 'コピー', id: 'Salin' })}</span>
-                    </>
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyCurrentDoc}
+                    aria-label={pick({ ko: '현재 사양서 복사', en: 'Copy Current Spec', ja: '仕様書をコピー', id: 'Salin Dokumen' })}
+                    className="w-7 h-7 flex items-center justify-center rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                  >
+                    {copiedDoc ? <Check size={13} className="text-[var(--theme-success)]" /> : <Copy size={13} />}
+                  </button>
+                </Tooltip>
               </div>
             </div>
 
@@ -1478,19 +1535,20 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
                     { id: 'prompt', label: pick({ ko: 'AI 프롬프트', en: 'AI Prompt', ja: 'AIプロンプト', id: 'Prompt AI' }), Icon: Bot },
                   ] as const
                 ).map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setDevHubSubTab(id)}
-                    className={`px-3 py-1.5 text-xs font-sans font-medium rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                      devHubSubTab === id
-                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                        : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)]'
-                    }`}
-                  >
-                    <Icon size={12} />
-                    <span>{label}</span>
-                  </button>
+                  <Tooltip key={id} content={label}>
+                    <button
+                      type="button"
+                      onClick={() => setDevHubSubTab(id)}
+                      aria-label={label}
+                      className={`w-7 h-7 rounded-[2px] transition-colors cursor-pointer flex items-center justify-center shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                        devHubSubTab === id
+                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                          : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)]'
+                      }`}
+                    >
+                      <Icon size={13} />
+                    </button>
+                  </Tooltip>
                 ))}
               </div>
 
@@ -1501,40 +1559,40 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
                   <TermBadge termId="REST_API" />
                 </div>
                 {devHubSubTab !== 'api' && codeOverrides[devHubSubTab] !== undefined && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCodeOverrides(prev => {
-                        const next = { ...prev };
-                        delete next[devHubSubTab];
-                        return next;
-                      });
-                    }}
-                    className="px-2.5 py-1.5 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-danger-bg)] hover:text-[var(--theme-danger)] text-[var(--theme-ink-secondary)] text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                    title={pick({ ko: '자동 생성 코드로 되돌리기', en: 'Reset to auto-generated code', ja: '自動生成コードに戻す', id: 'Kembalikan ke kode otomatis' })}
-                  >
-                    <RotateCcw size={12} />
-                    <span>{pick({ ko: '초기화', en: 'Reset', ja: 'リセット', id: 'Reset' })}</span>
-                  </button>
+                  <Tooltip content={pick({ ko: '초기화 · 자동 생성 코드로 되돌리기', en: 'Reset to auto-generated code', ja: '自動生成コードに戻す', id: 'Kembalikan ke kode otomatis' })}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCodeOverrides(prev => {
+                          const next = { ...prev };
+                          delete next[devHubSubTab];
+                          return next;
+                        });
+                      }}
+                      aria-label={pick({ ko: '자동 생성 코드로 되돌리기', en: 'Reset to auto-generated code', ja: '自動生成コードに戻す', id: 'Kembalikan ke kode otomatis' })}
+                      className="w-7 h-7 rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-danger-bg)] hover:text-[var(--theme-danger)] text-[var(--theme-ink-secondary)] transition-colors flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-danger)]"
+                    >
+                      <RotateCcw size={13} />
+                    </button>
+                  </Tooltip>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => handleCopyDevHubCode(activeCodeValue, devHubSubTab)}
-                  className="px-3 py-1.5 rounded-[2px] bg-[var(--theme-subtle)] hover:bg-[var(--theme-btn-bg)] hover:text-[var(--theme-btn-text)] text-[var(--theme-ink-primary)] text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                <Tooltip
+                  content={
+                    copiedDevHub === devHubSubTab
+                      ? pick({ ko: '복사됨', en: 'Copied', ja: 'コピー済', id: 'Disalin' })
+                      : pick({ ko: '코드 복사', en: 'Copy Code', ja: 'コードコピー', id: 'Salin Kode' })
+                  }
                 >
-                  {copiedDevHub === devHubSubTab ? (
-                    <>
-                      <CheckCheck size={13} />
-                      <span className="font-semibold">{pick({ ko: '복사됨', en: 'Copied', ja: 'コピー済', id: 'Disalin' })}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy size={13} />
-                      <span>{pick({ ko: '코드 복사', en: 'Copy Code', ja: 'コードコピー', id: 'Salin Kode' })}</span>
-                    </>
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyDevHubCode(activeCodeValue, devHubSubTab)}
+                    aria-label={pick({ ko: '코드 복사', en: 'Copy Code', ja: 'コードコピー', id: 'Salin Kode' })}
+                    className="w-7 h-7 rounded-[2px] bg-[var(--theme-subtle)] hover:bg-[var(--theme-btn-bg)] hover:text-[var(--theme-btn-text)] text-[var(--theme-ink-primary)] transition-colors flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                  >
+                    {copiedDevHub === devHubSubTab ? <CheckCheck size={13} /> : <Copy size={13} />}
+                  </button>
+                </Tooltip>
               </div>
             </div>
 

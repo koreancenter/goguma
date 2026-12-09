@@ -12,9 +12,13 @@ import {
   ArrowRight,
   Lock,
   CornerDownRight,
+  X,
+  EyeOff,
+  Circle,
 } from 'lucide-react';
 import { SitePlan } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { Tooltip } from '../guide/Tooltip';
 import {
   NavNodeKind,
   NavigationTreeNode,
@@ -471,23 +475,26 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
 
           {!isLocked && matchedPage && (
             <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleAddPage(undefined, matchedPage)}
-                className="px-2 py-1 border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-ink-strong)] text-[11px] font-bold text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] cursor-pointer inline-flex items-center gap-1"
-                title={pick({ ko: '이 페이지 하위에 분기 추가', en: 'Add child branch under this page' })}
-              >
-                <GitBranch size={11} />
-                <span>{pick({ ko: '+ 분기', en: '+ Branch' })}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleStartEdit(matchedPage)}
-                className="p-1 border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] cursor-pointer"
-                title={pick({ ko: '노드 편집', en: 'Edit node' })}
-              >
-                <Edit3 size={12} />
-              </button>
+              <Tooltip content={pick({ ko: '이 페이지 하위에 분기 추가', en: 'Add child branch under this page' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => handleAddPage(undefined, matchedPage)}
+                  aria-label={pick({ ko: '이 페이지 하위에 분기 추가', en: 'Add child branch under this page' })}
+                  className="w-7 h-7 border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] cursor-pointer inline-flex items-center justify-center rounded-none"
+                >
+                  <GitBranch size={12} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '노드 편집', en: 'Edit node' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => handleStartEdit(matchedPage)}
+                  aria-label={pick({ ko: '노드 편집', en: 'Edit node' })}
+                  className="w-7 h-7 border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] cursor-pointer inline-flex items-center justify-center rounded-none"
+                >
+                  <Edit3 size={12} />
+                </button>
+              </Tooltip>
             </div>
           )}
         </div>
@@ -538,14 +545,16 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
         </div>
 
         {!isLocked && (
-          <button
-            type="button"
-            onClick={() => handleAddPage()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] text-[16px] font-bold transition-colors cursor-pointer self-start shrink-0 whitespace-nowrap"
-          >
-            <Plus size={16} />
-            <span>{pick({ ko: '화면 추가', en: 'Add Screen', ja: '画面を追加', id: 'Tambah Layar' })}</span>
-          </button>
+          <Tooltip content={pick({ ko: '화면 추가', en: 'Add Screen', ja: '画面を追加', id: 'Tambah Layar' })} position="left">
+            <button
+              type="button"
+              onClick={() => handleAddPage()}
+              aria-label={pick({ ko: '화면 추가', en: 'Add Screen', ja: '画面を追加', id: 'Tambah Layar' })}
+              className="inline-flex items-center justify-center w-10 h-10 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] transition-colors cursor-pointer self-start shrink-0"
+            >
+              <Plus size={18} />
+            </button>
+          </Tooltip>
         )}
       </div>
 
@@ -676,10 +685,18 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
                         <span className="text-[14px] font-bold text-[var(--theme-ink-strong)] block">
                           {pick({ ko: '메인 메뉴 노출 여부', en: 'Show in Main Menu' })}
                         </span>
-                        <button
-                          type="button"
+                        <div
+                          role="switch"
+                          aria-checked={editInMenu}
+                          tabIndex={0}
                           onClick={() => setEditInMenu(!editInMenu)}
-                          className={`w-full px-3.5 py-2.5 border text-sm font-bold text-left flex items-center justify-between cursor-pointer transition-colors ${
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setEditInMenu(!editInMenu);
+                            }
+                          }}
+                          className={`w-full pl-3.5 pr-1.5 py-1.5 border text-sm font-bold text-left flex items-center justify-between cursor-pointer transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
                             editInMenu
                               ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                               : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] border-[var(--theme-border-hairline)]'
@@ -690,8 +707,32 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
                               ? pick({ ko: '메인 메뉴 바에 노출됨 (ON)', en: 'Visible in Main Menu (ON)' })
                               : pick({ ko: '상세/내부 진입 전용 (OFF)', en: 'Hidden from Main Menu (OFF)' })}
                           </span>
-                          <Menu size={15} />
-                        </button>
+                          <Tooltip
+                            content={
+                              editInMenu
+                                ? pick({ ko: '메인 메뉴에서 숨기기', en: 'Hide from Main Menu' })
+                                : pick({ ko: '메인 메뉴에 노출하기', en: 'Show in Main Menu' })
+                            }
+                            position="top"
+                          >
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditInMenu(!editInMenu);
+                              }}
+                              aria-label={
+                                editInMenu
+                                  ? pick({ ko: '메인 메뉴에서 숨기기', en: 'Hide from Main Menu' })
+                                  : pick({ ko: '메인 메뉴에 노출하기', en: 'Show in Main Menu' })
+                              }
+                              aria-pressed={editInMenu}
+                              className="w-7 h-7 inline-flex items-center justify-center border border-current/35 rounded-none cursor-pointer shrink-0"
+                            >
+                              {editInMenu ? <Menu size={14} /> : <EyeOff size={14} />}
+                            </button>
+                          </Tooltip>
+                        </div>
                       </div>
                     </div>
 
@@ -711,21 +752,27 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
                       />
                     </div>
 
-                    <div className="flex items-center justify-end gap-2.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setEditingId(null)}
-                        className="px-5 py-2 rounded-none border border-[var(--theme-border-hairline)] text-[14px] font-bold text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] cursor-pointer bg-[var(--theme-canvas)]"
-                      >
-                        {pick({ ko: '취소', en: 'Cancel' })}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleSaveEdit(p.id)}
-                        className="px-5 py-2 rounded-none bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] text-[14px] font-bold hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] cursor-pointer transition-colors"
-                      >
-                        {pick({ ko: '수정 저장', en: 'Save Changes' })}
-                      </button>
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <Tooltip content={pick({ ko: '취소', en: 'Cancel' })} position="top">
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          aria-label={pick({ ko: '취소', en: 'Cancel' })}
+                          className="w-9 h-9 rounded-none border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] inline-flex items-center justify-center cursor-pointer bg-[var(--theme-canvas)]"
+                        >
+                          <X size={15} />
+                        </button>
+                      </Tooltip>
+                      <Tooltip content={pick({ ko: '수정 저장', en: 'Save Changes' })} position="top">
+                        <button
+                          type="button"
+                          onClick={() => handleSaveEdit(p.id)}
+                          aria-label={pick({ ko: '수정 저장', en: 'Save Changes' })}
+                          className="w-9 h-9 rounded-none bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] inline-flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <Check size={15} />
+                        </button>
+                      </Tooltip>
                     </div>
                   </div>
                 ) : (
@@ -757,44 +804,58 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
 
                     {!isLocked && (
                       <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleInMenu(p.id)}
-                          className={`px-2.5 h-9 border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                        <Tooltip
+                          content={
                             p.inMenu
-                              ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                              : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] hover:text-[var(--theme-ink-strong)]'
-                          }`}
-                          title={pick({ ko: '메인 메뉴 포함/제외 전환', en: 'Toggle main menu visibility' })}
+                              ? pick({ ko: '메인 메뉴 노출 ON (클릭해 숨김)', en: 'In Main Menu (click to hide)' })
+                              : pick({ ko: '메인 메뉴 숨김 OFF (클릭해 노출)', en: 'Hidden from Main Menu (click to show)' })
+                          }
+                          position="top"
                         >
-                          <Menu size={12} />
-                          <span>{p.inMenu ? '메뉴 ON' : '메뉴 OFF'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAddPage(undefined, p)}
-                          className="px-2.5 h-9 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
-                          title={pick({ ko: '이 화면 하위로 새 분기 노드 추가', en: 'Add child branch node' })}
-                        >
-                          <GitBranch size={12} />
-                          <span>+분기</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleStartEdit(p)}
-                          className="inline-flex items-center justify-center h-9 w-9 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] transition-colors cursor-pointer"
-                          title={pick({ ko: '화면 정보 수정', en: 'Edit screen' })}
-                        >
-                          <Edit3 size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeletePage(p.id)}
-                          className="inline-flex items-center justify-center h-9 w-9 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-hover-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] transition-colors cursor-pointer"
-                          title={pick({ ko: '화면 삭제', en: 'Delete screen' })}
-                        >
-                          <Trash2 size={15} />
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleInMenu(p.id)}
+                            aria-label={pick({ ko: '메인 메뉴 포함/제외 전환', en: 'Toggle main menu visibility' })}
+                            aria-pressed={p.inMenu}
+                            className={`w-9 h-9 border inline-flex items-center justify-center cursor-pointer transition-colors rounded-none ${
+                              p.inMenu
+                                ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                                : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] hover:text-[var(--theme-ink-strong)]'
+                            }`}
+                          >
+                            {p.inMenu ? <Menu size={14} /> : <EyeOff size={14} />}
+                          </button>
+                        </Tooltip>
+                        <Tooltip content={pick({ ko: '이 화면 하위로 새 분기 노드 추가', en: 'Add child branch node' })} position="top">
+                          <button
+                            type="button"
+                            onClick={() => handleAddPage(undefined, p)}
+                            aria-label={pick({ ko: '이 화면 하위로 새 분기 노드 추가', en: 'Add child branch node' })}
+                            className="w-9 h-9 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] inline-flex items-center justify-center cursor-pointer transition-colors rounded-none"
+                          >
+                            <GitBranch size={14} />
+                          </button>
+                        </Tooltip>
+                        <Tooltip content={pick({ ko: '화면 정보 수정', en: 'Edit screen' })} position="top">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEdit(p)}
+                            aria-label={pick({ ko: '화면 정보 수정', en: 'Edit screen' })}
+                            className="inline-flex items-center justify-center h-9 w-9 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] transition-colors cursor-pointer"
+                          >
+                            <Edit3 size={15} />
+                          </button>
+                        </Tooltip>
+                        <Tooltip content={pick({ ko: '화면 삭제', en: 'Delete screen' })} position="top">
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePage(p.id)}
+                            aria-label={pick({ ko: '화면 삭제', en: 'Delete screen' })}
+                            className="inline-flex items-center justify-center h-9 w-9 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-hover-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] transition-colors cursor-pointer"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </Tooltip>
                       </div>
                     )}
                   </div>
@@ -810,18 +871,40 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
             <span className="text-[15px] font-bold text-[var(--theme-ink-strong)]">
               {pick({ ko: '추천 화면:', en: 'Suggested:' })}
             </span>
-            {suggestedPages.map((s, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => handleAddPage(s)}
-                className="px-3.5 py-1.5 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-active-bg)] text-[14px] text-[var(--theme-ink-primary)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] transition-colors cursor-pointer flex items-center gap-1.5 font-bold"
-              >
-                <span>+</span>
-                <span>{s.name}</span>
-                <span className="font-mono text-xs opacity-70">{s.slug}</span>
-              </button>
-            ))}
+            {suggestedPages.map((s, i) => {
+              const addSuggestTip = pick({ ko: `${s.name} (${s.slug}) 화면 추가`, en: `Add ${s.name} (${s.slug})` });
+              return (
+                <div
+                  key={i}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleAddPage(s)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleAddPage(s);
+                    }
+                  }}
+                  className="pl-3 pr-1.5 py-1.5 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[14px] text-[var(--theme-ink-primary)] hover:border-[var(--theme-ink-strong)] transition-colors cursor-pointer flex items-center gap-2 font-bold outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                >
+                  <span>{s.name}</span>
+                  <span className="font-mono text-xs opacity-70">{s.slug}</span>
+                  <Tooltip content={addSuggestTip} position="top">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleAddPage(s);
+                      }}
+                      aria-label={addSuggestTip}
+                      className="w-6 h-6 inline-flex items-center justify-center border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] rounded-none cursor-pointer shrink-0"
+                    >
+                      <Plus size={12} />
+                    </button>
+                  </Tooltip>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -871,36 +954,63 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
                 }),
               },
             ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              disabled={isLocked}
-              onClick={() => handlePatternChange(opt.id)}
-              aria-pressed={navPattern === opt.id}
-              className={`p-4 rounded-none text-left transition-colors cursor-pointer flex items-start justify-between gap-3 ${
-                navPattern === opt.id
-                  ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)]'
-                  : 'bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
-              }`}
-            >
-              <div className="space-y-1 min-w-0 flex-1">
-                <div className="text-[15px] font-extrabold text-[var(--theme-ink-strong)] leading-snug">
-                  {opt.title}
+          ).map((opt) => {
+            const active = navPattern === opt.id;
+            const patternTip = active
+              ? pick({ ko: `${opt.title} 선택됨`, en: `${opt.title} selected` })
+              : pick({ ko: `${opt.title} 선택`, en: `Select ${opt.title}` });
+            return (
+              <div
+                key={opt.id}
+                role="radio"
+                aria-checked={active}
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && handlePatternChange(opt.id)}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handlePatternChange(opt.id);
+                  }
+                }}
+                className={`p-4 rounded-none text-left transition-colors flex items-start justify-between gap-3 outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                } ${
+                  active
+                    ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)]'
+                    : 'bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                }`}
+              >
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="text-[15px] font-extrabold text-[var(--theme-ink-strong)] leading-snug">
+                    {opt.title}
+                  </div>
+                  <p className="text-[13px] text-[var(--theme-ink-secondary)] leading-relaxed">{opt.desc}</p>
                 </div>
-                <p className="text-[13px] text-[var(--theme-ink-secondary)] leading-relaxed">{opt.desc}</p>
+                <div className="shrink-0 pt-0.5">
+                  <Tooltip content={patternTip} position="top">
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePatternChange(opt.id);
+                      }}
+                      aria-label={patternTip}
+                      aria-pressed={active}
+                      className={`w-6 h-6 rounded-none flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 ${
+                        active
+                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border border-[var(--theme-ink-strong)]'
+                          : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border border-[var(--theme-border-strong)] hover:text-[var(--theme-ink-strong)]'
+                      }`}
+                    >
+                      {active ? <Check size={12} strokeWidth={3} /> : <Circle size={10} />}
+                    </button>
+                  </Tooltip>
+                </div>
               </div>
-              <div className="shrink-0 pt-0.5">
-                {navPattern === opt.id ? (
-                  <span className="w-5 h-5 rounded-none bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] flex items-center justify-center">
-                    <Check size={12} strokeWidth={3} />
-                  </span>
-                ) : (
-                  <span className="w-5 h-5 rounded-none border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] block" />
-                )}
-              </div>
-            </button>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -946,20 +1056,44 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
                       </div>
                       {buildBranchMap.menuItems.map((m) => {
                         const isActive = m.slug === activeMenuSlug;
+                        const menuPreviewTip = pick({ ko: `${m.label} (${m.slug}) 미리보기`, en: `Preview ${m.label} (${m.slug})` });
                         return (
-                          <button
+                          <div
                             key={m.id}
-                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            tabIndex={0}
                             onClick={() => setActiveMenuSlug(m.slug)}
-                            className={`w-full px-2.5 py-1.5 text-left text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setActiveMenuSlug(m.slug);
+                              }
+                            }}
+                            className={`w-full pl-2.5 pr-1.5 py-1.5 text-left text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
                               isActive
                                 ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
                                 : 'text-[var(--theme-ink-primary)] hover:bg-[var(--theme-canvas)]'
                             }`}
                           >
                             <span className="truncate">{m.label}</span>
-                            <span className="font-mono text-[10px] opacity-75 shrink-0">{m.slug}</span>
-                          </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="font-mono text-[10px] opacity-75">{m.slug}</span>
+                              <Tooltip content={menuPreviewTip} position="top">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setActiveMenuSlug(m.slug);
+                                  }}
+                                  aria-label={menuPreviewTip}
+                                  className="w-5 h-5 inline-flex items-center justify-center border border-current/30 rounded-none cursor-pointer"
+                                >
+                                  {isActive ? <Check size={10} /> : <MoveRight size={10} />}
+                                </button>
+                              </Tooltip>
+                            </div>
+                          </div>
                         );
                       })}
                     </div>
@@ -979,8 +1113,8 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
                               en: `${activeMenuChildren.length} branched child views: ${activeMenuChildren.map((c) => `${c.name}(${c.slug})`).join(', ')}`,
                             })
                           : pick({
-                              ko: '이 메뉴에 연결된 하위 분기 노드가 없습니다. [+ 분기]로 모달이나 드로어를 연결하세요.',
-                              en: 'No child branches attached yet. Use +Branch to connect modals or sub-views.',
+                              ko: '이 메뉴에 연결된 하위 분기 노드가 없습니다. 분기 아이콘으로 모달이나 드로어를 연결하세요.',
+                              en: 'No child branches attached yet. Use the branch icon to connect modals or sub-views.',
                             })}
                       </p>
                     </div>
@@ -994,12 +1128,21 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
                       <div className="flex flex-wrap items-center gap-1.5">
                         {buildBranchMap.menuItems.map((m) => {
                           const isActive = m.slug === activeMenuSlug;
+                          const menuPreviewTip = pick({ ko: `${m.label} (${m.slug}) 미리보기`, en: `Preview ${m.label} (${m.slug})` });
                           return (
-                            <button
+                            <div
                               key={m.id}
-                              type="button"
+                              role="tab"
+                              aria-selected={isActive}
+                              tabIndex={0}
                               onClick={() => setActiveMenuSlug(m.slug)}
-                              className={`px-2.5 py-1 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setActiveMenuSlug(m.slug);
+                                }
+                              }}
+                              className={`pl-2.5 pr-1.5 py-1 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
                                 isActive
                                   ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
                                   : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] hover:border-[var(--theme-ink-strong)] border border-[var(--theme-border-hairline)]'
@@ -1010,7 +1153,20 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
                               {m.childCount > 0 && (
                                 <span className="font-mono text-[10px] opacity-80">+{m.childCount}</span>
                               )}
-                            </button>
+                              <Tooltip content={menuPreviewTip} position="top">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setActiveMenuSlug(m.slug);
+                                  }}
+                                  aria-label={menuPreviewTip}
+                                  className="w-5 h-5 inline-flex items-center justify-center border border-current/30 rounded-none cursor-pointer"
+                                >
+                                  {isActive ? <Check size={10} /> : <Circle size={9} />}
+                                </button>
+                              </Tooltip>
+                            </div>
                           );
                         })}
                       </div>
@@ -1041,25 +1197,29 @@ export const NavigationArchitectureInteractiveWidget: React.FC<NavigationArchite
                       key={`order_${m.id}`}
                       className="inline-flex items-center gap-1 px-2 py-1 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-xs font-bold"
                     >
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => handleMoveMenuItem(m.label, -1)}
-                        className="p-0.5 text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] disabled:opacity-25 cursor-pointer"
-                        title="앞으로"
-                      >
-                        <ArrowLeft size={11} />
-                      </button>
+                      <Tooltip content={pick({ ko: '앞으로 이동', en: 'Move left' })} position="top">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveMenuItem(m.label, -1)}
+                          aria-label={pick({ ko: '앞으로 이동', en: 'Move left' })}
+                          className="p-0.5 text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] disabled:opacity-25 cursor-pointer"
+                        >
+                          <ArrowLeft size={11} />
+                        </button>
+                      </Tooltip>
                       <span>{m.label}</span>
-                      <button
-                        type="button"
-                        disabled={idx === buildBranchMap.menuItems.length - 1}
-                        onClick={() => handleMoveMenuItem(m.label, 1)}
-                        className="p-0.5 text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] disabled:opacity-25 cursor-pointer"
-                        title="뒤로"
-                      >
-                        <ArrowRight size={11} />
-                      </button>
+                      <Tooltip content={pick({ ko: '뒤로 이동', en: 'Move right' })} position="top">
+                        <button
+                          type="button"
+                          disabled={idx === buildBranchMap.menuItems.length - 1}
+                          onClick={() => handleMoveMenuItem(m.label, 1)}
+                          aria-label={pick({ ko: '뒤로 이동', en: 'Move right' })}
+                          className="p-0.5 text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] disabled:opacity-25 cursor-pointer"
+                        >
+                          <ArrowRight size={11} />
+                        </button>
+                      </Tooltip>
                     </div>
                   ))}
                 </div>

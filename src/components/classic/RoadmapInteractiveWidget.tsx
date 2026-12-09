@@ -11,6 +11,13 @@ import {
   Lock,
   Users,
   AlertTriangle,
+  Circle,
+  Wrench,
+  MessageSquare,
+  Eye,
+  Minus,
+  X,
+  Sparkles,
 } from 'lucide-react';
 import {
   SitePlan,
@@ -21,6 +28,7 @@ import {
 import { useLanguage } from '../../contexts/LanguageContext';
 import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
 import { TermBadge } from '../guide/TermBadge';
+import { Tooltip } from '../guide/Tooltip';
 import RoadmapChart from '../preview/RoadmapChart';
 import {
   DEFAULT_WORKSTREAM_AREAS,
@@ -1163,58 +1171,78 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={isLocked}
-            onClick={() => handleAddMilestone()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] disabled:opacity-45 disabled:cursor-not-allowed text-[var(--theme-btn-text)] text-[15px] font-bold transition-colors cursor-pointer self-start shrink-0 whitespace-nowrap"
-          >
-            <Plus size={16} />
-            <span>{pick({ ko: '영역별 일정 추가', en: 'Add Workstream', ja: '工程追加', id: 'Tambah Alur' })}</span>
-          </button>
+          <Tooltip content={pick({ ko: '영역별 일정 추가', en: 'Add Workstream', ja: '工程追加', id: 'Tambah Alur' })} position="left">
+            <button
+              type="button"
+              disabled={isLocked}
+              onClick={() => handleAddMilestone()}
+              aria-label={pick({ ko: '영역별 일정 추가', en: 'Add Workstream', ja: '工程追加', id: 'Tambah Alur' })}
+              className="inline-flex items-center justify-center w-10 h-10 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] disabled:opacity-45 disabled:cursor-not-allowed text-[var(--theme-btn-text)] transition-colors cursor-pointer self-start shrink-0"
+            >
+              <Plus size={18} />
+            </button>
+          </Tooltip>
         </div>
 
         {/* Dual View Switcher + Key Engineering Glossary Terms */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="inline-flex items-center p-1 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)]">
-            <button
-              type="button"
-              onClick={() => setViewMode('simple')}
-              className={`px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                viewMode === 'simple'
-                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                  : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-              }`}
+          <div className="inline-flex items-center p-1 gap-1 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)]">
+            <Tooltip
+              content={pick({
+                ko: '심플 출시 뷰 (비개발자 권장)',
+                en: 'Simple Launch View',
+                ja: 'シンプル公開ビュー',
+                id: 'Tampilan Rilis Sederhana',
+              })}
+              position="bottom"
             >
-              <Rocket size={13} />
-              <span>
-                {pick({
+              <button
+                type="button"
+                onClick={() => setViewMode('simple')}
+                aria-label={pick({
                   ko: '심플 출시 뷰 (비개발자 권장)',
                   en: 'Simple Launch View',
                   ja: 'シンプル公開ビュー',
                   id: 'Tampilan Rilis Sederhana',
                 })}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('engineering')}
-              className={`px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                viewMode === 'engineering'
-                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                  : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-              }`}
+                aria-pressed={viewMode === 'simple'}
+                className={`w-9 h-9 inline-flex items-center justify-center transition-colors cursor-pointer rounded-none ${
+                  viewMode === 'simple'
+                    ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                    : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                }`}
+              >
+                <Rocket size={15} />
+              </button>
+            </Tooltip>
+            <Tooltip
+              content={pick({
+                ko: '빅테크 표준 뷰 (M0–M4 · LRR)',
+                en: 'Big-Tech Eng View (M0–M4)',
+                ja: 'エンジニア標準ビュー (M0–M4)',
+                id: 'Tampilan Teknis (M0–M4)',
+              })}
+              position="bottom"
             >
-              <SlidersHorizontal size={13} />
-              <span>
-                {pick({
+              <button
+                type="button"
+                onClick={() => setViewMode('engineering')}
+                aria-label={pick({
                   ko: '빅테크 표준 뷰 (M0–M4 · LRR)',
                   en: 'Big-Tech Eng View (M0–M4)',
                   ja: 'エンジニア標準ビュー (M0–M4)',
                   id: 'Tampilan Teknis (M0–M4)',
                 })}
-              </span>
-            </button>
+                aria-pressed={viewMode === 'engineering'}
+                className={`w-9 h-9 inline-flex items-center justify-center transition-colors cursor-pointer rounded-none ${
+                  viewMode === 'engineering'
+                    ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                    : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                }`}
+              >
+                <SlidersHorizontal size={15} />
+              </button>
+            </Tooltip>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1238,17 +1266,43 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
           })}
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
-          {DEFAULT_WORKSTREAM_AREAS.map((area) => (
-            <button
-              key={area}
-              type="button"
-              disabled={isLocked}
-              onClick={() => handleAddMilestone(area)}
-              className="px-2.5 py-1.5 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
-            >
-              + {area}
-            </button>
-          ))}
+          {DEFAULT_WORKSTREAM_AREAS.map((area) => {
+            const areaTip = pick({ ko: `${area} 일정 행 추가`, en: `Add ${area} task` });
+            return (
+              <div
+                key={area}
+                role="button"
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && handleAddMilestone(area)}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleAddMilestone(area);
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-xs font-bold transition-colors whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
+                }`}
+              >
+                <span>{area}</span>
+                <Tooltip content={areaTip} position="top">
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleAddMilestone(area);
+                    }}
+                    aria-label={areaTip}
+                    className="w-5 h-5 inline-flex items-center justify-center border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] rounded-none cursor-pointer disabled:opacity-45"
+                  >
+                    <Plus size={11} />
+                  </button>
+                </Tooltip>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -1274,32 +1328,83 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                disabled={isLocked}
-                onClick={handleApplySimpleLaunchPreset}
-                className="px-3.5 py-2 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+              <div
+                role="button"
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && handleApplySimpleLaunchPreset()}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleApplySimpleLaunchPreset();
+                  }
+                }}
+                className={`inline-flex items-center gap-2 pl-3 pr-1.5 py-1.5 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-xs font-bold transition-colors whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
+                }`}
               >
-                {pick({
-                  ko: '3단계 심플 적용',
-                  en: '3-Stage Preset',
-                  ja: '3段階適用',
-                  id: 'Paket 3-Tahap',
-                })}
-              </button>
-              <button
-                type="button"
-                disabled={isLocked}
-                onClick={() => handleSelectPreset('workstream-5')}
-                className="px-3.5 py-2 border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                <span>
+                  {pick({
+                    ko: '3단계 심플 적용',
+                    en: '3-Stage Preset',
+                    ja: '3段階適用',
+                    id: 'Paket 3-Tahap',
+                  })}
+                </span>
+                <Tooltip content={pick({ ko: '3단계 심플 로드맵 적용', en: 'Apply 3-Stage Preset' })} position="top">
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleApplySimpleLaunchPreset();
+                    }}
+                    aria-label={pick({ ko: '3단계 심플 적용', en: '3-Stage Preset' })}
+                    className="w-6 h-6 inline-flex items-center justify-center border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] rounded-none cursor-pointer"
+                  >
+                    <Sparkles size={12} />
+                  </button>
+                </Tooltip>
+              </div>
+
+              <div
+                role="button"
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && handleSelectPreset('workstream-5')}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleSelectPreset('workstream-5');
+                  }
+                }}
+                className={`inline-flex items-center gap-2 pl-3 pr-1.5 py-1.5 border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-xs font-bold transition-colors whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
+                }`}
               >
-                {pick({
-                  ko: '5대 영역 일정 적용',
-                  en: '5-Workstream Preset',
-                  ja: '5大領域適用',
-                  id: 'Paket 5-Alur',
-                })}
-              </button>
+                <span>
+                  {pick({
+                    ko: '5대 영역 일정 적용',
+                    en: '5-Workstream Preset',
+                    ja: '5大領域適用',
+                    id: 'Paket 5-Alur',
+                  })}
+                </span>
+                <Tooltip content={pick({ ko: '5대 영역 병렬 일정 적용', en: 'Apply 5-Workstream Preset' })} position="top">
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSelectPreset('workstream-5');
+                    }}
+                    aria-label={pick({ ko: '5대 영역 일정 적용', en: '5-Workstream Preset' })}
+                    className="w-6 h-6 inline-flex items-center justify-center border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] rounded-none cursor-pointer"
+                  >
+                    <Layers size={12} />
+                  </button>
+                </Tooltip>
+              </div>
             </div>
           </div>
 
@@ -1366,15 +1471,17 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
                       className="w-12 px-1.5 py-1 text-center font-mono font-bold bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] tabular-nums"
                     />
                     {milestones.length > 1 && (
-                      <button
-                        type="button"
-                        disabled={isLocked}
-                        onClick={() => handleDeleteMilestone(m.id)}
-                        className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] disabled:opacity-40 cursor-pointer"
-                        aria-label="Delete stage"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      <Tooltip content={pick({ ko: '단계 삭제', en: 'Delete stage' })} position="left">
+                        <button
+                          type="button"
+                          disabled={isLocked}
+                          onClick={() => handleDeleteMilestone(m.id)}
+                          className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] disabled:opacity-40 cursor-pointer"
+                          aria-label={pick({ ko: '단계 삭제', en: 'Delete stage' })}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </Tooltip>
                     )}
                   </div>
                 </div>
@@ -1432,30 +1539,55 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {gates.map((gate) => (
-                <button
-                  key={gate.id}
-                  type="button"
-                  disabled={isLocked}
-                  onClick={() => handleToggleGate(gate.id)}
-                  className={`p-3.5 border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed ${
-                    gate.checked
-                      ? 'bg-[var(--theme-canvas)] border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)]'
-                      : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] text-[var(--theme-ink-muted)]'
-                  }`}
-                >
-                  <span>{gate.label}</span>
-                  <span
-                    className={`w-5 h-5 flex items-center justify-center border shrink-0 ${
+              {gates.map((gate) => {
+                const gateTip = gate.checked
+                  ? pick({ ko: `${gate.label} 확인 완료 (클릭해 해제)`, en: `Checked: ${gate.label}` })
+                  : pick({ ko: `${gate.label} 확인 체크`, en: `Check: ${gate.label}` });
+                return (
+                  <div
+                    key={gate.id}
+                    role="checkbox"
+                    aria-checked={gate.checked}
+                    aria-disabled={isLocked}
+                    tabIndex={isLocked ? -1 : 0}
+                    onClick={() => !isLocked && handleToggleGate(gate.id)}
+                    onKeyDown={(e) => {
+                      if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        handleToggleGate(gate.id);
+                      }
+                    }}
+                    className={`p-3.5 border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                      isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                    } ${
                       gate.checked
-                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                        : 'bg-[var(--theme-canvas)] border-[var(--theme-border-hairline)]'
+                        ? 'bg-[var(--theme-canvas)] border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)]'
+                        : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] text-[var(--theme-ink-muted)]'
                     }`}
                   >
-                    {gate.checked && <Check size={12} />}
-                  </span>
-                </button>
-              ))}
+                    <span>{gate.label}</span>
+                    <Tooltip content={gateTip} position="top">
+                      <button
+                        type="button"
+                        disabled={isLocked}
+                        aria-label={gateTip}
+                        aria-pressed={gate.checked}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleGate(gate.id);
+                        }}
+                        className={`w-6 h-6 flex items-center justify-center border shrink-0 rounded-none cursor-pointer disabled:opacity-50 ${
+                          gate.checked
+                            ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                            : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                        }`}
+                      >
+                        {gate.checked ? <Check size={12} /> : <Circle size={10} />}
+                      </button>
+                    </Tooltip>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -1493,29 +1625,52 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
             <div className="grid grid-cols-1 gap-3">
               {presets.map((preset) => {
                 const isSelected = selectedPresetId === preset.id;
+                const archTip = isSelected
+                  ? pick({ ko: `${preset.label} 적용 중`, en: `${preset.label} active` })
+                  : pick({ ko: `${preset.label} 적용`, en: `Apply ${preset.label}` });
                 return (
-                  <button
+                  <div
                     key={preset.id}
-                    type="button"
-                    disabled={isLocked}
-                    onClick={() => handleSelectPreset(preset.id)}
-                    className={`w-full px-5 py-4 rounded-none text-left text-[16px] font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between gap-3 ${
+                    role="radio"
+                    aria-checked={isSelected}
+                    aria-disabled={isLocked}
+                    tabIndex={isLocked ? -1 : 0}
+                    onClick={() => !isLocked && handleSelectPreset(preset.id)}
+                    onKeyDown={(e) => {
+                      if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        handleSelectPreset(preset.id);
+                      }
+                    }}
+                    className={`w-full px-5 py-4 rounded-none text-left text-[16px] font-bold transition-colors flex items-center justify-between gap-3 outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                      isLocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                    } ${
                       isSelected
                         ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)]'
                         : 'bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-primary)] hover:border-[var(--theme-ink-strong)]'
                     }`}
                   >
                     <span>{preset.label}</span>
-                    <span
-                      className={`px-2.5 py-0.5 text-[11px] font-mono font-bold border shrink-0 ${
-                        isSelected
-                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                          : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)]'
-                      }`}
-                    >
-                      {isSelected ? 'ACTIVE' : 'SELECT'}
-                    </span>
-                  </button>
+                    <Tooltip content={archTip} position="left">
+                      <button
+                        type="button"
+                        disabled={isLocked}
+                        aria-label={archTip}
+                        aria-pressed={isSelected}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectPreset(preset.id);
+                        }}
+                        className={`w-7 h-7 flex items-center justify-center border shrink-0 rounded-none cursor-pointer disabled:opacity-50 ${
+                          isSelected
+                            ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                            : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                        }`}
+                      >
+                        {isSelected ? <Check size={14} strokeWidth={3} /> : <Circle size={12} />}
+                      </button>
+                    </Tooltip>
+                  </div>
                 );
               })}
             </div>
@@ -1582,15 +1737,17 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
                       <option value="P2">P2 Next</option>
                     </select>
 
-                    <button
-                      type="button"
-                      disabled={isLocked || milestones.length <= 1}
-                      onClick={() => handleDeleteMilestone(m.id)}
-                      className="inline-flex items-center justify-center h-10 w-10 text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:text-[var(--theme-hover-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] disabled:opacity-40 disabled:cursor-not-allowed rounded-none transition-colors cursor-pointer shrink-0"
-                      title={pick({ ko: '마일스톤 삭제', en: 'Delete milestone', ja: 'マイルストーン削除', id: 'Hapus tonggak' })}
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                    <Tooltip content={pick({ ko: '마일스톤 삭제', en: 'Delete milestone', ja: 'マイルストーン削除', id: 'Hapus tonggak' })} position="left">
+                      <button
+                        type="button"
+                        disabled={isLocked || milestones.length <= 1}
+                        onClick={() => handleDeleteMilestone(m.id)}
+                        aria-label={pick({ ko: '마일스톤 삭제', en: 'Delete milestone', ja: 'マイルストーン削除', id: 'Hapus tonggak' })}
+                        className="inline-flex items-center justify-center h-10 w-10 text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:text-[var(--theme-hover-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] disabled:opacity-40 disabled:cursor-not-allowed rounded-none transition-colors cursor-pointer shrink-0"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </Tooltip>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -1692,33 +1849,58 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
             </h3>
 
             <div className="grid grid-cols-1 gap-3">
-              {gates.map((gate) => (
-                <button
-                  key={gate.id}
-                  type="button"
-                  disabled={isLocked}
-                  onClick={() => handleToggleGate(gate.id)}
-                  className={`p-4 rounded-none border text-left transition-colors cursor-pointer disabled:cursor-not-allowed flex items-start justify-between gap-3 ${
-                    gate.checked
-                      ? 'bg-[var(--theme-canvas)] border-[var(--theme-ink-strong)]'
-                      : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] opacity-75'
-                  }`}
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="text-[15px] font-bold text-[var(--theme-ink-strong)]">{gate.label}</div>
-                    <div className="text-[13px] font-mono text-[var(--theme-ink-secondary)]">{gate.target}</div>
-                  </div>
-                  <span
-                    className={`px-2 py-0.5 text-[11px] font-mono font-bold border shrink-0 ${
+              {gates.map((gate) => {
+                const lrrTip = gate.checked
+                  ? pick({ ko: `${gate.label} · GO 승인됨 (클릭해 해제)`, en: `${gate.label}: GO` })
+                  : pick({ ko: `${gate.label} · PENDING (클릭해 승인)`, en: `${gate.label}: PENDING` });
+                return (
+                  <div
+                    key={gate.id}
+                    role="checkbox"
+                    aria-checked={gate.checked}
+                    aria-disabled={isLocked}
+                    tabIndex={isLocked ? -1 : 0}
+                    onClick={() => !isLocked && handleToggleGate(gate.id)}
+                    onKeyDown={(e) => {
+                      if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        handleToggleGate(gate.id);
+                      }
+                    }}
+                    className={`p-4 rounded-none border text-left transition-colors flex items-start justify-between gap-3 outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                      isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                    } ${
                       gate.checked
-                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                        : 'bg-[var(--theme-stage)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)]'
+                        ? 'bg-[var(--theme-canvas)] border-[var(--theme-ink-strong)]'
+                        : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] opacity-75'
                     }`}
                   >
-                    {gate.checked ? 'GO' : 'PENDING'}
-                  </span>
-                </button>
-              ))}
+                    <div className="space-y-1 min-w-0">
+                      <div className="text-[15px] font-bold text-[var(--theme-ink-strong)]">{gate.label}</div>
+                      <div className="text-[13px] font-mono text-[var(--theme-ink-secondary)]">{gate.target}</div>
+                    </div>
+                    <Tooltip content={lrrTip} position="left">
+                      <button
+                        type="button"
+                        disabled={isLocked}
+                        aria-label={lrrTip}
+                        aria-pressed={gate.checked}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleGate(gate.id);
+                        }}
+                        className={`w-7 h-7 flex items-center justify-center border shrink-0 rounded-none cursor-pointer disabled:opacity-50 ${
+                          gate.checked
+                            ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                            : 'bg-[var(--theme-stage)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                        }`}
+                      >
+                        {gate.checked ? <Check size={14} strokeWidth={3} /> : <Circle size={12} />}
+                      </button>
+                    </Tooltip>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </>
@@ -1755,33 +1937,93 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={() => handleApplyRaciPreset('standard')}
-              className="px-3 py-1.5 rounded-none border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+            <div
+              role="button"
+              aria-disabled={isLocked}
+              tabIndex={isLocked ? -1 : 0}
+              onClick={() => !isLocked && handleApplyRaciPreset('standard')}
+              onKeyDown={(e) => {
+                if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  handleApplyRaciPreset('standard');
+                }
+              }}
+              className={`inline-flex items-center gap-2 pl-3 pr-1 py-1 rounded-none border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-xs font-bold transition-colors whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                isLocked ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
+              }`}
             >
-              {pick({
-                ko: '표준 5직군 RACI',
-                en: 'Standard 5-Role RACI',
-                ja: '標準5職種RACI',
-                id: 'RACI Standar 5 Peran',
-              })}
-            </button>
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={() => handleApplyRaciPreset('compact')}
-              className="px-3 py-1.5 rounded-none border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+              <span>
+                {pick({
+                  ko: '표준 5직군 RACI',
+                  en: 'Standard 5-Role RACI',
+                  ja: '標準5職種RACI',
+                  id: 'RACI Standar 5 Peran',
+                })}
+              </span>
+              <Tooltip content={pick({ ko: '표준 5직군 RACI 적용', en: 'Apply Standard 5-Role RACI' })} position="top">
+                <button
+                  type="button"
+                  disabled={isLocked}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleApplyRaciPreset('standard');
+                  }}
+                  aria-label={pick({ ko: '표준 5직군 RACI 적용', en: 'Apply Standard 5-Role RACI' })}
+                  className="w-6 h-6 inline-flex items-center justify-center border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] rounded-none cursor-pointer"
+                >
+                  <Users size={12} />
+                </button>
+              </Tooltip>
+            </div>
+
+            <div
+              role="button"
+              aria-disabled={isLocked}
+              tabIndex={isLocked ? -1 : 0}
+              onClick={() => !isLocked && handleApplyRaciPreset('compact')}
+              onKeyDown={(e) => {
+                if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  handleApplyRaciPreset('compact');
+                }
+              }}
+              className={`inline-flex items-center gap-2 pl-3 pr-1 py-1 rounded-none border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] text-xs font-bold transition-colors whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                isLocked ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
+              }`}
             >
-              {pick({
-                ko: '1~2인 스몰팀 RCI',
-                en: 'Lean / Small Team RCI',
-                ja: '小規模チームRCI',
-                id: 'RCI Tim Kecil',
-              })}
-            </button>
+              <span>
+                {pick({
+                  ko: '1~2인 스몰팀 RCI',
+                  en: 'Lean / Small Team RCI',
+                  ja: '小規模チームRCI',
+                  id: 'RCI Tim Kecil',
+                })}
+              </span>
+              <Tooltip content={pick({ ko: '1~2인 스몰팀 RCI 적용', en: 'Apply Lean / Small Team RCI' })} position="top">
+                <button
+                  type="button"
+                  disabled={isLocked}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleApplyRaciPreset('compact');
+                  }}
+                  aria-label={pick({ ko: '1~2인 스몰팀 RCI 적용', en: 'Apply Lean / Small Team RCI' })}
+                  className="w-6 h-6 inline-flex items-center justify-center border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] rounded-none cursor-pointer"
+                >
+                  <Sparkles size={12} />
+                </button>
+              </Tooltip>
+            </div>
           </div>
+        </div>
+
+        {/* RACI Icon Legend */}
+        <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-[var(--theme-ink-secondary)]">
+          <span className="inline-flex items-center gap-1"><Wrench size={11} /> R ({pick({ ko: '실행담당', en: 'Responsible' })})</span>
+          <span className="inline-flex items-center gap-1"><ShieldCheck size={11} /> A ({pick({ ko: '최종승인', en: 'Accountable' })})</span>
+          <span className="inline-flex items-center gap-1"><MessageSquare size={11} /> C ({pick({ ko: '협의자문', en: 'Consulted' })})</span>
+          <span className="inline-flex items-center gap-1"><Eye size={11} /> I ({pick({ ko: '결과공유', en: 'Informed' })})</span>
+          <span className="inline-flex items-center gap-1"><Minus size={11} /> - ({pick({ ko: '해당없음', en: 'None' })})</span>
         </div>
 
         {/* Add Custom Role & Row Bar */}
@@ -1806,25 +2048,30 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
               })}
               className="flex-1 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] rounded-none px-3 py-1.5 text-xs outline-none"
             />
-            <button
-              type="button"
-              disabled={isLocked || !newRoleInput.trim()}
-              onClick={handleAddRaciRole}
-              className="px-3 py-1.5 rounded-none border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold cursor-pointer whitespace-nowrap"
-            >
-              + {pick({ ko: '역할 추가', en: 'Add Role', ja: '役割追加', id: 'Tambah Peran' })}
-            </button>
+            <Tooltip content={pick({ ko: '역할 열 추가', en: 'Add Role', ja: '役割追加', id: 'Tambah Peran' })} position="top">
+              <button
+                type="button"
+                disabled={isLocked || !newRoleInput.trim()}
+                onClick={handleAddRaciRole}
+                aria-label={pick({ ko: '역할 열 추가', en: 'Add Role', ja: '役割追加', id: 'Tambah Peran' })}
+                className="w-8 h-8 rounded-none border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-45 disabled:cursor-not-allowed inline-flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <Plus size={14} />
+              </button>
+            </Tooltip>
           </div>
 
-          <button
-            type="button"
-            disabled={isLocked}
-            onClick={handleAddRaciRow}
-            className="px-3 py-1.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-          >
-            <Plus size={13} />
-            <span>{pick({ ko: '영역 행 추가', en: 'Add Workstream Row', ja: '領域行追加', id: 'Tambah Baris Alur' })}</span>
-          </button>
+          <Tooltip content={pick({ ko: '영역 행 추가', en: 'Add Workstream Row', ja: '領域行追加', id: 'Tambah Baris Alur' })} position="left">
+            <button
+              type="button"
+              disabled={isLocked}
+              onClick={handleAddRaciRow}
+              aria-label={pick({ ko: '영역 행 추가', en: 'Add Workstream Row', ja: '領域行追加', id: 'Tambah Baris Alur' })}
+              className="w-8 h-8 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-45 disabled:cursor-not-allowed inline-flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <Plus size={14} />
+            </button>
+          </Tooltip>
         </div>
 
         {/* RACI Table */}
@@ -1848,14 +2095,16 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
                         {role}
                       </span>
                       {raciConfig.roles.length > 1 && !isLocked && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveRaciRole(role)}
-                          className="text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] text-[10px] leading-none cursor-pointer px-0.5"
-                          title={pick({ ko: '역할 열 삭제', en: 'Remove role column', ja: '役割削除', id: 'Hapus peran' })}
-                        >
-                          ×
-                        </button>
+                        <Tooltip content={pick({ ko: `${role} 역할 열 삭제`, en: 'Remove role column', ja: '役割削除', id: 'Hapus peran' })} position="top">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveRaciRole(role)}
+                            aria-label={pick({ ko: `${role} 역할 열 삭제`, en: 'Remove role column', ja: '役割削除', id: 'Hapus peran' })}
+                            className="p-0.5 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer rounded-none"
+                          >
+                            <X size={11} />
+                          </button>
+                        </Tooltip>
                       )}
                     </div>
                   </th>
@@ -1904,33 +2153,60 @@ export const RoadmapInteractiveWidget: React.FC<RoadmapInteractiveWidgetProps> =
                     </td>
                     {raciConfig.roles.map((role) => {
                       const code = (row.assignments[role] || '-') as RaciRoleCode;
+                      const raciIcon =
+                        code === 'R' ? (
+                          <Wrench size={13} />
+                        ) : code === 'A' ? (
+                          <ShieldCheck size={13} />
+                        ) : code === 'C' ? (
+                          <MessageSquare size={13} />
+                        ) : code === 'I' ? (
+                          <Eye size={13} />
+                        ) : (
+                          <Minus size={13} />
+                        );
+                      const raciMeaning =
+                        code === 'R'
+                          ? pick({ ko: 'R · 실행담당 (클릭해 전환)', en: 'R · Responsible (click to cycle)' })
+                          : code === 'A'
+                          ? pick({ ko: 'A · 최종승인 (클릭해 전환)', en: 'A · Accountable (click to cycle)' })
+                          : code === 'C'
+                          ? pick({ ko: 'C · 협의자문 (클릭해 전환)', en: 'C · Consulted (click to cycle)' })
+                          : code === 'I'
+                          ? pick({ ko: 'I · 결과공유 (클릭해 전환)', en: 'I · Informed (click to cycle)' })
+                          : pick({ ko: '- · 해당없음 (클릭해 전환)', en: '- · None (click to cycle)' });
+                      const raciTip = `${row.workstream} · ${role}: ${raciMeaning}`;
                       return (
                         <td key={role} className="p-1.5 border-r border-[var(--theme-border-hairline)] text-center">
-                          <button
-                            type="button"
-                            disabled={isLocked}
-                            onClick={() => handleCycleRaciCell(row.id, role)}
-                            className={`w-9 h-8 mx-auto rounded-none flex items-center justify-center text-xs font-mono transition-colors cursor-pointer disabled:cursor-not-allowed ${raciCellBadgeClass(
-                              code
-                            )}`}
-                            title={`${row.workstream} · ${role}: ${code}`}
-                          >
-                            {code}
-                          </button>
+                          <Tooltip content={raciTip} position="top">
+                            <button
+                              type="button"
+                              disabled={isLocked}
+                              onClick={() => handleCycleRaciCell(row.id, role)}
+                              aria-label={raciTip}
+                              className={`w-9 h-8 mx-auto rounded-none flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed ${raciCellBadgeClass(
+                                code
+                              )}`}
+                            >
+                              {raciIcon}
+                            </button>
+                          </Tooltip>
                         </td>
                       );
                     })}
                     <td className="p-1.5 text-center">
                       {raciConfig.rows.length > 1 && (
-                        <button
-                          type="button"
-                          disabled={isLocked}
-                          onClick={() => handleDeleteRaciRow(row.id)}
-                          className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] disabled:opacity-40 cursor-pointer"
-                          aria-label="Delete RACI row"
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                        <Tooltip content={pick({ ko: '영역 행 삭제', en: 'Delete RACI row' })} position="left">
+                          <button
+                            type="button"
+                            disabled={isLocked}
+                            onClick={() => handleDeleteRaciRow(row.id)}
+                            className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] disabled:opacity-40 cursor-pointer"
+                            aria-label={pick({ ko: '영역 행 삭제', en: 'Delete RACI row' })}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </Tooltip>
                       )}
                     </td>
                   </tr>

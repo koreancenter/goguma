@@ -12,7 +12,10 @@ import {
   Play,
   AlertTriangle,
   Link2,
+  Pencil,
+  ArrowUpRight,
 } from 'lucide-react';
+import { Tooltip } from '../guide/Tooltip';
 import { SitePlan, FormInputEntity } from '../../types';
 import { GOGUMA_CHAPTERS } from '../../lib/chapterData';
 import {
@@ -243,27 +246,48 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
     );
 
   const renderMissingSlot = (label: string, chapterId: number, sectionKey: string) => (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={() => jumpTo(chapterId, sectionKey)}
-      className="w-full text-left px-3.5 py-2.5 rounded-[2px] border border-dashed border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] transition-colors flex items-center justify-between gap-3 cursor-pointer group"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          jumpTo(chapterId, sectionKey);
+        }
+      }}
+      className="w-full text-left px-3.5 py-2.5 rounded-[2px] border border-dashed border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] transition-colors flex items-center justify-between gap-3 cursor-pointer group outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
     >
       <div className="flex items-center gap-2 min-w-0">
         <CircleDashed size={13} className="text-[var(--theme-ink-muted)] shrink-0" />
         <span className="text-xs text-[var(--theme-ink-secondary)] truncate">{label}</span>
       </div>
-      <span className="text-[11px] font-medium text-[var(--theme-ink-strong)] inline-flex items-center gap-1 shrink-0 whitespace-nowrap group-hover:underline">
-        <Sparkles size={11} />
-        <span>
-          {pick({
-            ko: '미정 · AI에게 추천받기',
-            en: 'Empty · Open / Ask AI',
-            ja: '未定 · AIに提案してもらう',
-            id: 'Kosong · Tanya AI',
+      <Tooltip
+        content={pick({
+          ko: '미정 · AI에게 추천받기',
+          en: 'Empty · Open / Ask AI',
+          ja: '未定 · AIに提案してもらう',
+          id: 'Kosong · Tanya AI',
+        })}
+      >
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            jumpTo(chapterId, sectionKey);
+          }}
+          aria-label={pick({
+            ko: `${label} · AI에게 추천받기`,
+            en: `${label} · Open / Ask AI`,
+            ja: `${label} · AIに提案してもらう`,
+            id: `${label} · Tanya AI`,
           })}
-        </span>
-      </span>
-    </button>
+          className="w-6 h-6 inline-flex items-center justify-center rounded-[2px] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+        >
+          <Sparkles size={12} />
+        </button>
+      </Tooltip>
+    </div>
   );
 
   const sectionBorderClass = (chapters: number[]) =>
@@ -303,29 +327,49 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {onOpenAiArchitect && (
+              <Tooltip
+                content={pick({
+                  ko: 'AI 아키텍트 인터뷰',
+                  en: 'AI Architect Interview',
+                  ja: 'AIインタビュー',
+                  id: 'Wawancara AI',
+                })}
+              >
+                <button
+                  type="button"
+                  onClick={onOpenAiArchitect}
+                  aria-label={pick({
+                    ko: 'AI 아키텍트 인터뷰',
+                    en: 'AI Architect Interview',
+                    ja: 'AIインタビュー',
+                    id: 'Wawancara AI',
+                  })}
+                  className="w-8 h-8 rounded-[2px] border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-stage)] text-[var(--theme-ink-strong)] inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                >
+                  <Sparkles size={14} />
+                </button>
+              </Tooltip>
+            )}
+            <Tooltip
+              content={
+                hasCachedPrototype
+                  ? pick({ ko: 'AI 도메인 시뮬레이션 보기', en: 'Open AI Simulation', ja: 'AIシミュレーションを見る', id: 'Lihat Simulasi AI' })
+                  : pick({ ko: 'AI 도메인 프로토타입 생성', en: 'Generate AI Prototype', ja: 'AIプロトタイプ生成', id: 'Buat Prototipe AI' })
+              }
+            >
               <button
                 type="button"
-                onClick={onOpenAiArchitect}
-                className="px-3.5 py-2 rounded-[2px] border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-stage)] text-[var(--theme-ink-strong)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                onClick={onOpenPrototypeTab}
+                aria-label={
+                  hasCachedPrototype
+                    ? pick({ ko: 'AI 도메인 시뮬레이션 보기', en: 'Open AI Simulation', ja: 'AIシミュレーションを見る', id: 'Lihat Simulasi AI' })
+                    : pick({ ko: 'AI 도메인 프로토타입 생성', en: 'Generate AI Prototype', ja: 'AIプロトタイプ生成', id: 'Buat Prototipe AI' })
+                }
+                className="w-8 h-8 rounded-[2px] bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
               >
-                <Sparkles size={12} />
-                <span>
-                  {pick({ ko: 'AI 아키텍트 인터뷰', en: 'AI Architect Interview', ja: 'AIインタビュー', id: 'Wawancara AI' })}
-                </span>
+                <Play size={14} />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onOpenPrototypeTab}
-              className="px-3.5 py-2 rounded-[2px] bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Play size={12} />
-              <span>
-                {hasCachedPrototype
-                  ? pick({ ko: 'AI 도메인 시뮬레이션 보기', en: 'Open AI Simulation', ja: 'AIシミュレーションを見る', id: 'Lihat Simulasi AI' })
-                  : pick({ ko: 'AI 도메인 프로토타입 생성', en: 'Generate AI Prototype', ja: 'AIプロトタイプ生成', id: 'Buat Prototipe AI' })}
-              </span>
-            </button>
+            </Tooltip>
           </div>
         </div>
 
@@ -347,13 +391,28 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                   · {gapReport.issues.length}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => jumpTo(9)}
-                className="text-[11px] font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
+              <Tooltip
+                content={pick({
+                  ko: 'Ch.09 엣지 케이스 감사',
+                  en: 'Full Audit in Ch.09',
+                  ja: 'Ch.09 で詳細監査',
+                  id: 'Audit Lengkap di Bab 09',
+                })}
               >
-                {pick({ ko: 'Ch.09 엣지 케이스 감사 →', en: 'Full Audit in Ch.09 →', ja: 'Ch.09 で詳細監査 →', id: 'Audit Lengkap di Bab 09 →' })}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => jumpTo(9)}
+                  aria-label={pick({
+                    ko: 'Ch.09 엣지 케이스 감사',
+                    en: 'Full Audit in Ch.09',
+                    ja: 'Ch.09 で詳細監査',
+                    id: 'Audit Lengkap di Bab 09',
+                  })}
+                  className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                >
+                  <ArrowUpRight size={13} />
+                </button>
+              </Tooltip>
             </div>
             <div className="divide-y divide-[var(--theme-border-hairline)] border border-[var(--theme-border-hairline)] rounded-[2px]">
               {gapReport.issues.slice(0, 4).map((issue) => (
@@ -375,13 +434,28 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                     </span>
                     <span className="text-[var(--theme-ink-primary)] truncate">{issue.title}</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => jumpTo(issue.targetChapter, issue.targetSection)}
-                    className="text-[11px] font-medium text-[var(--theme-ink-strong)] hover:underline shrink-0 cursor-pointer whitespace-nowrap"
+                  <Tooltip
+                    content={pick({
+                      ko: `Ch.0${issue.targetChapter}로 이동`,
+                      en: `Jump to Ch.0${issue.targetChapter}`,
+                      ja: `Ch.0${issue.targetChapter}へ移動`,
+                      id: `Ke Bab 0${issue.targetChapter}`,
+                    })}
                   >
-                    Ch.0{issue.targetChapter} →
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => jumpTo(issue.targetChapter, issue.targetSection)}
+                      aria-label={pick({
+                        ko: `Ch.0${issue.targetChapter}로 이동`,
+                        en: `Jump to Ch.0${issue.targetChapter}`,
+                        ja: `Ch.0${issue.targetChapter}へ移動`,
+                        id: `Ke Bab 0${issue.targetChapter}`,
+                      })}
+                      className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)] shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                    >
+                      <ArrowUpRight size={13} />
+                    </button>
+                  </Tooltip>
                 </div>
               ))}
             </div>
@@ -404,13 +478,16 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => jumpTo(1, 'project_name')}
-              className="text-[11px] font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer whitespace-nowrap"
-            >
-              {pick({ ko: '01 편집 →', en: 'Edit Ch.01 →', ja: '01 編集 →', id: 'Ubah Bab 01 →' })}
-            </button>
+            <Tooltip content={pick({ ko: '01 편집', en: 'Edit Ch.01', ja: '01 編集', id: 'Ubah Bab 01' })}>
+              <button
+                type="button"
+                onClick={() => jumpTo(1, 'project_name')}
+                aria-label={pick({ ko: '01 편집', en: 'Edit Ch.01', ja: '01 編集', id: 'Ubah Bab 01' })}
+                className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <Pencil size={12} />
+              </button>
+            </Tooltip>
           </div>
 
           <div className="space-y-2.5">
@@ -456,17 +533,37 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
               )}
             </div>
 
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               onClick={() => jumpTo(5, 'brand_mood')}
-              className="inline-flex items-center gap-2 text-[11px] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] cursor-pointer"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  jumpTo(5, 'brand_mood');
+                }
+              }}
+              className="inline-flex items-center gap-2 text-[11px] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] rounded-[2px] px-1 py-0.5"
             >
               <span className="inline-flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-[1px] border border-[var(--theme-border-hairline)]" style={{ backgroundColor: blueprint.themeColor }} />
                 <span className="w-2.5 h-2.5 rounded-[1px] border border-[var(--theme-border-hairline)]" style={{ backgroundColor: blueprint.accentColor }} />
               </span>
               <span>{blueprint.aesthetic || pick({ ko: '디자인 토큰 설정', en: 'Design tokens', ja: 'デザイントークン', id: 'Token desain' })}</span>
-            </button>
+              <Tooltip content={pick({ ko: 'Ch.05 디자인 토큰 편집', en: 'Edit Ch.05 Design tokens', ja: 'Ch.05 編集', id: 'Ubah Token Desain' })}>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    jumpTo(5, 'brand_mood');
+                  }}
+                  aria-label={pick({ ko: 'Ch.05 디자인 토큰 편집', en: 'Edit Ch.05 Design tokens', ja: 'Ch.05 編集', id: 'Ubah Token Desain' })}
+                  className="w-5 h-5 rounded-[2px] inline-flex items-center justify-center hover:bg-[var(--theme-stage)] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                >
+                  <Pencil size={11} />
+                </button>
+              </Tooltip>
+            </div>
           </div>
 
           {(blueprint.benchmarkData?.analyses.length || blueprint.benchmarkData?.recommendations.length || blueprint.benchmarkSummary) ? (
@@ -475,13 +572,16 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                 <span className="text-[11px] font-semibold text-[var(--theme-ink-muted)]">
                   {pick({ ko: '벤치마크 & 비교 레퍼런스', en: 'Benchmark & Comparable References', ja: 'ベンチマーク＆比較リファレンス', id: 'Referensi Benchmark & Pembanding' })}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => jumpTo(1, 'benchmark_reference')}
-                  className="text-[11px] font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
-                >
-                  {pick({ ko: '분석/추천 열기 →', en: 'Open Analyzer →', ja: '分析を開く →', id: 'Buka Analisis →' })}
-                </button>
+                <Tooltip content={pick({ ko: '분석/추천 열기', en: 'Open Analyzer', ja: '分析を開く', id: 'Buka Analisis' })}>
+                  <button
+                    type="button"
+                    onClick={() => jumpTo(1, 'benchmark_reference')}
+                    aria-label={pick({ ko: '분석/추천 열기', en: 'Open Analyzer', ja: '分析を開く', id: 'Buka Analisis' })}
+                    className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                  >
+                    <ArrowUpRight size={13} />
+                  </button>
+                </Tooltip>
               </div>
               {blueprint.benchmarkData && (blueprint.benchmarkData.analyses.length > 0 || blueprint.benchmarkData.recommendations.length > 0) ? (
                 <div className="flex flex-wrap gap-1.5 text-[11px]">
@@ -532,13 +632,16 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => jumpTo(2, 'target_persona')}
-              className="text-[11px] font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
-            >
-              {pick({ ko: '02 편집 →', en: 'Edit Ch.02 →', ja: '02 編集 →', id: 'Ubah Bab 02 →' })}
-            </button>
+            <Tooltip content={pick({ ko: '02 편집', en: 'Edit Ch.02', ja: '02 編集', id: 'Ubah Bab 02' })}>
+              <button
+                type="button"
+                onClick={() => jumpTo(2, 'target_persona')}
+                aria-label={pick({ ko: '02 편집', en: 'Edit Ch.02', ja: '02 編集', id: 'Ubah Bab 02' })}
+                className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <Pencil size={12} />
+              </button>
+            </Tooltip>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -598,13 +701,16 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => jumpTo(3, 'key_features')}
-              className="text-[11px] font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
-            >
-              {pick({ ko: '03 편집 →', en: 'Edit Ch.03 →', ja: '03 編集 →', id: 'Ubah Bab 03 →' })}
-            </button>
+            <Tooltip content={pick({ ko: '03 편집', en: 'Edit Ch.03', ja: '03 編集', id: 'Ubah Bab 03' })}>
+              <button
+                type="button"
+                onClick={() => jumpTo(3, 'key_features')}
+                aria-label={pick({ ko: '03 편집', en: 'Edit Ch.03', ja: '03 編集', id: 'Ubah Bab 03' })}
+                className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <Pencil size={12} />
+              </button>
+            </Tooltip>
           </div>
 
           {blueprint.features.length > 0 ? (
@@ -673,13 +779,16 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => jumpTo(4, 'data_columns')}
-              className="text-[11px] font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
-            >
-              {pick({ ko: '04 편집 →', en: 'Edit Ch.04 →', ja: '04 編集 →', id: 'Ubah Bab 04 →' })}
-            </button>
+            <Tooltip content={pick({ ko: '04 편집', en: 'Edit Ch.04', ja: '04 編集', id: 'Ubah Bab 04' })}>
+              <button
+                type="button"
+                onClick={() => jumpTo(4, 'data_columns')}
+                aria-label={pick({ ko: '04 편집', en: 'Edit Ch.04', ja: '04 編集', id: 'Ubah Bab 04' })}
+                className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <Pencil size={12} />
+              </button>
+            </Tooltip>
           </div>
 
           <div className="space-y-2.5">
@@ -765,13 +874,16 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                   })}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => jumpTo(4, 'business_rules')}
-                className="font-medium hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
-              >
-                {pick({ ko: '규칙 관리 →', en: 'Manage rules →', ja: 'ルール管理 →', id: 'Kelola aturan →' })}
-              </button>
+              <Tooltip content={pick({ ko: '규칙 관리', en: 'Manage rules', ja: 'ルール管理', id: 'Kelola aturan' })}>
+                <button
+                  type="button"
+                  onClick={() => jumpTo(4, 'business_rules')}
+                  aria-label={pick({ ko: '규칙 관리', en: 'Manage rules', ja: 'ルール管理', id: 'Kelola aturan' })}
+                  className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-muted)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                >
+                  <Pencil size={12} />
+                </button>
+              </Tooltip>
             </div>
 
             {blueprint.rules.length > 0 ? (
@@ -837,23 +949,29 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1">
               {blueprint.pages.length > 0 && onOpenSitemapTab && (
+                <Tooltip content={pick({ ko: '트리 구조도 보기', en: 'Open Tree Map', ja: 'ツリー図', id: 'Peta Pohon' })}>
+                  <button
+                    type="button"
+                    onClick={onOpenSitemapTab}
+                    aria-label={pick({ ko: '트리 구조도 보기', en: 'Open Tree Map', ja: 'ツリー図', id: 'Peta Pohon' })}
+                    className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                  >
+                    <GitBranch size={13} />
+                  </button>
+                </Tooltip>
+              )}
+              <Tooltip content={pick({ ko: '06 편집', en: 'Edit Ch.06', ja: '06 編集', id: 'Ubah Bab 06' })}>
                 <button
                   type="button"
-                  onClick={onOpenSitemapTab}
-                  className="text-[11px] font-medium text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
+                  onClick={() => jumpTo(6, 'pages_structure')}
+                  aria-label={pick({ ko: '06 편집', en: 'Edit Ch.06', ja: '06 編集', id: 'Ubah Bab 06' })}
+                  className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
                 >
-                  {pick({ ko: '트리 구조도 →', en: 'Tree Map →', ja: 'ツリー図 →', id: 'Peta Pohon →' })}
+                  <Pencil size={12} />
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => jumpTo(6, 'pages_structure')}
-                className="text-[11px] font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
-              >
-                {pick({ ko: '06 편집 →', en: 'Edit Ch.06 →', ja: '06 編集 →', id: 'Ubah Bab 06 →' })}
-              </button>
+              </Tooltip>
             </div>
           </div>
 
@@ -891,13 +1009,16 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                 <span className="font-semibold text-[var(--theme-ink-muted)]">
                   {pick({ ko: '첫 화면(랜딩 · 모바일 웰컴) 설계', en: 'First-Screen (Landing & Welcome) Design', ja: 'トップ・ウェルカム画面設計', id: 'Desain Layar Pertama' })}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => jumpTo(6, 'nav_hierarchy')}
-                  className="font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
-                >
-                  {pick({ ko: '와이어프레임 수정 →', en: 'Edit Wireframe →', ja: '編集 →', id: 'Ubah →' })}
-                </button>
+                <Tooltip content={pick({ ko: '와이어프레임 수정', en: 'Edit Wireframe', ja: 'ワイヤーフレーム編集', id: 'Ubah Wireframe' })}>
+                  <button
+                    type="button"
+                    onClick={() => jumpTo(6, 'nav_hierarchy')}
+                    aria-label={pick({ ko: '와이어프레임 수정', en: 'Edit Wireframe', ja: 'ワイヤーフレーム編集', id: 'Ubah Wireframe' })}
+                    className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                  >
+                    <Pencil size={12} />
+                  </button>
+                </Tooltip>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                 <div className="p-2.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] space-y-1">
@@ -947,13 +1068,16 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                 {pick({ ko: '07–08 · 기술 스택 · 보안 · 출시 로드맵', en: '07–08 · Tech Stack · Security · Roadmap', ja: '07–08 · 技術・セキュリティ・工程', id: '07–08 · Stack · Keamanan · Peta Jalan' })}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => jumpTo(currentChapter >= 7 && currentChapter <= 8 ? currentChapter : 7)}
-              className="text-[11px] font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
-            >
-              {pick({ ko: '07–08 편집 →', en: 'Edit 07–08 →', ja: '07–08 編集 →', id: 'Ubah 07–08 →' })}
-            </button>
+            <Tooltip content={pick({ ko: '07–08 편집', en: 'Edit 07–08', ja: '07–08 編集', id: 'Ubah 07–08' })}>
+              <button
+                type="button"
+                onClick={() => jumpTo(currentChapter >= 7 && currentChapter <= 8 ? currentChapter : 7)}
+                aria-label={pick({ ko: '07–08 편집', en: 'Edit 07–08', ja: '07–08 編集', id: 'Ubah 07–08' })}
+                className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <Pencil size={12} />
+              </button>
+            </Tooltip>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1023,13 +1147,16 @@ export const LiveBlueprintView: React.FC<LiveBlueprintViewProps> = ({
                     id: 'Ringkasan Kepemilikan RACI',
                   })}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => jumpTo(8, 'rollout_readiness')}
-                  className="font-medium text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:underline cursor-pointer"
-                >
-                  {pick({ ko: 'RACI 편집 →', en: 'Edit RACI →', ja: 'RACI 編集 →', id: 'Ubah RACI →' })}
-                </button>
+                <Tooltip content={pick({ ko: 'RACI 편집', en: 'Edit RACI', ja: 'RACI 編集', id: 'Ubah RACI' })}>
+                  <button
+                    type="button"
+                    onClick={() => jumpTo(8, 'rollout_readiness')}
+                    aria-label={pick({ ko: 'RACI 편집', en: 'Edit RACI', ja: 'RACI 編集', id: 'Ubah RACI' })}
+                    className="w-6 h-6 rounded-[2px] flex items-center justify-center text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                  >
+                    <Pencil size={12} />
+                  </button>
+                </Tooltip>
               </div>
               <div className="flex flex-wrap gap-1.5 text-[11px]">
                 {blueprint.workstreamRaci.rows.map((row) => {

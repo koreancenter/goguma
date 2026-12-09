@@ -4,8 +4,10 @@ import {
   Network, Search, ZoomIn, ZoomOut, Maximize2, 
   ChevronRight, ChevronDown, Sparkles, FileText, 
   ExternalLink, Layers, ArrowRight, Download, Eye,
-  CheckCircle2, Clock, Cpu, Users, Database, Shield, Palette
+  CheckCircle2, Clock, Cpu, Users, Database, Shield, Palette,
+  Layout, GitBranch, ChevronsUpDown, ChevronsDownUp, X
 } from 'lucide-react';
+import { Tooltip } from '../guide/Tooltip';
 import { SitePlan, FormInputEntity } from '../../types';
 import { getSectionBusinessRules, hasMeaningfulRuleContent, serializeRulesToMarkdown } from '../../lib/businessRulesSerializer';
 import { getChapters } from '../../lib/chapterData';
@@ -1114,40 +1116,70 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
       <div className="bg-[var(--theme-canvas)] px-4 py-2.5 border-b border-[var(--theme-border-hairline)] flex flex-wrap items-center justify-between gap-2 shrink-0 z-10">
         {/* Left: View Mode Tabs & Live Sync indicator */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 bg-[var(--theme-stage)] p-0.5 rounded-[2px] border border-[var(--theme-border-hairline)] text-xs">
-            <button
-              onClick={() => setViewMode('all')}
-              className={`px-2.5 py-1 rounded-[2px] font-medium text-xs transition-colors cursor-pointer whitespace-nowrap ${
-                viewMode === 'all'
-                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                  : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-              }`}
-              title={pick({ ko: '사이트 구조와 9개 챕터 기획 전체 연결망', en: 'Full map across sitemap & 9 chapters', ja: 'サイト構造と全9章の連携マップ', id: 'Peta lengkap struktur situs & 9 bab' })}
+          <div className="flex items-center gap-1 bg-[var(--theme-stage)] p-0.5 rounded-[2px] border border-[var(--theme-border-hairline)]">
+            <Tooltip
+              content={pick({
+                ko: '통합 기획 연계 · 사이트 구조와 9개 챕터 기획 전체 연결망',
+                en: 'Full Traceability · Map across sitemap & 9 chapters',
+                ja: '統合企画連携 · サイト構造と全9章の連携マップ',
+                id: 'Keterkaitan Penuh · Peta struktur & 9 bab',
+              })}
             >
-              {pick({ ko: '통합 기획 연계', en: 'Full Traceability', ja: '統合企画連携', id: 'Keterkaitan Penuh' })}
-            </button>
-            <button
-              onClick={() => setViewMode('pages')}
-              className={`px-2.5 py-1 rounded-[2px] font-medium text-xs transition-colors cursor-pointer whitespace-nowrap ${
-                viewMode === 'pages'
-                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                  : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-              }`}
-              title={pick({ ko: '화면(Site Pages) 중심 기획 및 기능 바인딩', en: 'Page-centric specs & feature bindings', ja: '画面(Site Pages)中心の仕様と機能バインド', id: 'Spesifikasi berpusat halaman & ikatan fitur' })}
+              <button
+                type="button"
+                onClick={() => setViewMode('all')}
+                aria-label={pick({ ko: '통합 기획 연계', en: 'Full Traceability', ja: '統合企画連携', id: 'Keterkaitan Penuh' })}
+                className={`w-7 h-7 rounded-[2px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  viewMode === 'all'
+                    ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                    : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                }`}
+              >
+                <Network size={13} />
+              </button>
+            </Tooltip>
+            <Tooltip
+              content={pick({
+                ko: '화면-기획 매핑 · 화면(Site Pages) 중심 기획 및 기능 바인딩',
+                en: 'Screen Mapping · Page-centric specs & feature bindings',
+                ja: '画面-企画マップ · 画面中心の仕様と機能バインド',
+                id: 'Pemetaan Layar · Spesifikasi halaman & fitur',
+              })}
             >
-              {pick({ ko: '화면-기획 매핑', en: 'Screen Mapping', ja: '画面-企画マップ', id: 'Pemetaan Layar' })}
-            </button>
-            <button
-              onClick={() => setViewMode('traceability')}
-              className={`px-2.5 py-1 rounded-[2px] font-medium text-xs transition-colors cursor-pointer whitespace-nowrap ${
-                viewMode === 'traceability'
-                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                  : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-              }`}
-              title={pick({ ko: '문제 ➔ 타깃 ➔ 기능 ➔ 화면 ➔ 데이터 추적 파이프라인', en: 'Problem ➔ Target ➔ Feature ➔ Screen ➔ Data pipeline', ja: '課題 ➔ 対象 ➔ 機能 ➔ 画面 ➔ データ追跡パイプライン', id: 'Alur pelacakan Masalah ➔ Target ➔ Fitur ➔ Layar ➔ Data' })}
+              <button
+                type="button"
+                onClick={() => setViewMode('pages')}
+                aria-label={pick({ ko: '화면-기획 매핑', en: 'Screen Mapping', ja: '画面-企画マップ', id: 'Pemetaan Layar' })}
+                className={`w-7 h-7 rounded-[2px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  viewMode === 'pages'
+                    ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                    : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                }`}
+              >
+                <Layout size={13} />
+              </button>
+            </Tooltip>
+            <Tooltip
+              content={pick({
+                ko: '요구사항 추적 · 문제 ➔ 타깃 ➔ 기능 ➔ 화면 ➔ 데이터 파이프라인',
+                en: 'Requirements Flow · Problem ➔ Target ➔ Feature ➔ Screen ➔ Data',
+                ja: '要件トレーサビリティ · 課題 ➔ 対象 ➔ 機能 ➔ 画面 ➔ データ',
+                id: 'Alur Kebutuhan · Masalah ➔ Target ➔ Fitur ➔ Layar ➔ Data',
+              })}
             >
-              {pick({ ko: '요구사항 추적', en: 'Requirements Flow', ja: '要件トレーサビリティ', id: 'Alur Kebutuhan' })}
-            </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('traceability')}
+                aria-label={pick({ ko: '요구사항 추적', en: 'Requirements Flow', ja: '要件トレーサビリティ', id: 'Alur Kebutuhan' })}
+                className={`w-7 h-7 rounded-[2px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  viewMode === 'traceability'
+                    ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                    : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                }`}
+              >
+                <GitBranch size={13} />
+              </button>
+            </Tooltip>
           </div>
 
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] rounded-[2px] text-[10px] font-sans text-[var(--theme-ink-strong)]">
@@ -1177,52 +1209,70 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
 
           {/* Expand / Collapse All */}
           <div className="hidden md:flex items-center gap-1 border-l border-[var(--theme-border-hairline)] pl-1.5">
-            <button
-              onClick={expandAllNodes}
-              className="px-2.5 py-1 rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[11px] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-subtle)] transition-colors cursor-pointer"
-              title={pick({ ko: '모든 노드 펼치기', en: 'Expand all nodes', ja: 'すべてのノードを展開', id: 'Bentangkan semua node' })}
-            >
-              {pick({ ko: '모두 펼치기', en: 'Expand All', ja: 'すべて展開', id: 'Bentangkan Semua' })}
-            </button>
-            <button
-              onClick={collapseToCategories}
-              className="px-2.5 py-1 rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[11px] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-subtle)] transition-colors cursor-pointer"
-              title={pick({ ko: '하위 노드 접기', en: 'Collapse child nodes', ja: '子ノードを折りたたむ', id: 'Ciutkan node anak' })}
-            >
-              {pick({ ko: '접기', en: 'Collapse', ja: '折りたたむ', id: 'Ciutkan' })}
-            </button>
+            <Tooltip content={pick({ ko: '모든 노드 펼치기', en: 'Expand all nodes', ja: 'すべてのノードを展開', id: 'Bentangkan semua node' })}>
+              <button
+                type="button"
+                onClick={expandAllNodes}
+                aria-label={pick({ ko: '모든 노드 펼치기', en: 'Expand all nodes', ja: 'すべてのノードを展開', id: 'Bentangkan semua node' })}
+                className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-subtle)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <ChevronsUpDown size={13} />
+              </button>
+            </Tooltip>
+            <Tooltip content={pick({ ko: '하위 노드 접기', en: 'Collapse child nodes', ja: '子ノードを折りたたむ', id: 'Ciutkan node anak' })}>
+              <button
+                type="button"
+                onClick={collapseToCategories}
+                aria-label={pick({ ko: '하위 노드 접기', en: 'Collapse child nodes', ja: '子ノードを折りたたむ', id: 'Ciutkan node anak' })}
+                className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-subtle)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <ChevronsDownUp size={13} />
+              </button>
+            </Tooltip>
           </div>
 
           {/* Zoom Buttons */}
           <div className="flex items-center gap-1 border-l border-[var(--theme-border-hairline)] pl-1.5">
-            <button
-              onClick={handleZoomIn}
-              className="p-1.5 min-h-[28px] min-w-[28px] flex items-center justify-center rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-subtle)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer"
-              title={pick({ ko: '확대 (+)', en: 'Zoom In (+)', ja: '拡大 (+)', id: 'Perbesar (+)' })}
-            >
-              <ZoomIn size={13} />
-            </button>
-            <button
-              onClick={handleZoomOut}
-              className="p-1.5 min-h-[28px] min-w-[28px] flex items-center justify-center rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-subtle)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer"
-              title={pick({ ko: '축소 (-)', en: 'Zoom Out (-)', ja: '縮小 (-)', id: 'Perkecil (-)' })}
-            >
-              <ZoomOut size={13} />
-            </button>
-            <button
-              onClick={handleFitView}
-              className="p-1.5 min-h-[28px] min-w-[28px] flex items-center justify-center rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-subtle)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer"
-              title={pick({ ko: '화면 맞춤', en: 'Fit to View', ja: '画面に合わせる', id: 'Paskan ke Layar' })}
-            >
-              <Maximize2 size={13} />
-            </button>
-            <button
-              onClick={handleExportSvg}
-              className="p-1.5 min-h-[28px] min-w-[28px] flex items-center justify-center rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-subtle)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer"
-              title={pick({ ko: 'SVG 다운로드', en: 'Download SVG', ja: 'SVG ダウンロード', id: 'Unduh SVG' })}
-            >
-              <Download size={13} />
-            </button>
+            <Tooltip content={pick({ ko: '확대 (+)', en: 'Zoom In (+)', ja: '拡大 (+)', id: 'Perbesar (+)' })}>
+              <button
+                type="button"
+                onClick={handleZoomIn}
+                aria-label={pick({ ko: '확대 (+)', en: 'Zoom In (+)', ja: '拡大 (+)', id: 'Perbesar (+)' })}
+                className="p-1.5 min-h-[28px] min-w-[28px] flex items-center justify-center rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-subtle)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <ZoomIn size={13} />
+              </button>
+            </Tooltip>
+            <Tooltip content={pick({ ko: '축소 (-)', en: 'Zoom Out (-)', ja: '縮小 (-)', id: 'Perkecil (-)' })}>
+              <button
+                type="button"
+                onClick={handleZoomOut}
+                aria-label={pick({ ko: '축소 (-)', en: 'Zoom Out (-)', ja: '縮小 (-)', id: 'Perkecil (-)' })}
+                className="p-1.5 min-h-[28px] min-w-[28px] flex items-center justify-center rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-subtle)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <ZoomOut size={13} />
+              </button>
+            </Tooltip>
+            <Tooltip content={pick({ ko: '화면 맞춤', en: 'Fit to View', ja: '画面に合わせる', id: 'Paskan ke Layar' })}>
+              <button
+                type="button"
+                onClick={handleFitView}
+                aria-label={pick({ ko: '화면 맞춤', en: 'Fit to View', ja: '画面に合わせる', id: 'Paskan ke Layar' })}
+                className="p-1.5 min-h-[28px] min-w-[28px] flex items-center justify-center rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-subtle)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <Maximize2 size={13} />
+              </button>
+            </Tooltip>
+            <Tooltip content={pick({ ko: 'SVG 다운로드', en: 'Download SVG', ja: 'SVG ダウンロード', id: 'Unduh SVG' })}>
+              <button
+                type="button"
+                onClick={handleExportSvg}
+                aria-label={pick({ ko: 'SVG 다운로드', en: 'Download SVG', ja: 'SVG ダウンロード', id: 'Unduh SVG' })}
+                className="p-1.5 min-h-[28px] min-w-[28px] flex items-center justify-center rounded-[2px] bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-subtle)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <Download size={13} />
+              </button>
+            </Tooltip>
           </div>
         </div>
       </div>
@@ -1298,22 +1348,34 @@ export const D3SitePlanTree: React.FC<D3SitePlanTreeProps> = ({
 
             <div className="flex items-center gap-2 shrink-0">
               {selectedNode.chapterId && (
-                <button
-                  onClick={() => handleJumpToEditor(selectedNode.chapterId, selectedNode.sectionKey)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] text-xs font-semibold hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer"
-                  title={pick({ ko: '이 기획 내용을 편집할 수 있는 워크스페이스 섹션으로 이동', en: 'Jump to the workspace section to edit this spec', ja: 'この仕様を編集するワークスペースセクションへ移動', id: 'Buka bagian ruang kerja untuk mengedit spek ini' })}
+                <Tooltip
+                  content={pick({
+                    ko: '기획 편집기로 이동 · 이 기획 내용을 편집할 수 있는 워크스페이스 섹션으로 이동',
+                    en: 'Open in Editor · Jump to the workspace section to edit this spec',
+                    ja: 'エディタで開く · 該当ワークスペースセクションへ移動',
+                    id: 'Buka di Editor · Lompat ke bagian ruang kerja',
+                  })}
                 >
-                  <FileText size={12} />
-                  <span>{pick({ ko: '기획 편집기로 이동', en: 'Open in Editor', ja: 'エディタで開く', id: 'Buka di Editor' })}</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleJumpToEditor(selectedNode.chapterId, selectedNode.sectionKey)}
+                    aria-label={pick({ ko: '기획 편집기로 이동', en: 'Open in Editor', ja: 'エディタで開く', id: 'Buka di Editor' })}
+                    className="w-8 h-8 flex items-center justify-center rounded-[2px] bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                  >
+                    <FileText size={14} />
+                  </button>
+                </Tooltip>
               )}
-              <button
-                onClick={() => setSelectedNode(null)}
-                className="p-1.5 rounded-[2px] text-[var(--theme-ink-muted)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)] transition-colors cursor-pointer"
-                title={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })}
-              >
-                ✕
-              </button>
+              <Tooltip content={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedNode(null)}
+                  aria-label={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })}
+                  className="w-8 h-8 flex items-center justify-center rounded-[2px] text-[var(--theme-ink-muted)] hover:text-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                >
+                  <X size={14} />
+                </button>
+              </Tooltip>
             </div>
           </div>
 

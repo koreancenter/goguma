@@ -1,16 +1,46 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, AlertTriangle, LogIn, UserPlus, Compass } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useStudioHeader } from '../../contexts/StudioHeaderContext';
 import { getChapters } from '../../lib/chapterData';
+import { auth } from '../../lib/localAuth';
 import Navbar from './layout/Navbar';
 import Footer from './layout/Footer';
 
 export default function LandingPage() {
   const { language, pick } = useLanguage();
+  const { currentUser, onSelectChapter } = useStudioHeader();
   const navigate = useNavigate();
+  const [isEnteringGuest, setIsEnteringGuest] = useState(false);
+
   const chapters = getChapters(language);
   const totalSections = chapters.reduce((sum, ch) => sum + ch.sections.length, 0);
+
+  const isGuestSession = Boolean(currentUser?.isAnonymous);
+  const isRegisteredSignedIn = Boolean(currentUser && !currentUser.isAnonymous);
+
+  const handleEnterGuestMode = async () => {
+    if (isEnteringGuest) return;
+    setIsEnteringGuest(true);
+    try {
+      if (!isGuestSession) {
+        await auth.signInAsGuest();
+      }
+      navigate('/workspace');
+    } finally {
+      setIsEnteringGuest(false);
+    }
+  };
+
+  const handleChapterRowClick = (chapterId: number) => {
+    if (currentUser) {
+      onSelectChapter(chapterId);
+      navigate('/workspace');
+      return;
+    }
+    navigate('/login', { state: { from: { pathname: '/workspace' } } });
+  };
 
   const principles = [
     {
@@ -22,10 +52,10 @@ export default function LandingPage() {
         id: 'Isolasi Lokal Sepenuhnya',
       }),
       desc: pick({
-        ko: '외부 인증 서버나 원격 데이터베이스 없이 브라우저 IndexedDB 내부에서만 작동합니다.',
-        en: 'Operates strictly within your browser IndexedDB with zero remote auth or cloud storage.',
-        ja: '外部認証サーバーやリモートDBを使わず、ブラウザのIndexedDB内のみで動作します。',
-        id: 'Beroperasi sepenuhnya di dalam IndexedDB peramban tanpa server autentikasi atau basis data jarak jauh.',
+        ko: '외부 인증 서버나 원격 데이터베이스 없이 브라우저 로컬 저장소 내부에서만 작동합니다.',
+        en: 'Operates strictly inside your browser local storage with zero remote auth or cloud database.',
+        ja: '外部認証サーバーやリモートDBを使わず、ブラウザのローカルストレージ内のみで動作します。',
+        id: 'Beroperasi sepenuhnya di dalam penyimpanan lokal peramban tanpa server autentikasi atau basis data jarak jauh.',
       }),
     },
     {
@@ -66,7 +96,7 @@ export default function LandingPage() {
 
       <main className="flex-1">
         {/* Hero Monograph Section */}
-        <section className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-12 pt-16 pb-24 lg:pt-24 lg:pb-32">
+        <section className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-12 pt-14 pb-24 lg:pt-20 lg:pb-28">
           <div className="space-y-12">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--theme-border-hairline)] pb-5">
               <span className="text-[15px] sm:text-[16px] font-sans font-bold uppercase tracking-[0.16em] text-[var(--theme-ink-secondary)]">
@@ -79,10 +109,10 @@ export default function LandingPage() {
               </span>
               <span className="text-[15px] sm:text-[16px] font-sans tabular-nums uppercase tracking-[0.14em] text-[var(--theme-ink-secondary)]">
                 {pick({
-                  ko: 'Edition 3.0 · 무샘플 AI 아키텍처 스튜디오',
-                  en: 'Edition 3.0 · Zero-Sample AI Architecture Studio',
-                  ja: 'Edition 3.0 · 無サンプルAI設計スタジオ',
-                  id: 'Edisi 3.0 · Studio Arsitektur AI Tanpa Sampel',
+                  ko: '무샘플 AI 아키텍처 스튜디오',
+                  en: 'Zero-Sample AI Architecture Studio',
+                  ja: '無サンプルAI設計スタジオ',
+                  id: 'Studio Arsitektur AI Tanpa Sampel',
                 })}
               </span>
             </div>
@@ -126,48 +156,156 @@ export default function LandingPage() {
             </div>
 
             <div className="pt-10 border-t-2 border-[var(--theme-ink-strong)] grid grid-cols-1 lg:grid-cols-12 gap-14 items-start">
-              {/* Left Lead & Primary Actions */}
-              <div className="lg:col-span-6 space-y-10">
-                <p className="text-[21px] sm:text-[23px] text-[var(--theme-ink-body)] leading-[1.75] max-w-2xl">
+              {/* Left Lead & Clear 3-Door Entry Actions */}
+              <div className="lg:col-span-6 space-y-8">
+                <p className="text-[20px] sm:text-[22px] text-[var(--theme-ink-body)] leading-[1.75] max-w-2xl">
                   {pick({
-                    ko: '외부 계정 서버 없이 로컬에서 안전하게 시작하는 아키텍처 작업실입니다. AI 인터뷰 · 벤치마크 사이트 분석 · 첫 화면 직접 설계 · 9개 챕터를 거쳐 실시간 청사진과 11종 엔지니어링 사양서를 즉시 완성합니다.',
-                    en: 'A Local-First architecture studio featuring guided AI interviews, live benchmark URL analysis, first-screen visual wireframing, and 9 structured chapters compiling into a live blueprint and 11 engineering specs.',
-                    ja: '外部アカウント不要でローカルから始められる設計スタジオです。AIインタビュー・ベンチマークURL分析・初期画面の直接設計・9つのチャプターでリアルタイム設計図と11種の仕様書を即時生成します。',
-                    id: 'Studio arsitektur Local-First dengan wawancara AI, analisis URL benchmark, perancang layar pertama interaktif, serta 9 bab terstruktur yang dikompilasi menjadi blueprint langsung dan 11 dokumen rekayasa.',
+                    ko: '외부 계정 서버 없이 브라우저에서 바로 시작하는 아키텍처 작업실입니다. 기존 로컬 계정으로 로그인하거나 새 계정을 만들면 데이터가 자동 보관되며, 게스트 모드로 즉시 둘러볼 수도 있습니다.',
+                    en: 'A Local-First specification studio running right in your browser. Sign in or create a local account to keep your work saved on this device, or explore immediately in Guest Mode.',
+                    ja: '外部サーバー不要でブラウザから始められる設計スタジオです。ローカルアカウントでサインインまたは新規作成するとデータが自動保存され、ゲストモードで即座に体験することもできます。',
+                    id: 'Studio spesifikasi Local-First langsung di peramban Anda. Masuk atau buat akun lokal untuk menyimpan draf di perangkat ini, atau coba langsung melalui Mode Tamu.',
                   })}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/workspace')}
-                    className="px-8 py-4.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] text-[18px] sm:text-[19px] font-bold tracking-wide inline-flex items-center gap-3 transition-colors cursor-pointer group"
-                  >
-                    <span>
-                      {pick({
-                        ko: '로컬 워크스페이스 시작하기',
-                        en: 'Enter Local Workspace',
-                        ja: 'ローカルワークスペースを開始',
-                        id: 'Masuk ke Ruang Kerja Lokal',
-                      })}
-                    </span>
-                    <ArrowRight size={19} className="group-hover:translate-x-0.5 transition-transform" />
-                  </button>
+                {/* Active Session Context Indicator (when already signed in) */}
+                {currentUser && (
+                  <div className="p-4 bg-[var(--theme-stage)] border border-[var(--theme-ink-strong)] flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-[15px] font-bold text-[var(--theme-ink-strong)]">
+                      {isGuestSession
+                        ? pick({
+                            ko: `현재 게스트 모드 접속 중 (${currentUser.displayName}) · 데이터 저장 안 됨`,
+                            en: `Active Guest Session (${currentUser.displayName}) · Data Not Saved`,
+                            ja: `現在ゲストモード接続中 (${currentUser.displayName}) · データ保存なし`,
+                            id: `Sesi Tamu Aktif (${currentUser.displayName}) · Data Tidak Disimpan`,
+                          })
+                        : pick({
+                            ko: `현재 로그인됨 · ${currentUser.displayName} (로컬 자동 저장 활성)`,
+                            en: `Signed In · ${currentUser.displayName} (Local Auto-Save Active)`,
+                            ja: `サインイン中 · ${currentUser.displayName}（ローカル自動保存有効）`,
+                            id: `Masuk · ${currentUser.displayName} (Simpan Otomatis Lokal Aktif)`,
+                          })}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/workspace')}
+                      className="px-4 py-2 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] text-[14px] font-bold rounded-none inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <span>
+                        {pick({
+                          ko: '작업실로 계속하기',
+                          en: 'Continue to Workspace',
+                          ja: 'スタジオへ戻る',
+                          id: 'Lanjut ke Ruang Kerja',
+                        })}
+                      </span>
+                      <ArrowRight size={15} />
+                    </button>
+                  </div>
+                )}
 
-                  <button
-                    type="button"
-                    onClick={() => navigate('/login')}
-                    className="px-7 py-4.5 rounded-none border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] hover:border-[var(--theme-hover-bg)] text-[var(--theme-ink-strong)] text-[18px] sm:text-[19px] font-bold tracking-wide inline-flex items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <span>
-                      {pick({
-                        ko: '디렉터 입장 게이트웨이',
-                        en: 'Director Gateway',
-                        ja: 'ディレクター入場ゲートウェイ',
-                        id: 'Gerbang Masuk Direktur',
-                      })}
-                    </span>
-                  </button>
+                {/* Clear 3-Door Entry Controls: Sign In | Create Local Account | Guest Mode */}
+                <div className="space-y-4">
+                  <div className="text-[14px] font-bold uppercase tracking-[0.14em] text-[var(--theme-ink-secondary)]">
+                    {pick({
+                      ko: '시작 방법 선택',
+                      en: 'Choose How to Enter',
+                      ja: '開始方法を選択',
+                      id: 'Pilih Cara Masuk',
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => navigate('/login?tab=quick')}
+                      className="px-5 py-4 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] text-[16px] font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <LogIn size={17} className="shrink-0" />
+                      <span>
+                        {pick({
+                          ko: '로그인',
+                          en: 'Sign In',
+                          ja: 'ログイン',
+                          id: 'Masuk',
+                        })}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => navigate('/create-account')}
+                      className="px-5 py-4 rounded-none border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] hover:border-[var(--theme-hover-bg)] text-[var(--theme-ink-strong)] text-[16px] font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <UserPlus size={17} className="shrink-0" />
+                      <span>
+                        {isGuestSession
+                          ? pick({
+                              ko: '정식 계정 전환',
+                              en: 'Save as Account',
+                              ja: 'アカウント登録',
+                              id: 'Buat Akun',
+                            })
+                          : pick({
+                              ko: '로컬 계정 만들기',
+                              en: 'Create Account',
+                              ja: 'ローカル作成',
+                              id: 'Buat Akun Lokal',
+                            })}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isEnteringGuest}
+                      onClick={handleEnterGuestMode}
+                      className="px-5 py-4 rounded-none border border-[var(--theme-border-strong)] bg-[var(--theme-stage)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] hover:border-[var(--theme-hover-bg)] text-[var(--theme-ink-primary)] text-[16px] font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                    >
+                      <Compass size={17} className="shrink-0" />
+                      <span>
+                        {isEnteringGuest
+                          ? pick({ ko: '입장 중...', en: 'Entering...', ja: '入場中...', id: 'Masuk...' })
+                          : pick({
+                              ko: '게스트 모드',
+                              en: 'Guest Mode',
+                              ja: 'ゲストモード',
+                              id: 'Mode Tamu',
+                            })}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Explicit Non-Persistence Disclosure for Guest Mode */}
+                  <div className="p-4 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] flex items-start gap-3 text-[15px] text-[var(--theme-ink-body)] leading-[1.65]">
+                    <AlertTriangle size={18} className="text-[var(--theme-ink-strong)] shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <div className="font-extrabold text-[var(--theme-ink-strong)]">
+                        {pick({
+                          ko: '게스트 모드 이용 안내 (데이터 저장 안 됨)',
+                          en: 'Guest Mode Notice (Data Not Saved)',
+                          ja: 'ゲストモードのご注意（データ保存なし）',
+                          id: 'Pemberitahuan Mode Tamu (Data Tidak Disimpan)',
+                        })}
+                      </div>
+                      <p>
+                        {pick({
+                          ko: '게스트 모드에서는 작성한 기획서와 수정 내용이 브라우저에 저장되지 않으며 새로고침·종료 시 초기화됩니다. 작업 내용을 안전하게 저장하려면 [로그인] 또는 [로컬 계정 만들기]로 입장해 주세요.',
+                          en: 'Edits and specifications created in Guest Mode are not saved in your browser and reset when you refresh or leave. Use Sign In or Create Account to persist your work locally.',
+                          ja: 'ゲストモードでは作成した仕様書や編集内容は保存されず、更新や終了時にリセットされます。作業を保存して続けるには「ログイン」または「ローカル作成」をご利用ください。',
+                          id: 'Draf dan perubahan pada Mode Tamu tidak disimpan di browser dan akan terhapus saat dimuat ulang atau ditutup. Gunakan Masuk atau Buat Akun Lokal untuk menyimpan pekerjaan Anda.',
+                        })}
+                      </p>
+                      {isRegisteredSignedIn && (
+                        <p className="text-[14px] text-[var(--theme-ink-secondary)]">
+                          {pick({
+                            ko: '참고: 현재 로그인된 로컬 계정의 저장 데이터는 게스트 모드 전환 시에도 삭제되지 않고 별도로 보존됩니다.',
+                            en: 'Note: Saved projects under your signed-in local account remain intact and isolated if you preview in Guest Mode.',
+                            ja: '補足：サインイン中のローカルアカウントに保存されたデータは、ゲストモードに切り替えても削除されず保護されます。',
+                            id: 'Catatan: Proyek tersimpan pada akun lokal Anda tetap aman dan terisolasi saat mencoba Mode Tamu.',
+                          })}
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -233,7 +371,7 @@ export default function LandingPage() {
                 <button
                   key={chap.id}
                   type="button"
-                  onClick={() => navigate('/workspace')}
+                  onClick={() => handleChapterRowClick(chap.id)}
                   className="w-full py-8 px-4 -mx-4 hover:bg-[var(--theme-canvas)] transition-colors grid grid-cols-12 gap-5 items-center text-left cursor-pointer group"
                 >
                   <span className="col-span-2 sm:col-span-1 font-display font-bold text-[26px] sm:text-[32px] text-[var(--theme-ink-secondary)] group-hover:text-[var(--theme-ink-strong)] tabular-nums tracking-[-0.03em] transition-colors">

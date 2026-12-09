@@ -11,9 +11,12 @@ import {
   Loader2,
   SlidersHorizontal,
   Globe,
+  Circle,
+  CornerDownLeft,
 } from 'lucide-react';
 import { AppFormType } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { Tooltip } from '../guide/Tooltip';
 import {
   generateInterviewQuestions,
   synthesizeFullBlueprintFromInterview,
@@ -229,15 +232,17 @@ export const AiInterviewModal: React.FC<AiInterviewModalProps> = ({
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSynthesizing || isLoadingQuestions}
-            className="p-2 border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] cursor-pointer disabled:opacity-40 shrink-0"
-            aria-label={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })}
-          >
-            <X size={18} />
-          </button>
+          <Tooltip content={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })} position="left">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSynthesizing || isLoadingQuestions}
+              className="p-2 border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] cursor-pointer disabled:opacity-40 shrink-0"
+              aria-label={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })}
+            >
+              <X size={18} />
+            </button>
+          </Tooltip>
         </div>
 
         {/* Stepper Bar */}
@@ -271,29 +276,37 @@ export const AiInterviewModal: React.FC<AiInterviewModalProps> = ({
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto custom-scroll p-6 space-y-6">
           {errorMsg && (
-            <div className="p-4 border border-[var(--theme-danger)] bg-[var(--theme-danger-bg)] text-[var(--theme-danger)] text-sm space-y-2">
-              <div className="flex items-start gap-2.5 font-bold">
+            <div className="p-4 border border-[var(--theme-danger)] bg-[var(--theme-danger-bg)] text-[var(--theme-danger)] text-sm flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5 font-bold min-w-0">
                 <AlertTriangle size={17} className="shrink-0 mt-0.5" />
                 <span>{errorMsg}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  navigate('/settings?tab=engine');
-                }}
-                className="inline-flex items-center gap-1.5 text-xs font-bold underline cursor-pointer"
+              <Tooltip
+                content={pick({
+                  ko: '인공지능 엔진 설정으로 이동',
+                  en: 'Open AI Engine Settings',
+                  ja: 'AIエンジン設定へ移動',
+                  id: 'Buka Pengaturan Mesin AI',
+                })}
+                position="left"
               >
-                <SlidersHorizontal size={12} />
-                <span>
-                  {pick({
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    navigate('/settings?tab=engine');
+                  }}
+                  aria-label={pick({
                     ko: '인공지능 엔진 설정으로 이동',
                     en: 'Open AI Engine Settings',
                     ja: 'AIエンジン設定へ移動',
                     id: 'Buka Pengaturan Mesin AI',
                   })}
-                </span>
-              </button>
+                  className="p-2 border border-[var(--theme-danger)]/40 hover:border-[var(--theme-danger)] cursor-pointer shrink-0 flex items-center justify-center"
+                >
+                  <SlidersHorizontal size={14} />
+                </button>
+              </Tooltip>
             </div>
           )}
 
@@ -341,14 +354,26 @@ export const AiInterviewModal: React.FC<AiInterviewModalProps> = ({
                 </span>
                 <div className="flex flex-col gap-2">
                   {starterExamples.map((ex, i) => (
-                    <button
+                    <div
                       key={i}
-                      type="button"
                       onClick={() => setIdea(ex)}
-                      className="text-left px-3.5 py-2.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-ink-strong)] text-xs text-[var(--theme-ink-primary)] transition-colors cursor-pointer"
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-ink-strong)] text-xs text-[var(--theme-ink-primary)] transition-colors cursor-pointer"
                     >
-                      {ex}
-                    </button>
+                      <span className="text-left leading-relaxed">{ex}</span>
+                      <Tooltip content={pick({ ko: '이 예시 입력란에 반영', en: 'Use this example', ja: 'この例を入力', id: 'Gunakan contoh ini' })} position="left">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setIdea(ex);
+                          }}
+                          aria-label={pick({ ko: '이 예시 입력란에 반영', en: 'Use this example', ja: 'この例を入力', id: 'Gunakan contoh ini' })}
+                          className="p-1.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] cursor-pointer shrink-0"
+                        >
+                          <CornerDownLeft size={13} />
+                        </button>
+                      </Tooltip>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -386,25 +411,40 @@ export const AiInterviewModal: React.FC<AiInterviewModalProps> = ({
                 <div className="flex flex-wrap gap-2">
                   {PLATFORM_OPTIONS.map((opt) => {
                     const active = platformPref === opt.id;
+                    const optLabel =
+                      language === 'ko'
+                        ? opt.ko
+                        : language === 'ja'
+                        ? opt.ja
+                        : language === 'id'
+                        ? opt.idLabel
+                        : opt.en;
                     return (
-                      <button
+                      <div
                         key={opt.id}
-                        type="button"
                         onClick={() => setPlatformPref(opt.id)}
-                        className={`px-3.5 py-2 text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`inline-flex items-center gap-2 px-3 py-2 text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
                           active
                             ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                             : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
                         }`}
                       >
-                        {language === 'ko'
-                          ? opt.ko
-                          : language === 'ja'
-                          ? opt.ja
-                          : language === 'id'
-                          ? opt.idLabel
-                          : opt.en}
-                      </button>
+                        <Tooltip content={optLabel} position="top">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPlatformPref(opt.id);
+                            }}
+                            aria-pressed={active}
+                            aria-label={optLabel}
+                            className="p-0.5 flex items-center justify-center cursor-pointer"
+                          >
+                            {active ? <Check size={13} /> : <Circle size={12} />}
+                          </button>
+                        </Tooltip>
+                        <span>{optLabel}</span>
+                      </div>
                     );
                   })}
                 </div>
@@ -460,20 +500,33 @@ export const AiInterviewModal: React.FC<AiInterviewModalProps> = ({
                         {q.options.map((opt) => {
                           const isSelected = chosen === opt;
                           return (
-                            <button
+                            <div
                               key={opt}
-                              type="button"
                               onClick={() =>
                                 setSelectedOptions((prev) => ({ ...prev, [q.id]: opt }))
                               }
-                              className={`px-3.5 py-2 text-xs font-bold border transition-colors cursor-pointer text-left ${
+                              className={`inline-flex items-center gap-2 px-3 py-2 text-xs font-bold border transition-colors cursor-pointer text-left ${
                                 isSelected
                                   ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                                   : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
                               }`}
                             >
-                              {opt}
-                            </button>
+                              <Tooltip content={opt} position="top">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedOptions((prev) => ({ ...prev, [q.id]: opt }));
+                                  }}
+                                  aria-pressed={isSelected}
+                                  aria-label={opt}
+                                  className="p-0.5 flex items-center justify-center cursor-pointer shrink-0"
+                                >
+                                  {isSelected ? <Check size={13} /> : <Circle size={12} />}
+                                </button>
+                              </Tooltip>
+                              <span>{opt}</span>
+                            </div>
                           );
                         })}
                       </div>
@@ -642,82 +695,105 @@ export const AiInterviewModal: React.FC<AiInterviewModalProps> = ({
         <div className="px-6 py-4 bg-[var(--theme-stage)] border-t border-[var(--theme-border-hairline)] flex items-center justify-between gap-3 shrink-0">
           <div>
             {step === 2 && (
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                disabled={isSynthesizing}
-                className="px-4 py-2.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-xs font-bold text-[var(--theme-ink-primary)] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <ArrowLeft size={14} />
-                <span>{pick({ ko: '아이디어 수정', en: 'Edit Idea', ja: 'アイデア修正', id: 'Ubah Ide' })}</span>
-              </button>
+              <Tooltip content={pick({ ko: '아이디어 수정', en: 'Edit Idea', ja: 'アイデア修正', id: 'Ubah Ide' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  disabled={isSynthesizing}
+                  aria-label={pick({ ko: '아이디어 수정', en: 'Edit Idea', ja: 'アイデア修正', id: 'Ubah Ide' })}
+                  className="p-2.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] flex items-center justify-center cursor-pointer"
+                >
+                  <ArrowLeft size={16} />
+                </button>
+              </Tooltip>
             )}
             {step === 3 && !isSynthesizing && (
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="px-4 py-2.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-xs font-bold text-[var(--theme-ink-primary)] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <ArrowLeft size={14} />
-                <span>{pick({ ko: '답변 다시 고르기', en: 'Edit Answers', ja: '回答を修正', id: 'Ubah Jawaban' })}</span>
-              </button>
+              <Tooltip content={pick({ ko: '답변 다시 고르기', en: 'Edit Answers', ja: '回答を修正', id: 'Ubah Jawaban' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  aria-label={pick({ ko: '답변 다시 고르기', en: 'Edit Answers', ja: '回答を修正', id: 'Ubah Jawaban' })}
+                  className="p-2.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] flex items-center justify-center cursor-pointer"
+                >
+                  <ArrowLeft size={16} />
+                </button>
+              </Tooltip>
             )}
           </div>
 
           <div className="flex items-center gap-2.5">
             {step === 1 && (
-              <button
-                type="button"
-                onClick={handleGenerateQuestions}
-                disabled={!idea.trim() || isLoadingQuestions}
-                className="px-5 py-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-40 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                {isLoadingQuestions ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                <span>
-                  {isLoadingQuestions
+              <Tooltip
+                content={
+                  isLoadingQuestions
                     ? pick({ ko: '질문 생성 중...', en: 'Preparing questions...', ja: '質問を生成中...', id: 'Menyiapkan pertanyaan...' })
-                    : pick({ ko: '맞춤 도메인 질문 생성', en: 'Generate Discovery Questions', ja: 'ドメイン質問を生成', id: 'Buat Pertanyaan Domain' })}
-                </span>
-                {!isLoadingQuestions && <ArrowRight size={14} />}
-              </button>
+                    : pick({ ko: '맞춤 도메인 질문 생성', en: 'Generate Discovery Questions', ja: 'ドメイン質問を生成', id: 'Buat Pertanyaan Domain' })
+                }
+                position="top"
+              >
+                <button
+                  type="button"
+                  onClick={handleGenerateQuestions}
+                  disabled={!idea.trim() || isLoadingQuestions}
+                  aria-label={pick({ ko: '맞춤 도메인 질문 생성', en: 'Generate Discovery Questions', ja: 'ドメイン質問を生成', id: 'Buat Pertanyaan Domain' })}
+                  className="p-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  {isLoadingQuestions ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                </button>
+              </Tooltip>
             )}
 
             {step === 2 && (
-              <button
-                type="button"
-                onClick={handleSynthesizeBlueprint}
-                disabled={isSynthesizing}
-                className="px-5 py-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-40 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              <Tooltip
+                content={pick({
+                  ko: '9개 챕터 사양서 일괄 구조화',
+                  en: 'Compile 9-Chapter Specification',
+                  ja: '9章仕様書を一括構造化',
+                  id: 'Susun Spesifikasi 9 Bab',
+                })}
+                position="top"
               >
-                <Sparkles size={14} />
-                <span>
-                  {pick({
+                <button
+                  type="button"
+                  onClick={handleSynthesizeBlueprint}
+                  disabled={isSynthesizing}
+                  aria-label={pick({
                     ko: '9개 챕터 사양서 일괄 구조화',
                     en: 'Compile 9-Chapter Specification',
                     ja: '9章仕様書を一括構造化',
                     id: 'Susun Spesifikasi 9 Bab',
                   })}
-                </span>
-                <ArrowRight size={14} />
-              </button>
+                  className="p-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <Sparkles size={16} />
+                </button>
+              </Tooltip>
             )}
 
             {step === 3 && !isSynthesizing && synthesizedResult && (
-              <button
-                type="button"
-                onClick={handleApplyAndClose}
-                className="px-5 py-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              <Tooltip
+                content={pick({
+                  ko: '워크스페이스에 전체 반영하기',
+                  en: 'Apply to Workspace',
+                  ja: 'ワークスペースに反映',
+                  id: 'Terapkan ke Ruang Kerja',
+                })}
+                position="top"
               >
-                <Check size={14} />
-                <span>
-                  {pick({
+                <button
+                  type="button"
+                  onClick={handleApplyAndClose}
+                  aria-label={pick({
                     ko: '워크스페이스에 전체 반영하기',
                     en: 'Apply to Workspace',
                     ja: 'ワークスペースに反映',
                     id: 'Terapkan ke Ruang Kerja',
                   })}
-                </span>
-              </button>
+                  className="p-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <Check size={16} />
+                </button>
+              </Tooltip>
             )}
           </div>
         </div>

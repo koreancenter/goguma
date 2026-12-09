@@ -58,13 +58,13 @@ const LOCAL_AUTH_LABELS = {
 
 export const DEFAULT_DIRECTOR_PROFILE: LocalUser = {
   uid: 'local-director-user',
-  email: 'masterGgoguma.app',
+  email: 'master@goguma.app',
   displayName: 'Lead Director (GOGUMA)',
   companyName: 'K-Wave Mission Hub',
   emailVerified: true,
   isAnonymous: false,
   role: 'ADMIN',
-  providerData: [{ providerId: 'local-first', email: 'mster@goguma.app' }],
+  providerData: [{ providerId: 'local-first', email: 'master@goguma.app' }],
   lastLoginAt: new Date().toISOString(),
 };
 
@@ -187,13 +187,18 @@ class LocalAuthManager {
   }
 
   private notify() {
-    if (this.user) {
-      localStorage.setItem(SESSION_KEY, JSON.stringify(this.user));
-      // backward compatibility for existing code that checks goguma_current_user
-      localStorage.setItem('goguma_current_user', JSON.stringify(this.user));
-    } else {
-      localStorage.removeItem(SESSION_KEY);
-      localStorage.removeItem('goguma_current_user');
+    try {
+      if (this.user && !this.user.isAnonymous) {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(this.user));
+        // backward compatibility for existing code that checks goguma_current_user
+        localStorage.setItem('goguma_current_user', JSON.stringify(this.user));
+      } else {
+        // Guest sessions and signed-out state are never persisted to localStorage
+        localStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem('goguma_current_user');
+      }
+    } catch {
+      // ignore storage errors
     }
 
     this.listeners.forEach((fn) => {

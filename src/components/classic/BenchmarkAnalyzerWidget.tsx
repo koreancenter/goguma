@@ -31,6 +31,7 @@ import {
 } from '../../lib/benchmarkAnalyzer';
 import { markdownOrTextToHtml, stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
 import { parseDataColumnsInput } from '../../lib/schemaTranslator';
+import { Tooltip } from '../guide/Tooltip';
 
 interface BenchmarkAnalyzerWidgetProps {
   plan: SitePlan;
@@ -394,33 +395,51 @@ export const BenchmarkAnalyzerWidget: React.FC<BenchmarkAnalyzerWidgetProps> = (
           />
         </div>
 
-        <button
-          type="button"
-          disabled={isLocked || isAnalyzingUrl}
-          onClick={() => handleAnalyzeUrl()}
-          className="px-4 py-2.5 border border-[var(--theme-ink-strong)] bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] disabled:opacity-50 text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap rounded-none"
-        >
-          {isAnalyzingUrl ? <Loader2 size={15} className="animate-spin" /> : <Globe size={15} />}
-          <span>
-            {isAnalyzingUrl
+        <Tooltip
+          content={
+            isAnalyzingUrl
               ? pick({ ko: '사이트 분석 중...', en: 'Analyzing URL...', ja: '分析中...', id: 'Menganalisis...' })
-              : pick({ ko: '벤치마크 URL 분석', en: 'Analyze URL', ja: 'URL分析', id: 'Analisis URL' })}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          disabled={isLocked || isRecommending}
-          onClick={handleRecommendCompetitors}
-          className="px-4 py-2.5 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-50 text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap rounded-none"
+              : pick({ ko: '벤치마크 URL 분석', en: 'Analyze URL', ja: 'URL分析', id: 'Analisis URL' })
+          }
+          position="top"
         >
-          {isRecommending ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
-          <span>
-            {isRecommending
+          <button
+            type="button"
+            disabled={isLocked || isAnalyzingUrl}
+            onClick={() => handleAnalyzeUrl()}
+            aria-label={
+              isAnalyzingUrl
+                ? pick({ ko: '사이트 분석 중...', en: 'Analyzing URL...', ja: '分析中...', id: 'Menganalisis...' })
+                : pick({ ko: '벤치마크 URL 분석', en: 'Analyze URL', ja: 'URL分析', id: 'Analisis URL' })
+            }
+            className="w-10 h-10 border border-[var(--theme-ink-strong)] bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] disabled:opacity-50 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 rounded-none"
+          >
+            {isAnalyzingUrl ? <Loader2 size={16} className="animate-spin" /> : <Globe size={16} />}
+          </button>
+        </Tooltip>
+
+        <Tooltip
+          content={
+            isRecommending
               ? pick({ ko: '비교 앱 탐색 중...', en: 'Finding Apps...', ja: '探索中...', id: 'Mencari...' })
-              : pick({ ko: 'AI 비교 웹/앱 추천', en: 'Recommend Comparable Apps', ja: 'AI比較サービス推薦', id: 'Rekomendasi Pembanding AI' })}
-          </span>
-        </button>
+              : pick({ ko: 'AI 비교 웹/앱 추천', en: 'Recommend Comparable Apps', ja: 'AI比較サービス推薦', id: 'Rekomendasi Pembanding AI' })
+          }
+          position="top"
+        >
+          <button
+            type="button"
+            disabled={isLocked || isRecommending}
+            onClick={handleRecommendCompetitors}
+            aria-label={
+              isRecommending
+                ? pick({ ko: '비교 앱 탐색 중...', en: 'Finding Apps...', ja: '探索中...', id: 'Mencari...' })
+                : pick({ ko: 'AI 비교 웹/앱 추천', en: 'Recommend Comparable Apps', ja: 'AI比較サービス推薦', id: 'Rekomendasi Pembanding AI' })
+            }
+            className="w-10 h-10 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-50 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 rounded-none"
+          >
+            {isRecommending ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+          </button>
+        </Tooltip>
       </div>
 
       {/* Inline Feedback Banners */}
@@ -487,14 +506,19 @@ export const BenchmarkAnalyzerWidget: React.FC<BenchmarkAnalyzerWidgetProps> = (
                   </div>
 
                   {!isLocked && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveAnalysis(a.id)}
-                      className="p-1.5 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer shrink-0"
-                      title={pick({ ko: '분석 카드 삭제', en: 'Remove analysis', ja: '削除', id: 'Hapus' })}
+                    <Tooltip
+                      content={pick({ ko: '분석 카드 삭제', en: 'Remove analysis', ja: '削除', id: 'Hapus' })}
+                      position="left"
                     >
-                      <Trash2 size={14} />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveAnalysis(a.id)}
+                        aria-label={pick({ ko: '분석 카드 삭제', en: 'Remove analysis', ja: '削除', id: 'Hapus' })}
+                        className="p-1.5 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer shrink-0 rounded-none"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </Tooltip>
                   )}
                 </div>
 
@@ -510,22 +534,27 @@ export const BenchmarkAnalyzerWidget: React.FC<BenchmarkAnalyzerWidgetProps> = (
                       {a.coreFeatures.map((feat, idx) => {
                         const tag = `feat_${a.id}_${idx}`;
                         const adopted = adoptedSet.has(tag);
+                        const adoptLabel = adopted
+                          ? pick({ ko: 'Ch.3 반영됨', en: 'Added to Ch.3', ja: 'Ch.3 反映済', id: 'Ditambahkan ke Bab 3' })
+                          : pick({ ko: 'Ch.3 기능 추가', en: 'Add to Ch.3 Features', ja: 'Ch.3 機能追加', id: 'Tambah ke Fitur Bab 3' });
                         return (
-                          <li key={tag} className="text-xs text-[var(--theme-ink-primary)] space-y-1">
-                            <div>• {feat}</div>
+                          <li key={tag} className="text-xs text-[var(--theme-ink-primary)] flex items-start justify-between gap-2">
+                            <span className="flex-1">• {feat}</span>
                             {!isLocked && (
-                              <button
-                                type="button"
-                                onClick={() => handleAdoptFeatureToCh3(tag, feat)}
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold border transition-colors cursor-pointer ${
-                                  adopted
-                                    ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                                    : 'border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
-                                }`}
-                              >
-                                {adopted ? <Check size={10} /> : <Plus size={10} />}
-                                <span>{adopted ? 'Ch.3 반영됨' : 'Ch.3 기능 추가'}</span>
-                              </button>
+                              <Tooltip content={adoptLabel} position="top">
+                                <button
+                                  type="button"
+                                  onClick={() => handleAdoptFeatureToCh3(tag, feat)}
+                                  aria-label={adoptLabel}
+                                  className={`w-6 h-6 inline-flex items-center justify-center border transition-colors cursor-pointer shrink-0 rounded-none ${
+                                    adopted
+                                      ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                                      : 'border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
+                                  }`}
+                                >
+                                  {adopted ? <Check size={11} /> : <Plus size={11} />}
+                                </button>
+                              </Tooltip>
                             )}
                           </li>
                         );
@@ -543,22 +572,27 @@ export const BenchmarkAnalyzerWidget: React.FC<BenchmarkAnalyzerWidgetProps> = (
                       {a.uxHighlights.map((ux, idx) => {
                         const tag = `ux_${a.id}_${idx}`;
                         const adopted = adoptedSet.has(tag);
+                        const adoptLabel = adopted
+                          ? pick({ ko: 'Ch.5 반영됨', en: 'Added to Ch.5', ja: 'Ch.5 反映済', id: 'Ditambahkan ke Bab 5' })
+                          : pick({ ko: 'Ch.5 디자인 반영', en: 'Add to Ch.5 Design', ja: 'Ch.5 デザイン反映', id: 'Tambah ke Desain Bab 5' });
                         return (
-                          <li key={tag} className="text-xs text-[var(--theme-ink-primary)] space-y-1">
-                            <div>• {ux}</div>
+                          <li key={tag} className="text-xs text-[var(--theme-ink-primary)] flex items-start justify-between gap-2">
+                            <span className="flex-1">• {ux}</span>
                             {!isLocked && (
-                              <button
-                                type="button"
-                                onClick={() => handleAdoptUxToCh5(tag, ux)}
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold border transition-colors cursor-pointer ${
-                                  adopted
-                                    ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                                    : 'border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
-                                }`}
-                              >
-                                {adopted ? <Check size={10} /> : <Plus size={10} />}
-                                <span>{adopted ? 'Ch.5 반영됨' : 'Ch.5 디자인 반영'}</span>
-                              </button>
+                              <Tooltip content={adoptLabel} position="top">
+                                <button
+                                  type="button"
+                                  onClick={() => handleAdoptUxToCh5(tag, ux)}
+                                  aria-label={adoptLabel}
+                                  className={`w-6 h-6 inline-flex items-center justify-center border transition-colors cursor-pointer shrink-0 rounded-none ${
+                                    adopted
+                                      ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                                      : 'border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
+                                  }`}
+                                >
+                                  {adopted ? <Check size={11} /> : <Plus size={11} />}
+                                </button>
+                              </Tooltip>
                             )}
                           </li>
                         );
@@ -581,22 +615,27 @@ export const BenchmarkAnalyzerWidget: React.FC<BenchmarkAnalyzerWidgetProps> = (
                       {a.differentiationPoints.map((diff, idx) => {
                         const tag = `diff_${a.id}_${idx}`;
                         const adopted = adoptedSet.has(tag);
+                        const adoptLabel = adopted
+                          ? pick({ ko: 'Ch.1 반영됨', en: 'Added to Ch.1', ja: 'Ch.1 反映済', id: 'Ditambahkan ke Bab 1' })
+                          : pick({ ko: 'Ch.1 차별화 추가', en: 'Add to Ch.1 Strategy', ja: 'Ch.1 差別化追加', id: 'Tambah ke Strategi Bab 1' });
                         return (
-                          <li key={tag} className="text-xs text-[var(--theme-ink-primary)] space-y-1">
-                            <div>• {diff}</div>
+                          <li key={tag} className="text-xs text-[var(--theme-ink-primary)] flex items-start justify-between gap-2">
+                            <span className="flex-1">• {diff}</span>
                             {!isLocked && (
-                              <button
-                                type="button"
-                                onClick={() => handleAdoptDifferentiationToCh1(tag, diff)}
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold border transition-colors cursor-pointer ${
-                                  adopted
-                                    ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                                    : 'border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
-                                }`}
-                              >
-                                {adopted ? <Check size={10} /> : <Plus size={10} />}
-                                <span>{adopted ? 'Ch.1 반영됨' : 'Ch.1 차별화 추가'}</span>
-                              </button>
+                              <Tooltip content={adoptLabel} position="top">
+                                <button
+                                  type="button"
+                                  onClick={() => handleAdoptDifferentiationToCh1(tag, diff)}
+                                  aria-label={adoptLabel}
+                                  className={`w-6 h-6 inline-flex items-center justify-center border transition-colors cursor-pointer shrink-0 rounded-none ${
+                                    adopted
+                                      ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                                      : 'border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
+                                  }`}
+                                >
+                                  {adopted ? <Check size={11} /> : <Plus size={11} />}
+                                </button>
+                              </Tooltip>
                             )}
                           </li>
                         );
@@ -618,18 +657,31 @@ export const BenchmarkAnalyzerWidget: React.FC<BenchmarkAnalyzerWidgetProps> = (
                           {a.suggestedDataFields.join(', ')}
                         </span>
                         {!isLocked && (
-                          <button
-                            type="button"
-                            onClick={() => handleAdoptDataFieldsToCh4(dataFieldsTag, a.suggestedDataFields)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
+                          <Tooltip
+                            content={
                               adoptedSet.has(dataFieldsTag)
-                                ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                                : 'border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)]'
-                            }`}
+                                ? pick({ ko: 'Ch.4 스키마 반영됨', en: 'Merged into Ch.4', ja: 'Ch.4 反映済', id: 'Digabung ke Bab 4' })
+                                : pick({ ko: 'Ch.4 스키마 일괄 병합', en: 'Merge into Ch.4 Schema', ja: 'Ch.4 スキーマ一括統合', id: 'Gabung ke Skema Bab 4' })
+                            }
+                            position="top"
                           >
-                            {adoptedSet.has(dataFieldsTag) ? <Check size={11} /> : <Plus size={11} />}
-                            <span>{adoptedSet.has(dataFieldsTag) ? 'Ch.4 반영됨' : 'Ch.4 스키마 일괄 병합'}</span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => handleAdoptDataFieldsToCh4(dataFieldsTag, a.suggestedDataFields)}
+                              aria-label={
+                                adoptedSet.has(dataFieldsTag)
+                                  ? pick({ ko: 'Ch.4 스키마 반영됨', en: 'Merged into Ch.4', ja: 'Ch.4 反映済', id: 'Digabung ke Bab 4' })
+                                  : pick({ ko: 'Ch.4 스키마 일괄 병합', en: 'Merge into Ch.4 Schema', ja: 'Ch.4 スキーマ一括統合', id: 'Gabung ke Skema Bab 4' })
+                              }
+                              className={`w-7 h-7 inline-flex items-center justify-center border cursor-pointer rounded-none transition-colors ${
+                                adoptedSet.has(dataFieldsTag)
+                                  ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                                  : 'border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)]'
+                              }`}
+                            >
+                              {adoptedSet.has(dataFieldsTag) ? <Check size={12} /> : <Database size={12} />}
+                            </button>
+                          </Tooltip>
                         )}
                       </div>
                     )}
@@ -644,18 +696,31 @@ export const BenchmarkAnalyzerWidget: React.FC<BenchmarkAnalyzerWidgetProps> = (
                           {a.suggestedScreens.map((s) => `${s.name}(${s.route})`).join(', ')}
                         </span>
                         {!isLocked && (
-                          <button
-                            type="button"
-                            onClick={() => handleAdoptScreensToCh6(screensTag, a.suggestedScreens)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
+                          <Tooltip
+                            content={
                               adoptedSet.has(screensTag)
-                                ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                                : 'border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)]'
-                            }`}
+                                ? pick({ ko: 'Ch.6 화면 반영됨', en: 'Added to Ch.6', ja: 'Ch.6 反映済', id: 'Ditambahkan ke Bab 6' })
+                                : pick({ ko: 'Ch.6 화면 일괄 추가', en: 'Add Screens to Ch.6', ja: 'Ch.6 画面一括追加', id: 'Tambah Layar ke Bab 6' })
+                            }
+                            position="top"
                           >
-                            {adoptedSet.has(screensTag) ? <Check size={11} /> : <Plus size={11} />}
-                            <span>{adoptedSet.has(screensTag) ? 'Ch.6 반영됨' : 'Ch.6 화면 일괄 추가'}</span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => handleAdoptScreensToCh6(screensTag, a.suggestedScreens)}
+                              aria-label={
+                                adoptedSet.has(screensTag)
+                                  ? pick({ ko: 'Ch.6 화면 반영됨', en: 'Added to Ch.6', ja: 'Ch.6 反映済', id: 'Ditambahkan ke Bab 6' })
+                                  : pick({ ko: 'Ch.6 화면 일괄 추가', en: 'Add Screens to Ch.6', ja: 'Ch.6 画面一括追加', id: 'Tambah Layar ke Bab 6' })
+                              }
+                              className={`w-7 h-7 inline-flex items-center justify-center border cursor-pointer rounded-none transition-colors ${
+                                adoptedSet.has(screensTag)
+                                  ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                                  : 'border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)]'
+                              }`}
+                            >
+                              {adoptedSet.has(screensTag) ? <Check size={12} /> : <Layout size={12} />}
+                            </button>
+                          </Tooltip>
                         )}
                       </div>
                     )}
@@ -733,14 +798,20 @@ export const BenchmarkAnalyzerWidget: React.FC<BenchmarkAnalyzerWidgetProps> = (
                     </div>
 
                     {!isLocked && isSafeExternalHttpUrl(rec.url) && (
-                      <button
-                        type="button"
-                        disabled={isAnalyzingUrl}
-                        onClick={() => handleAnalyzeUrl(rec.url)}
-                        className="px-2.5 py-1 text-[11px] font-bold border border-[var(--theme-ink-strong)] bg-[var(--theme-stage)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      <Tooltip
+                        content={pick({ ko: 'URL 심층 분석', en: 'Analyze Site', ja: 'URL分析', id: 'Analisis Situs' })}
+                        position="left"
                       >
-                        {pick({ ko: 'URL 심층 분석', en: 'Analyze Site', ja: 'URL分析', id: 'Analisis Situs' })}
-                      </button>
+                        <button
+                          type="button"
+                          disabled={isAnalyzingUrl}
+                          onClick={() => handleAnalyzeUrl(rec.url)}
+                          aria-label={pick({ ko: 'URL 심층 분석', en: 'Analyze Site', ja: 'URL分析', id: 'Analisis Situs' })}
+                          className="w-7 h-7 inline-flex items-center justify-center border border-[var(--theme-ink-strong)] bg-[var(--theme-stage)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] transition-colors cursor-pointer shrink-0 rounded-none disabled:opacity-50"
+                        >
+                          {isAnalyzingUrl ? <Loader2 size={13} className="animate-spin" /> : <ArrowUpRight size={14} />}
+                        </button>
+                      </Tooltip>
                     )}
                   </div>
 
@@ -765,20 +836,34 @@ export const BenchmarkAnalyzerWidget: React.FC<BenchmarkAnalyzerWidgetProps> = (
                     {rec.adoptableFeatures.map((feat, idx) => {
                       const tag = `recfeat_${rec.id}_${idx}`;
                       const adopted = adoptedSet.has(tag);
+                      const featAdoptLabel = adopted
+                        ? pick({ ko: 'Ch.3 반영됨', en: 'Added to Ch.3', ja: 'Ch.3 反映済', id: 'Ditambahkan' })
+                        : pick({ ko: `Ch.3 기능으로 채택: ${feat}`, en: `Adopt to Ch.3: ${feat}`, ja: `Ch.3に追加: ${feat}`, id: `Tambahkan: ${feat}` });
                       return (
-                        <button
+                        <div
                           key={tag}
-                          type="button"
                           onClick={() => handleAdoptFeatureToCh3(tag, feat)}
-                          className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold border transition-colors cursor-pointer text-left ${
+                          className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-bold border transition-colors cursor-pointer text-left ${
                             adopted
                               ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
                               : 'border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
                           }`}
                         >
-                          {adopted ? <Check size={10} className="shrink-0" /> : <Plus size={10} className="shrink-0" />}
                           <span>{feat}</span>
-                        </button>
+                          <Tooltip content={featAdoptLabel} position="top">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleAdoptFeatureToCh3(tag, feat);
+                              }}
+                              aria-label={featAdoptLabel}
+                              className="w-5 h-5 inline-flex items-center justify-center border border-current/30 hover:border-current rounded-none cursor-pointer shrink-0"
+                            >
+                              {adopted ? <Check size={10} /> : <Plus size={10} />}
+                            </button>
+                          </Tooltip>
+                        </div>
                       );
                     })}
                   </div>

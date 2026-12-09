@@ -14,7 +14,8 @@ import {
   Table as TableIcon, Trash2, Upload, X, Image as ImageIcon, Paperclip, FileText,
   ArrowUpFromLine, ArrowDownFromLine, ArrowLeftFromLine, ArrowRightFromLine,
   ListMinus, SquareMinus, TableCellsMerge, TableCellsSplit,
-  PanelTopDashed, Rows3, PanelTop, SeparatorHorizontal, Minimize2, RotateCcw
+  PanelTopDashed, Rows3, PanelTop, SeparatorHorizontal, Minimize2, RotateCcw,
+  Check, Loader2
 } from 'lucide-react';
 import { SectionAttachment } from '../../types/schema';
 import {
@@ -23,6 +24,7 @@ import {
   formatAttachmentBytes,
 } from '../../lib/documentAttachmentParser';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { Tooltip } from '../guide/Tooltip';
 
 // Extended Tiptap Table supporting visual style attributes persisted in HTML
 const StyledTiptapTable = TiptapTable.extend({
@@ -569,163 +571,179 @@ export const TiptapThinkingCanvas: React.FC<TiptapThinkingCanvasProps> = ({
         }`}
       >
         {/* Text Formatting */}
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleBold().run()}
-          disabled={readOnly || !editor.can().chain().focus().toggleBold().run()}
-          className={topBtnClass(editor.isActive('bold'))}
-          title={pick({ ko: '굵게 (Ctrl+B)', en: 'Bold (Ctrl+B)', ja: '太字 (Ctrl+B)', id: 'Tebal (Ctrl+B)' })}
-          aria-label={pick({ ko: '굵게', en: 'Bold', ja: '太字', id: 'Tebal' })}
-        >
-          <Bold size={16} strokeWidth={2.2} />
-        </button>
+        <Tooltip content={pick({ ko: '굵게 (Ctrl+B)', en: 'Bold (Ctrl+B)', ja: '太字 (Ctrl+B)', id: 'Tebal (Ctrl+B)' })} position="bottom">
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().toggleBold().run()}
+            disabled={readOnly || !editor.can().chain().focus().toggleBold().run()}
+            className={topBtnClass(editor.isActive('bold'))}
+            aria-label={pick({ ko: '굵게', en: 'Bold', ja: '太字', id: 'Tebal' })}
+          >
+            <Bold size={16} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-          disabled={readOnly || !editor.can().chain().focus().toggleItalic().run()}
-          className={topBtnClass(editor.isActive('italic'))}
-          title={pick({ ko: '기울임 (Ctrl+I)', en: 'Italic (Ctrl+I)', ja: '斜体 (Ctrl+I)', id: 'Miring (Ctrl+I)' })}
-          aria-label={pick({ ko: '기울임', en: 'Italic', ja: '斜体', id: 'Miring' })}
-        >
-          <Italic size={16} strokeWidth={2.2} />
-        </button>
+        <Tooltip content={pick({ ko: '기울임 (Ctrl+I)', en: 'Italic (Ctrl+I)', ja: '斜体 (Ctrl+I)', id: 'Miring (Ctrl+I)' })} position="bottom">
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+            disabled={readOnly || !editor.can().chain().focus().toggleItalic().run()}
+            className={topBtnClass(editor.isActive('italic'))}
+            aria-label={pick({ ko: '기울임', en: 'Italic', ja: '斜体', id: 'Miring' })}
+          >
+            <Italic size={16} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleUnderline().run()}
-          disabled={readOnly || !editor.can().chain().focus().toggleUnderline().run()}
-          className={topBtnClass(editor.isActive('underline'))}
-          title={pick({ ko: '밑줄 (Ctrl+U)', en: 'Underline (Ctrl+U)', ja: '下線 (Ctrl+U)', id: 'Garis bawah (Ctrl+U)' })}
-          aria-label={pick({ ko: '밑줄', en: 'Underline', ja: '下線', id: 'Garis bawah' })}
-        >
-          <UnderlineIcon size={16} strokeWidth={2.2} />
-        </button>
+        <Tooltip content={pick({ ko: '밑줄 (Ctrl+U)', en: 'Underline (Ctrl+U)', ja: '下線 (Ctrl+U)', id: 'Garis bawah (Ctrl+U)' })} position="bottom">
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().toggleUnderline().run()}
+            disabled={readOnly || !editor.can().chain().focus().toggleUnderline().run()}
+            className={topBtnClass(editor.isActive('underline'))}
+            aria-label={pick({ ko: '밑줄', en: 'Underline', ja: '下線', id: 'Garis bawah' })}
+          >
+            <UnderlineIcon size={16} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleStrike().run()}
-          disabled={readOnly || !editor.can().chain().focus().toggleStrike().run()}
-          className={topBtnClass(editor.isActive('strike'))}
-          title={pick({ ko: '취소선', en: 'Strikethrough', ja: '取り消し線', id: 'Coret' })}
-          aria-label={pick({ ko: '취소선', en: 'Strikethrough', ja: '取り消し線', id: 'Coret' })}
-        >
-          <Strikethrough size={16} strokeWidth={2.2} />
-        </button>
+        <Tooltip content={pick({ ko: '취소선', en: 'Strikethrough', ja: '取り消し線', id: 'Coret' })} position="bottom">
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().toggleStrike().run()}
+            disabled={readOnly || !editor.can().chain().focus().toggleStrike().run()}
+            className={topBtnClass(editor.isActive('strike'))}
+            aria-label={pick({ ko: '취소선', en: 'Strikethrough', ja: '取り消し線', id: 'Coret' })}
+          >
+            <Strikethrough size={16} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleCode().run()}
-          disabled={readOnly || !editor.can().chain().focus().toggleCode().run()}
-          className={topBtnClass(editor.isActive('code'))}
-          title={pick({ ko: '인라인 코드', en: 'Inline Code', ja: 'インラインコード', id: 'Kode Sebaris' })}
-          aria-label={pick({ ko: '인라인 코드', en: 'Inline Code', ja: 'インラインコード', id: 'Kode Sebaris' })}
-        >
-          <Code size={16} strokeWidth={2.2} />
-        </button>
+        <Tooltip content={pick({ ko: '인라인 코드', en: 'Inline Code', ja: 'インラインコード', id: 'Kode Sebaris' })} position="bottom">
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().toggleCode().run()}
+            disabled={readOnly || !editor.can().chain().focus().toggleCode().run()}
+            className={topBtnClass(editor.isActive('code'))}
+            aria-label={pick({ ko: '인라인 코드', en: 'Inline Code', ja: 'インラインコード', id: 'Kode Sebaris' })}
+          >
+            <Code size={16} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
         <span className="w-px h-4 bg-[var(--theme-border-strong)] mx-1.5" />
 
         {/* Headings */}
-        <button
-          type="button"
-          disabled={readOnly}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-          className={topBtnClass(editor.isActive('heading', { level: 1 }))}
-          title={pick({ ko: '제목 1 (H1)', en: 'Heading 1 (H1)', ja: '見出し 1 (H1)', id: 'Judul 1 (H1)' })}
-          aria-label={pick({ ko: '제목 1', en: 'Heading 1', ja: '見出し 1', id: 'Judul 1' })}
-        >
-          <Heading1 size={17} strokeWidth={2.2} />
-        </button>
+        <Tooltip content={pick({ ko: '제목 1 (H1)', en: 'Heading 1 (H1)', ja: '見出し 1 (H1)', id: 'Judul 1 (H1)' })} position="bottom">
+          <button
+            type="button"
+            disabled={readOnly}
+            onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+            className={topBtnClass(editor.isActive('heading', { level: 1 }))}
+            aria-label={pick({ ko: '제목 1', en: 'Heading 1', ja: '見出し 1', id: 'Judul 1' })}
+          >
+            <Heading1 size={17} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
-        <button
-          type="button"
-          disabled={readOnly}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-          className={topBtnClass(editor.isActive('heading', { level: 2 }))}
-          title={pick({ ko: '제목 2 (H2)', en: 'Heading 2 (H2)', ja: '見出し 2 (H2)', id: 'Judul 2 (H2)' })}
-          aria-label={pick({ ko: '제목 2', en: 'Heading 2', ja: '見出し 2', id: 'Judul 2' })}
-        >
-          <Heading2 size={17} strokeWidth={2.2} />
-        </button>
+        <Tooltip content={pick({ ko: '제목 2 (H2)', en: 'Heading 2 (H2)', ja: '見出し 2 (H2)', id: 'Judul 2 (H2)' })} position="bottom">
+          <button
+            type="button"
+            disabled={readOnly}
+            onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+            className={topBtnClass(editor.isActive('heading', { level: 2 }))}
+            aria-label={pick({ ko: '제목 2', en: 'Heading 2', ja: '見出し 2', id: 'Judul 2' })}
+          >
+            <Heading2 size={17} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
-        <button
-          type="button"
-          disabled={readOnly}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-          className={topBtnClass(editor.isActive('heading', { level: 3 }))}
-          title={pick({ ko: '제목 3 (H3)', en: 'Heading 3 (H3)', ja: '見出し 3 (H3)', id: 'Judul 3 (H3)' })}
-          aria-label={pick({ ko: '제목 3', en: 'Heading 3', ja: '見出し 3', id: 'Judul 3' })}
-        >
-          <Heading3 size={17} strokeWidth={2.2} />
-        </button>
+        <Tooltip content={pick({ ko: '제목 3 (H3)', en: 'Heading 3 (H3)', ja: '見出し 3 (H3)', id: 'Judul 3 (H3)' })} position="bottom">
+          <button
+            type="button"
+            disabled={readOnly}
+            onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+            className={topBtnClass(editor.isActive('heading', { level: 3 }))}
+            aria-label={pick({ ko: '제목 3', en: 'Heading 3', ja: '見出し 3', id: 'Judul 3' })}
+          >
+            <Heading3 size={17} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
         <span className="w-px h-4 bg-[var(--theme-border-strong)] mx-1.5" />
 
         {/* Lists & Blocks */}
-        <button
-          type="button"
-          disabled={readOnly}
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
-          className={topBtnClass(editor.isActive('bulletList'))}
-          title={pick({ ko: '글머리 기호 목록', en: 'Bullet List', ja: '箇条書きリスト', id: 'Daftar Poin' })}
-          aria-label={pick({ ko: '글머리 기호 목록', en: 'Bullet List', ja: '箇条書きリスト', id: 'Daftar Poin' })}
-        >
-          <List size={16} strokeWidth={2.2} />
-        </button>
+        <Tooltip content={pick({ ko: '글머리 기호 목록', en: 'Bullet List', ja: '箇条書きリスト', id: 'Daftar Poin' })} position="bottom">
+          <button
+            type="button"
+            disabled={readOnly}
+            onClick={() => editor.chain().focus().toggleBulletList().run()}
+            className={topBtnClass(editor.isActive('bulletList'))}
+            aria-label={pick({ ko: '글머리 기호 목록', en: 'Bullet List', ja: '箇条書きリスト', id: 'Daftar Poin' })}
+          >
+            <List size={16} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
-        <button
-          type="button"
-          disabled={readOnly}
-          onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          className={topBtnClass(editor.isActive('orderedList'))}
-          title={pick({ ko: '번호 매기기 목록', en: 'Numbered List', ja: '番号付きリスト', id: 'Daftar Bernomor' })}
-          aria-label={pick({ ko: '번호 매기기 목록', en: 'Numbered List', ja: '番号付きリスト', id: 'Daftar Bernomor' })}
-        >
-          <ListOrdered size={16} strokeWidth={2.2} />
-        </button>
+        <Tooltip content={pick({ ko: '번호 매기기 목록', en: 'Numbered List', ja: '番号付きリスト', id: 'Daftar Bernomor' })} position="bottom">
+          <button
+            type="button"
+            disabled={readOnly}
+            onClick={() => editor.chain().focus().toggleOrderedList().run()}
+            className={topBtnClass(editor.isActive('orderedList'))}
+            aria-label={pick({ ko: '번호 매기기 목록', en: 'Numbered List', ja: '番号付きリスト', id: 'Daftar Bernomor' })}
+          >
+            <ListOrdered size={16} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
-        <button
-          type="button"
-          disabled={readOnly}
-          onClick={() => editor.chain().focus().toggleBlockquote().run()}
-          className={topBtnClass(editor.isActive('blockquote'))}
-          title={pick({ ko: '인용구', en: 'Blockquote', ja: '引用', id: 'Kutipan' })}
-          aria-label={pick({ ko: '인용구', en: 'Blockquote', ja: '引用', id: 'Kutipan' })}
-        >
-          <Quote size={16} strokeWidth={2.2} />
-        </button>
+        <Tooltip content={pick({ ko: '인용구', en: 'Blockquote', ja: '引用', id: 'Kutipan' })} position="bottom">
+          <button
+            type="button"
+            disabled={readOnly}
+            onClick={() => editor.chain().focus().toggleBlockquote().run()}
+            className={topBtnClass(editor.isActive('blockquote'))}
+            aria-label={pick({ ko: '인용구', en: 'Blockquote', ja: '引用', id: 'Kutipan' })}
+          >
+            <Quote size={16} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
-        <button
-          type="button"
-          disabled={readOnly}
-          onClick={() => editor.chain().focus().setHorizontalRule().run()}
-          className={topBtnClass(false)}
-          title={pick({ ko: '구분선 삽입', en: 'Insert Divider', ja: '区切り線を挿入', id: 'Sisipkan Pemisah' })}
-          aria-label={pick({ ko: '구분선 삽입', en: 'Insert Divider', ja: '区切り線を挿入', id: 'Sisipkan Pemisah' })}
-        >
-          <Minus size={16} strokeWidth={2.2} />
-        </button>
+        <Tooltip content={pick({ ko: '구분선 삽입', en: 'Insert Divider', ja: '区切り線を挿入', id: 'Sisipkan Pemisah' })} position="bottom">
+          <button
+            type="button"
+            disabled={readOnly}
+            onClick={() => editor.chain().focus().setHorizontalRule().run()}
+            className={topBtnClass(false)}
+            aria-label={pick({ ko: '구분선 삽입', en: 'Insert Divider', ja: '区切り線を挿入', id: 'Sisipkan Pemisah' })}
+          >
+            <Minus size={16} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
         <span className="w-px h-4 bg-[var(--theme-border-strong)] mx-1.5" />
 
         {/* Image Insertion */}
         <div ref={imagePopoverRef} className="relative">
-          <button
-            type="button"
-            disabled={readOnly}
-            onClick={() => setIsImageModalOpen((prev) => !prev)}
-            className={topBtnClass(isImageModalOpen || editor.isActive('image'))}
-            title={pick({
+          <Tooltip
+            content={pick({
               ko: '이미지 삽입 (업로드 · URL · 붙여넣기)',
               en: 'Insert Image (Upload · URL · Paste)',
               ja: '画像を挿入 (アップロード · URL · 貼り付け)',
               id: 'Sisipkan Gambar (Unggah · URL · Tempel)',
             })}
-            aria-label={pick({ ko: '이미지 삽입', en: 'Insert Image', ja: '画像を挿入', id: 'Sisipkan Gambar' })}
+            position="bottom"
           >
-            <ImageIcon size={16} strokeWidth={2.2} />
-          </button>
+            <button
+              type="button"
+              disabled={readOnly}
+              onClick={() => setIsImageModalOpen((prev) => !prev)}
+              className={topBtnClass(isImageModalOpen || editor.isActive('image'))}
+              aria-label={pick({ ko: '이미지 삽입', en: 'Insert Image', ja: '画像を挿入', id: 'Sisipkan Gambar' })}
+            >
+              <ImageIcon size={16} strokeWidth={2.2} />
+            </button>
+          </Tooltip>
 
           <input
             ref={fileInputRef}
@@ -749,24 +767,33 @@ export const TiptapThinkingCanvas: React.FC<TiptapThinkingCanvasProps> = ({
                   <ImageIcon size={15} className="text-[var(--theme-ink-strong)]" />
                   {pick({ ko: '이미지 삽입', en: 'Insert Image', ja: '画像を挿入', id: 'Sisipkan Gambar' })}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setIsImageModalOpen(false)}
-                  className="p-1.5 text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] rounded-none cursor-pointer"
-                  aria-label={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })}
-                >
-                  <X size={15} />
-                </button>
+                <Tooltip content={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })} position="left">
+                  <button
+                    type="button"
+                    onClick={() => setIsImageModalOpen(false)}
+                    className="p-1.5 text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] rounded-none cursor-pointer"
+                    aria-label={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })}
+                  >
+                    <X size={15} />
+                  </button>
+                </Tooltip>
               </div>
 
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-none bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-primary)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] font-bold text-[15px] transition-colors cursor-pointer"
-              >
-                <Upload size={15} />
-                <span>{pick({ ko: '파일 선택', en: 'Choose File', ja: 'ファイルを選択', id: 'Pilih File' })}</span>
-              </button>
+              <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)]">
+                <span className="text-[13px] font-bold text-[var(--theme-ink-secondary)]">
+                  {pick({ ko: '내 기기에서 이미지 업로드', en: 'Upload image file', ja: '画像ファイルをアップロード', id: 'Unggah file gambar' })}
+                </span>
+                <Tooltip content={pick({ ko: '파일 선택', en: 'Choose File', ja: 'ファイルを選択', id: 'Pilih File' })} position="top">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    aria-label={pick({ ko: '파일 선택', en: 'Choose File', ja: 'ファイルを選択', id: 'Pilih File' })}
+                    className="p-2 rounded-none bg-[var(--theme-canvas)] border border-[var(--theme-ink-strong)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-primary)] hover:text-[var(--theme-active-text)] transition-colors cursor-pointer flex items-center justify-center shrink-0"
+                  >
+                    <Upload size={15} />
+                  </button>
+                </Tooltip>
+              </div>
 
               <form onSubmit={handleImageUrlSubmit} className="flex flex-col gap-2">
                 <div className="flex items-center gap-2">
@@ -777,13 +804,16 @@ export const TiptapThinkingCanvas: React.FC<TiptapThinkingCanvasProps> = ({
                     placeholder={pick({ ko: 'https:// 이미지 URL', en: 'https:// Image URL', ja: 'https:// 画像URL', id: 'https:// URL Gambar' })}
                     className="flex-1 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] focus:outline-none px-3.5 py-2.5 rounded-none text-[15px] text-[var(--theme-ink-primary)] placeholder-[var(--theme-ink-muted)] transition-colors"
                   />
-                  <button
-                    type="submit"
-                    disabled={!imageUrlInput.trim()}
-                    className="px-4 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] disabled:opacity-35 disabled:cursor-not-allowed text-[var(--theme-btn-text)] text-[15px] font-bold cursor-pointer transition-colors"
-                  >
-                    {pick({ ko: '삽입', en: 'Insert', ja: '挿入', id: 'Sisipkan' })}
-                  </button>
+                  <Tooltip content={pick({ ko: 'URL 이미지 삽입', en: 'Insert image', ja: '画像を挿入', id: 'Sisipkan' })} position="top" disabled={!imageUrlInput.trim()}>
+                    <button
+                      type="submit"
+                      disabled={!imageUrlInput.trim()}
+                      aria-label={pick({ ko: '삽입', en: 'Insert', ja: '挿入', id: 'Sisipkan' })}
+                      className="p-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] disabled:opacity-35 disabled:cursor-not-allowed text-[var(--theme-btn-text)] cursor-pointer transition-colors flex items-center justify-center shrink-0"
+                    >
+                      <Check size={16} />
+                    </button>
+                  </Tooltip>
                 </div>
               </form>
 
@@ -816,49 +846,55 @@ export const TiptapThinkingCanvas: React.FC<TiptapThinkingCanvasProps> = ({
         </div>
 
         {/* Table Insertion */}
-        <button
-          type="button"
-          disabled={readOnly}
-          onClick={() => {
-            if (!isTableActive) {
-              editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
-            } else {
-              editor.chain().focus().run();
-            }
-          }}
-          className={topBtnClass(isTableActive)}
-          title={
+        <Tooltip
+          content={
             isTableActive
               ? pick({ ko: '표 편집 중 (플로팅 메뉴 사용)', en: 'Editing Table (Use Floating Menu)', ja: '表を編集中 (フローティングメニューを使用)', id: 'Mengedit Tabel (Gunakan Menu Mengambang)' })
               : pick({ ko: '표 삽입 (3×3)', en: 'Insert Table (3×3)', ja: '表を挿入 (3×3)', id: 'Sisipkan Tabel (3×3)' })
           }
-          aria-label={pick({ ko: '표 삽입', en: 'Insert Table', ja: '表を挿入', id: 'Sisipkan Tabel' })}
+          position="bottom"
         >
-          <TableIcon size={16} strokeWidth={2.2} />
-        </button>
+          <button
+            type="button"
+            disabled={readOnly}
+            onClick={() => {
+              if (!isTableActive) {
+                editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+              } else {
+                editor.chain().focus().run();
+              }
+            }}
+            className={topBtnClass(isTableActive)}
+            aria-label={pick({ ko: '표 삽입', en: 'Insert Table', ja: '表を挿入', id: 'Sisipkan Tabel' })}
+          >
+            <TableIcon size={16} strokeWidth={2.2} />
+          </button>
+        </Tooltip>
 
         {/* History: Undo / Redo */}
         <div className="ml-auto flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => editor.chain().focus().undo().run()}
-            disabled={readOnly || !editor.can().undo()}
-            className={topBtnClass(false)}
-            title={pick({ ko: '실행 취소 (Ctrl+Z)', en: 'Undo (Ctrl+Z)', ja: '元に戻す (Ctrl+Z)', id: 'Urungkan (Ctrl+Z)' })}
-            aria-label={pick({ ko: '실행 취소', en: 'Undo', ja: '元に戻す', id: 'Urungkan' })}
-          >
-            <Undo size={16} strokeWidth={2.2} />
-          </button>
-          <button
-            type="button"
-            onClick={() => editor.chain().focus().redo().run()}
-            disabled={readOnly || !editor.can().redo()}
-            className={topBtnClass(false)}
-            title={pick({ ko: '다시 실행 (Ctrl+Y)', en: 'Redo (Ctrl+Y)', ja: 'やり直し (Ctrl+Y)', id: 'Ulangi (Ctrl+Y)' })}
-            aria-label={pick({ ko: '다시 실행', en: 'Redo', ja: 'やり直し', id: 'Ulangi' })}
-          >
-            <Redo size={16} strokeWidth={2.2} />
-          </button>
+          <Tooltip content={pick({ ko: '실행 취소 (Ctrl+Z)', en: 'Undo (Ctrl+Z)', ja: '元に戻す (Ctrl+Z)', id: 'Urungkan (Ctrl+Z)' })} position="bottom">
+            <button
+              type="button"
+              onClick={() => editor.chain().focus().undo().run()}
+              disabled={readOnly || !editor.can().undo()}
+              className={topBtnClass(false)}
+              aria-label={pick({ ko: '실행 취소', en: 'Undo', ja: '元に戻す', id: 'Urungkan' })}
+            >
+              <Undo size={16} strokeWidth={2.2} />
+            </button>
+          </Tooltip>
+          <Tooltip content={pick({ ko: '다시 실행 (Ctrl+Y)', en: 'Redo (Ctrl+Y)', ja: 'やり直し (Ctrl+Y)', id: 'Ulangi (Ctrl+Y)' })} position="bottom">
+            <button
+              type="button"
+              onClick={() => editor.chain().focus().redo().run()}
+              disabled={readOnly || !editor.can().redo()}
+              className={topBtnClass(false)}
+              aria-label={pick({ ko: '다시 실행', en: 'Redo', ja: 'やり直し', id: 'Ulangi' })}
+            >
+              <Redo size={16} strokeWidth={2.2} />
+            </button>
+          </Tooltip>
         </div>
       </div>
 
@@ -871,7 +907,6 @@ export const TiptapThinkingCanvas: React.FC<TiptapThinkingCanvasProps> = ({
             left: `${floatingMenuPos.left}px`,
           }}
           onMouseDown={(e) => {
-            // Keep active editor selection when clicking floating controls
             e.preventDefault();
           }}
           className="absolute z-40 flex items-center gap-0.5 p-1.5 bg-[var(--theme-elevated)] border border-[var(--theme-ink-strong)] rounded-none select-none transition-all duration-150 tiptap-table-bubble-menu max-w-full overflow-x-auto no-scrollbar"
@@ -879,243 +914,260 @@ export const TiptapThinkingCanvas: React.FC<TiptapThinkingCanvasProps> = ({
           {/* Context 1: Selected Image Actions */}
           {isImageActive && (
             <>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className={bubbleBtnClass(false)}
-                title={pick({ ko: '다른 이미지로 교체', en: 'Replace Image', ja: '別の画像に置換', id: 'Ganti Gambar' })}
-                aria-label={pick({ ko: '이미지 교체', en: 'Replace Image', ja: '画像を置換', id: 'Ganti Gambar' })}
-              >
-                <Upload size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().deleteSelection().run()}
-                className={bubbleBtnClass(false, true)}
-                title={pick({ ko: '이미지 삭제', en: 'Delete Image', ja: '画像を削除', id: 'Hapus Gambar' })}
-                aria-label={pick({ ko: '이미지 삭제', en: 'Delete Image', ja: '画像を削除', id: 'Hapus Gambar' })}
-              >
-                <Trash2 size={13} />
-              </button>
-            </>
-          )}
-
-          {/* Context 2: Text Selection Formatting (outside table or text dragged inside a cell) */}
-          {hasTextSelection && (
-            <>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().toggleBold().run()}
-                disabled={!editor.can().chain().focus().toggleBold().run()}
-                className={bubbleBtnClass(editor.isActive('bold'))}
-                title={pick({ ko: '굵게 (Ctrl+B)', en: 'Bold (Ctrl+B)', ja: '太字 (Ctrl+B)', id: 'Tebal (Ctrl+B)' })}
-                aria-label={pick({ ko: '굵게', en: 'Bold', ja: '太字', id: 'Tebal' })}
-              >
-                <Bold size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().toggleItalic().run()}
-                disabled={!editor.can().chain().focus().toggleItalic().run()}
-                className={bubbleBtnClass(editor.isActive('italic'))}
-                title={pick({ ko: '기울임 (Ctrl+I)', en: 'Italic (Ctrl+I)', ja: '斜体 (Ctrl+I)', id: 'Miring (Ctrl+I)' })}
-                aria-label={pick({ ko: '기울임', en: 'Italic', ja: '斜体', id: 'Miring' })}
-              >
-                <Italic size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().toggleUnderline().run()}
-                disabled={!editor.can().chain().focus().toggleUnderline().run()}
-                className={bubbleBtnClass(editor.isActive('underline'))}
-                title={pick({ ko: '밑줄 (Ctrl+U)', en: 'Underline (Ctrl+U)', ja: '下線 (Ctrl+U)', id: 'Garis bawah (Ctrl+U)' })}
-                aria-label={pick({ ko: '밑줄', en: 'Underline', ja: '下線', id: 'Garis bawah' })}
-              >
-                <UnderlineIcon size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().toggleStrike().run()}
-                disabled={!editor.can().chain().focus().toggleStrike().run()}
-                className={bubbleBtnClass(editor.isActive('strike'))}
-                title={pick({ ko: '취소선', en: 'Strikethrough', ja: '取り消し線', id: 'Coret' })}
-                aria-label={pick({ ko: '취소선', en: 'Strikethrough', ja: '取り消し線', id: 'Coret' })}
-              >
-                <Strikethrough size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().toggleCode().run()}
-                disabled={!editor.can().chain().focus().toggleCode().run()}
-                className={bubbleBtnClass(editor.isActive('code'))}
-                title={pick({ ko: '인라인 코드', en: 'Inline Code', ja: 'インラインコード', id: 'Kode Sebaris' })}
-                aria-label={pick({ ko: '인라인 코드', en: 'Inline Code', ja: 'インラインコード', id: 'Kode Sebaris' })}
-              >
-                <Code size={13} />
-              </button>
-            </>
-          )}
-
-          {/* Context 3: Table Structure & Visual Styles (single clean icon row) */}
-          {isTableActive && !hasTextSelection && !isImageActive && (
-            <>
-              {/* Row Management */}
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().addRowBefore().run()}
-                className={bubbleBtnClass(false)}
-                title={pick({ ko: '위에 행 추가', en: 'Add Row Above', ja: '上に行を追加', id: 'Tambah Baris di Atas' })}
-                aria-label={pick({ ko: '위에 행 추가', en: 'Add Row Above', ja: '上に行を追加', id: 'Tambah Baris di Atas' })}
-              >
-                <ArrowUpFromLine size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().addRowAfter().run()}
-                className={bubbleBtnClass(false)}
-                title={pick({ ko: '아래에 행 추가', en: 'Add Row Below', ja: '下に行を追加', id: 'Tambah Baris di Bawah' })}
-                aria-label={pick({ ko: '아래에 행 추가', en: 'Add Row Below', ja: '下に行を追加', id: 'Tambah Baris di Bawah' })}
-              >
-                <ArrowDownFromLine size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().deleteRow().run()}
-                className={bubbleBtnClass(false, true)}
-                title={pick({ ko: '현재 행 삭제', en: 'Delete Row', ja: '現在の行を削除', id: 'Hapus Baris Ini' })}
-                aria-label={pick({ ko: '현재 행 삭제', en: 'Delete Row', ja: '現在の行を削除', id: 'Hapus Baris Ini' })}
-              >
-                <ListMinus size={13} />
-              </button>
-
-              <span className="w-px h-3.5 bg-[var(--theme-border-hairline)] mx-0.5 shrink-0" />
-
-              {/* Column Management */}
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().addColumnBefore().run()}
-                className={bubbleBtnClass(false)}
-                title={pick({ ko: '왼쪽에 열 추가', en: 'Add Column Left', ja: '左に列を追加', id: 'Tambah Kolom di Kiri' })}
-                aria-label={pick({ ko: '왼쪽에 열 추가', en: 'Add Column Left', ja: '左に列を追加', id: 'Tambah Kolom di Kiri' })}
-              >
-                <ArrowLeftFromLine size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().addColumnAfter().run()}
-                className={bubbleBtnClass(false)}
-                title={pick({ ko: '오른쪽에 열 추가', en: 'Add Column Right', ja: '右に列を追加', id: 'Tambah Kolom di Kanan' })}
-                aria-label={pick({ ko: '오른쪽에 열 추가', en: 'Add Column Right', ja: '右に列を追加', id: 'Tambah Kolom di Kanan' })}
-              >
-                <ArrowRightFromLine size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().deleteColumn().run()}
-                className={bubbleBtnClass(false, true)}
-                title={pick({ ko: '현재 열 삭제', en: 'Delete Column', ja: '現在の列を削除', id: 'Hapus Kolom Ini' })}
-                aria-label={pick({ ko: '현재 열 삭제', en: 'Delete Column', ja: '現在の列を削除', id: 'Hapus Kolom Ini' })}
-              >
-                <SquareMinus size={13} />
-              </button>
-
-              <span className="w-px h-3.5 bg-[var(--theme-border-hairline)] mx-0.5 shrink-0" />
-
-              {/* Cell Merge / Split / Header Row */}
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().mergeCells().run()}
-                disabled={!editor.can().mergeCells()}
-                className={`${bubbleBtnClass(false)} disabled:opacity-25 disabled:cursor-not-allowed`}
-                title={pick({ ko: '선택된 셀 병합', en: 'Merge Cells', ja: '選択したセルを結合', id: 'Gabungkan Sel' })}
-                aria-label={pick({ ko: '셀 병합', en: 'Merge Cells', ja: 'セルを結合', id: 'Gabungkan Sel' })}
-              >
-                <TableCellsMerge size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().splitCell().run()}
-                disabled={!editor.can().splitCell()}
-                className={`${bubbleBtnClass(false)} disabled:opacity-25 disabled:cursor-not-allowed`}
-                title={pick({ ko: '병합된 셀 분할', en: 'Split Cell', ja: '結合セルを分割', id: 'Pisahkan Sel' })}
-                aria-label={pick({ ko: '셀 분할', en: 'Split Cell', ja: 'セルを分割', id: 'Pisahkan Sel' })}
-              >
-                <TableCellsSplit size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().toggleHeaderRow().run()}
-                className={bubbleBtnClass(false)}
-                title={pick({ ko: '상단 헤더 행 켜기/끄기', en: 'Toggle Header Row', ja: 'ヘッダー行の切り替え', id: 'Alihkan Baris Header' })}
-                aria-label={pick({ ko: '헤더 행 토글', en: 'Toggle Header Row', ja: 'ヘッダー行の切り替え', id: 'Alihkan Baris Header' })}
-              >
-                <PanelTopDashed size={13} />
-              </button>
-
-              <span className="w-px h-3.5 bg-[var(--theme-border-hairline)] mx-0.5 shrink-0" />
-
-              {/* Visual Style Toggles */}
-              <button
-                type="button"
-                onClick={() => toggleTableStyleAttr('striped')}
-                className={bubbleBtnClass(isStriped)}
-                title={pick({ ko: '줄무늬 행 스타일', en: 'Striped Rows', ja: 'ストライプ行スタイル', id: 'Baris Bergaris' })}
-                aria-label={pick({ ko: '줄무늬 행 스타일', en: 'Striped Rows', ja: 'ストライプ行スタイル', id: 'Baris Bergaris' })}
-              >
-                <Rows3 size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleTableStyleAttr('headerHighlight')}
-                className={bubbleBtnClass(isHeaderHighlighted)}
-                title={pick({ ko: '헤더 강조 스타일', en: 'Highlight Header', ja: 'ヘッダー強調スタイル', id: 'Sorot Header' })}
-                aria-label={pick({ ko: '헤더 강조 스타일', en: 'Highlight Header', ja: 'ヘッダー強調スタイル', id: 'Sorot Header' })}
-              >
-                <PanelTop size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleTableStyleAttr('minimalBorder')}
-                className={bubbleBtnClass(isMinimalBorder)}
-                title={pick({ ko: '미니멀 수평선 스타일', en: 'Minimal Borders', ja: 'ミニマル水平線スタイル', id: 'Garis Minimalis' })}
-                aria-label={pick({ ko: '미니멀 수평선 스타일', en: 'Minimal Borders', ja: 'ミニマル水平線スタイル', id: 'Garis Minimalis' })}
-              >
-                <SeparatorHorizontal size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleTableStyleAttr('compact')}
-                className={bubbleBtnClass(isCompact)}
-                title={pick({ ko: '컴팩트 밀도 스타일', en: 'Compact Density', ja: 'コンパクト密度スタイル', id: 'Kepadatan Ringkas' })}
-                aria-label={pick({ ko: '컴팩트 밀도 스타일', en: 'Compact Density', ja: 'コンパクト密度スタイル', id: 'Kepadatan Ringkas' })}
-              >
-                <Minimize2 size={13} />
-              </button>
-
-              {hasAnyTableStyle && (
+              <Tooltip content={pick({ ko: '다른 이미지로 교체', en: 'Replace Image', ja: '別の画像に置換', id: 'Ganti Gambar' })} position="top">
                 <button
                   type="button"
-                  onClick={resetTableStyles}
+                  onClick={() => fileInputRef.current?.click()}
                   className={bubbleBtnClass(false)}
-                  title={pick({ ko: '기본 표 스타일로 초기화', en: 'Reset Table Style', ja: '基本の表スタイルに戻す', id: 'Reset Gaya Tabel' })}
-                  aria-label={pick({ ko: '스타일 초기화', en: 'Reset Style', ja: 'スタイルを初期化', id: 'Reset Gaya' })}
+                  aria-label={pick({ ko: '이미지 교체', en: 'Replace Image', ja: '画像を置換', id: 'Ganti Gambar' })}
                 >
-                  <RotateCcw size={12} />
+                  <Upload size={13} />
                 </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '이미지 삭제', en: 'Delete Image', ja: '画像を削除', id: 'Hapus Gambar' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().deleteSelection().run()}
+                  className={bubbleBtnClass(false, true)}
+                  aria-label={pick({ ko: '이미지 삭제', en: 'Delete Image', ja: '画像を削除', id: 'Hapus Gambar' })}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </Tooltip>
+            </>
+          )}
+
+          {/* Context 2: Text Selection Formatting */}
+          {hasTextSelection && (
+            <>
+              <Tooltip content={pick({ ko: '굵게 (Ctrl+B)', en: 'Bold (Ctrl+B)', ja: '太字 (Ctrl+B)', id: 'Tebal (Ctrl+B)' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().toggleBold().run()}
+                  disabled={!editor.can().chain().focus().toggleBold().run()}
+                  className={bubbleBtnClass(editor.isActive('bold'))}
+                  aria-label={pick({ ko: '굵게', en: 'Bold', ja: '太字', id: 'Tebal' })}
+                >
+                  <Bold size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '기울임 (Ctrl+I)', en: 'Italic (Ctrl+I)', ja: '斜体 (Ctrl+I)', id: 'Miring (Ctrl+I)' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().toggleItalic().run()}
+                  disabled={!editor.can().chain().focus().toggleItalic().run()}
+                  className={bubbleBtnClass(editor.isActive('italic'))}
+                  aria-label={pick({ ko: '기울임', en: 'Italic', ja: '斜体', id: 'Miring' })}
+                >
+                  <Italic size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '밑줄 (Ctrl+U)', en: 'Underline (Ctrl+U)', ja: '下線 (Ctrl+U)', id: 'Garis bawah (Ctrl+U)' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().toggleUnderline().run()}
+                  disabled={!editor.can().chain().focus().toggleUnderline().run()}
+                  className={bubbleBtnClass(editor.isActive('underline'))}
+                  aria-label={pick({ ko: '밑줄', en: 'Underline', ja: '下線', id: 'Garis bawah' })}
+                >
+                  <UnderlineIcon size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '취소선', en: 'Strikethrough', ja: '取り消し線', id: 'Coret' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().toggleStrike().run()}
+                  disabled={!editor.can().chain().focus().toggleStrike().run()}
+                  className={bubbleBtnClass(editor.isActive('strike'))}
+                  aria-label={pick({ ko: '취소선', en: 'Strikethrough', ja: '取り消し線', id: 'Coret' })}
+                >
+                  <Strikethrough size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '인라인 코드', en: 'Inline Code', ja: 'インラインコード', id: 'Kode Sebaris' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().toggleCode().run()}
+                  disabled={!editor.can().chain().focus().toggleCode().run()}
+                  className={bubbleBtnClass(editor.isActive('code'))}
+                  aria-label={pick({ ko: '인라인 코드', en: 'Inline Code', ja: 'インラインコード', id: 'Kode Sebaris' })}
+                >
+                  <Code size={13} />
+                </button>
+              </Tooltip>
+            </>
+          )}
+
+          {/* Context 3: Table Structure & Visual Styles */}
+          {isTableActive && !hasTextSelection && !isImageActive && (
+            <>
+              <Tooltip content={pick({ ko: '위에 행 추가', en: 'Add Row Above', ja: '上に行を追加', id: 'Tambah Baris di Atas' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().addRowBefore().run()}
+                  className={bubbleBtnClass(false)}
+                  aria-label={pick({ ko: '위에 행 추가', en: 'Add Row Above', ja: '上に行を追加', id: 'Tambah Baris di Atas' })}
+                >
+                  <ArrowUpFromLine size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '아래에 행 추가', en: 'Add Row Below', ja: '下に行を追加', id: 'Tambah Baris di Bawah' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().addRowAfter().run()}
+                  className={bubbleBtnClass(false)}
+                  aria-label={pick({ ko: '아래에 행 추가', en: 'Add Row Below', ja: '下に行を追加', id: 'Tambah Baris di Bawah' })}
+                >
+                  <ArrowDownFromLine size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '현재 행 삭제', en: 'Delete Row', ja: '現在の行を削除', id: 'Hapus Baris Ini' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().deleteRow().run()}
+                  className={bubbleBtnClass(false, true)}
+                  aria-label={pick({ ko: '현재 행 삭제', en: 'Delete Row', ja: '現在の行を削除', id: 'Hapus Baris Ini' })}
+                >
+                  <ListMinus size={13} />
+                </button>
+              </Tooltip>
+
+              <span className="w-px h-3.5 bg-[var(--theme-border-hairline)] mx-0.5 shrink-0" />
+
+              <Tooltip content={pick({ ko: '왼쪽에 열 추가', en: 'Add Column Left', ja: '左に列を追加', id: 'Tambah Kolom di Kiri' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().addColumnBefore().run()}
+                  className={bubbleBtnClass(false)}
+                  aria-label={pick({ ko: '왼쪽에 열 추가', en: 'Add Column Left', ja: '左に列を追加', id: 'Tambah Kolom di Kiri' })}
+                >
+                  <ArrowLeftFromLine size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '오른쪽에 열 추가', en: 'Add Column Right', ja: '右に列を追加', id: 'Tambah Kolom di Kanan' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().addColumnAfter().run()}
+                  className={bubbleBtnClass(false)}
+                  aria-label={pick({ ko: '오른쪽에 열 추가', en: 'Add Column Right', ja: '右に列を追加', id: 'Tambah Kolom di Kanan' })}
+                >
+                  <ArrowRightFromLine size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '현재 열 삭제', en: 'Delete Column', ja: '現在の列を削除', id: 'Hapus Kolom Ini' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().deleteColumn().run()}
+                  className={bubbleBtnClass(false, true)}
+                  aria-label={pick({ ko: '현재 열 삭제', en: 'Delete Column', ja: '現在の列を削除', id: 'Hapus Kolom Ini' })}
+                >
+                  <SquareMinus size={13} />
+                </button>
+              </Tooltip>
+
+              <span className="w-px h-3.5 bg-[var(--theme-border-hairline)] mx-0.5 shrink-0" />
+
+              <Tooltip content={pick({ ko: '선택된 셀 병합', en: 'Merge Cells', ja: '選択したセルを結合', id: 'Gabungkan Sel' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().mergeCells().run()}
+                  disabled={!editor.can().mergeCells()}
+                  className={`${bubbleBtnClass(false)} disabled:opacity-25 disabled:cursor-not-allowed`}
+                  aria-label={pick({ ko: '셀 병합', en: 'Merge Cells', ja: 'セルを結合', id: 'Gabungkan Sel' })}
+                >
+                  <TableCellsMerge size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '병합된 셀 분할', en: 'Split Cell', ja: '結合セルを分割', id: 'Pisahkan Sel' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().splitCell().run()}
+                  disabled={!editor.can().splitCell()}
+                  className={`${bubbleBtnClass(false)} disabled:opacity-25 disabled:cursor-not-allowed`}
+                  aria-label={pick({ ko: '셀 분할', en: 'Split Cell', ja: 'セルを分割', id: 'Pisahkan Sel' })}
+                >
+                  <TableCellsSplit size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '상단 헤더 행 켜기/끄기', en: 'Toggle Header Row', ja: 'ヘッダー行の切り替え', id: 'Alihkan Baris Header' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().toggleHeaderRow().run()}
+                  className={bubbleBtnClass(false)}
+                  aria-label={pick({ ko: '헤더 행 토글', en: 'Toggle Header Row', ja: 'ヘッダー行の切り替え', id: 'Alihkan Baris Header' })}
+                >
+                  <PanelTopDashed size={13} />
+                </button>
+              </Tooltip>
+
+              <span className="w-px h-3.5 bg-[var(--theme-border-hairline)] mx-0.5 shrink-0" />
+
+              <Tooltip content={pick({ ko: '줄무늬 행 스타일', en: 'Striped Rows', ja: 'ストライプ行スタイル', id: 'Baris Bergaris' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => toggleTableStyleAttr('striped')}
+                  className={bubbleBtnClass(isStriped)}
+                  aria-label={pick({ ko: '줄무늬 행 스타일', en: 'Striped Rows', ja: 'ストライプ行スタイル', id: 'Baris Bergaris' })}
+                >
+                  <Rows3 size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '헤더 강조 스타일', en: 'Highlight Header', ja: 'ヘッダー強調スタイル', id: 'Sorot Header' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => toggleTableStyleAttr('headerHighlight')}
+                  className={bubbleBtnClass(isHeaderHighlighted)}
+                  aria-label={pick({ ko: '헤더 강조 스타일', en: 'Highlight Header', ja: 'ヘッダー強調スタイル', id: 'Sorot Header' })}
+                >
+                  <PanelTop size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '미니멀 수평선 스타일', en: 'Minimal Borders', ja: 'ミニマル水平線スタイル', id: 'Garis Minimalis' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => toggleTableStyleAttr('minimalBorder')}
+                  className={bubbleBtnClass(isMinimalBorder)}
+                  aria-label={pick({ ko: '미니멀 수평선 스타일', en: 'Minimal Borders', ja: 'ミニマル水平線スタイル', id: 'Garis Minimalis' })}
+                >
+                  <SeparatorHorizontal size={13} />
+                </button>
+              </Tooltip>
+              <Tooltip content={pick({ ko: '컴팩트 밀도 스타일', en: 'Compact Density', ja: 'コンパクト密度スタイル', id: 'Kepadatan Ringkas' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => toggleTableStyleAttr('compact')}
+                  className={bubbleBtnClass(isCompact)}
+                  aria-label={pick({ ko: '컴팩트 밀도 스타일', en: 'Compact Density', ja: 'コンパクト密度スタイル', id: 'Kepadatan Ringkas' })}
+                >
+                  <Minimize2 size={13} />
+                </button>
+              </Tooltip>
+
+              {hasAnyTableStyle && (
+                <Tooltip content={pick({ ko: '기본 표 스타일로 초기화', en: 'Reset Table Style', ja: '基本の表スタイルに戻す', id: 'Reset Gaya Tabel' })} position="top">
+                  <button
+                    type="button"
+                    onClick={resetTableStyles}
+                    className={bubbleBtnClass(false)}
+                    aria-label={pick({ ko: '스타일 초기화', en: 'Reset Style', ja: 'スタイルを初期化', id: 'Reset Gaya' })}
+                  >
+                    <RotateCcw size={12} />
+                  </button>
+                </Tooltip>
               )}
 
               <span className="w-px h-3.5 bg-[var(--theme-border-hairline)] mx-0.5 shrink-0" />
 
-              {/* Delete Table */}
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().deleteTable().run()}
-                className={bubbleBtnClass(false, true)}
-                title={pick({ ko: '표 전체 삭제', en: 'Delete Table', ja: '表全体を削除', id: 'Hapus Tabel' })}
-                aria-label={pick({ ko: '표 삭제', en: 'Delete Table', ja: '表を削除', id: 'Hapus Tabel' })}
-              >
-                <Trash2 size={13} />
-              </button>
+              <Tooltip content={pick({ ko: '표 전체 삭제', en: 'Delete Table', ja: '表全体を削除', id: 'Hapus Tabel' })} position="top">
+                <button
+                  type="button"
+                  onClick={() => editor.chain().focus().deleteTable().run()}
+                  className={bubbleBtnClass(false, true)}
+                  aria-label={pick({ ko: '표 삭제', en: 'Delete Table', ja: '表を削除', id: 'Hapus Tabel' })}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </Tooltip>
             </>
           )}
         </div>
@@ -1124,7 +1176,7 @@ export const TiptapThinkingCanvas: React.FC<TiptapThinkingCanvasProps> = ({
       {/* Tiptap Editor Content Mount */}
       <EditorContent editor={editor} className="tiptap-editor-wrap focus:outline-none" />
 
-      {/* Bottom Document Attachment Footer (md, txt, pdf, office) */}
+      {/* Bottom Document Attachment Footer */}
       <div className="mt-6 pt-4 border-t border-[var(--theme-border-hairline)] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -1140,29 +1192,37 @@ export const TiptapThinkingCanvas: React.FC<TiptapThinkingCanvasProps> = ({
               }}
             />
 
-            <button
-              type="button"
-              disabled={readOnly || isParsingAttachment || !onAttachmentsChange}
-              onClick={() => attachmentInputRef.current?.click()}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-none text-[15px] font-bold border transition-colors whitespace-nowrap ${
-                readOnly
-                  ? 'border-[var(--theme-border-hairline)] text-[var(--theme-ink-muted)] bg-[var(--theme-stage)] cursor-not-allowed'
-                  : 'border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-bar-accent)] hover:text-[var(--theme-bar-bg)] cursor-pointer disabled:opacity-45'
-              }`}
-              title={pick({
-                ko: 'md, txt, pdf, office(docx, xlsx, pptx) 파일 첨부 후 AI 정제로 명세화',
-                en: 'Attach md, txt, pdf, or office (docx, xlsx, pptx) files to refine into spec',
-                ja: 'md, txt, pdf, office(docx, xlsx, pptx)ファイルを添付してAI精製で仕様化',
-                id: 'Lampirkan file md, txt, pdf, atau office (docx, xlsx, pptx) untuk disempurnakan AI',
-              })}
-            >
-              <Paperclip size={15} strokeWidth={2.2} />
-              <span>
-                {isParsingAttachment
+            <Tooltip
+              content={
+                isParsingAttachment
                   ? pick({ ko: '파일 분석 중...', en: 'Parsing file...', ja: 'ファイルを解析中...', id: 'Menganalisis file...' })
-                  : pick({ ko: '파일 첨부', en: 'Attach File', ja: 'ファイルを添付', id: 'Lampirkan File' })}
-              </span>
-            </button>
+                  : pick({
+                      ko: '파일 첨부 (md, txt, pdf, docx, xlsx, pptx)',
+                      en: 'Attach File (md, txt, pdf, docx, xlsx, pptx)',
+                      ja: 'ファイルを添付 (md, txt, pdf, office)',
+                      id: 'Lampirkan File (md, txt, pdf, office)',
+                    })
+              }
+              position="top"
+            >
+              <button
+                type="button"
+                disabled={readOnly || isParsingAttachment || !onAttachmentsChange}
+                onClick={() => attachmentInputRef.current?.click()}
+                aria-label={pick({ ko: '파일 첨부', en: 'Attach File', ja: 'ファイルを添付', id: 'Lampirkan File' })}
+                className={`inline-flex items-center justify-center p-2.5 rounded-none border transition-colors ${
+                  readOnly
+                    ? 'border-[var(--theme-border-hairline)] text-[var(--theme-ink-muted)] bg-[var(--theme-stage)] cursor-not-allowed'
+                    : 'border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-bar-accent)] hover:text-[var(--theme-bar-bg)] cursor-pointer disabled:opacity-45'
+                }`}
+              >
+                {isParsingAttachment ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Paperclip size={16} strokeWidth={2.2} />
+                )}
+              </button>
+            </Tooltip>
 
             <span className="text-[14px] text-[var(--theme-ink-secondary)] font-medium">
               md · txt · pdf · office (docx, xlsx, pptx)
@@ -1184,14 +1244,16 @@ export const TiptapThinkingCanvas: React.FC<TiptapThinkingCanvasProps> = ({
         {attachmentError && (
           <div className="px-4 py-2.5 bg-[var(--theme-danger-bg)] border border-[var(--theme-danger)] text-[var(--theme-danger)] text-[15px] font-bold flex items-center justify-between gap-3">
             <span>{attachmentError}</span>
-            <button
-              type="button"
-              onClick={() => setAttachmentError(null)}
-              className="p-1 text-[var(--theme-danger)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] cursor-pointer"
-              aria-label={pick({ ko: '오류 닫기', en: 'Dismiss error', ja: 'エラーを閉じる', id: 'Tutup pesan galat' })}
-            >
-              <X size={15} />
-            </button>
+            <Tooltip content={pick({ ko: '오류 닫기', en: 'Dismiss error', ja: 'エラーを閉じる', id: 'Tutup pesan galat' })} position="left">
+              <button
+                type="button"
+                onClick={() => setAttachmentError(null)}
+                className="p-1.5 text-[var(--theme-danger)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] cursor-pointer"
+                aria-label={pick({ ko: '오류 닫기', en: 'Dismiss error', ja: 'エラーを閉じる', id: 'Tutup pesan galat' })}
+              >
+                <X size={15} />
+              </button>
+            </Tooltip>
           </div>
         )}
 
@@ -1228,15 +1290,16 @@ export const TiptapThinkingCanvas: React.FC<TiptapThinkingCanvasProps> = ({
                 </div>
 
                 {!readOnly && onAttachmentsChange && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveAttachment(att.id)}
-                    className="p-1.5 text-[var(--theme-ink-secondary)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer shrink-0"
-                    title={pick({ ko: '첨부 파일 제거', en: 'Remove attachment', ja: '添付ファイルを削除', id: 'Hapus lampiran' })}
-                    aria-label={pick({ ko: `${att.name} 제거`, en: `Remove ${att.name}`, ja: `${att.name} を削除`, id: `Hapus ${att.name}` })}
-                  >
-                    <X size={16} />
-                  </button>
+                  <Tooltip content={pick({ ko: '첨부 파일 제거', en: 'Remove attachment', ja: '添付ファイルを削除', id: 'Hapus lampiran' })} position="left">
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAttachment(att.id)}
+                      className="p-1.5 text-[var(--theme-ink-secondary)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer shrink-0"
+                      aria-label={pick({ ko: `${att.name} 제거`, en: `Remove ${att.name}`, ja: `${att.name} を削除`, id: `Hapus ${att.name}` })}
+                    >
+                      <X size={16} />
+                    </button>
+                  </Tooltip>
                 )}
               </div>
             ))}

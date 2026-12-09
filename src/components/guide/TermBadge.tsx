@@ -8,6 +8,7 @@ import {
   tokenizeGlossaryTerms,
 } from '../../lib/techGlossary';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { Tooltip } from './Tooltip';
 
 interface TermBadgeProps {
   termId: TechGlossaryId;
@@ -90,24 +91,30 @@ export const TermBadge: React.FC<TermBadgeProps> = ({
 
   return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setIsOpen((prev) => !prev);
-        }}
-        aria-expanded={isOpen}
-        aria-label={`${entry.term} — ${localized.title}`}
-        className={`inline-flex items-center gap-1 align-baseline font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+      <span
+        className={`inline-flex items-center gap-1 align-baseline font-medium whitespace-nowrap shrink-0 ${
           compact
-            ? 'text-[var(--theme-ink-strong)] underline decoration-dotted underline-offset-4 hover:text-[var(--theme-ink-primary)]'
-            : 'px-2 py-0.5 text-[12px] border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] rounded-[2px]'
+            ? 'text-[var(--theme-ink-strong)] underline decoration-dotted underline-offset-4'
+            : 'px-2 py-0.5 text-[12px] border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-ink-strong)] rounded-[2px]'
         }`}
       >
         {displayLabel && <span>{displayLabel}</span>}
-        <HelpCircle size={compact ? 13 : 12} className="text-[var(--theme-ink-secondary)] shrink-0" />
-      </button>
+        <Tooltip content={`${entry.term} — ${localized.title}`} position="top">
+          <button
+            ref={triggerRef}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsOpen((prev) => !prev);
+            }}
+            aria-expanded={isOpen}
+            aria-label={`${entry.term} — ${localized.title}`}
+            className="inline-flex items-center justify-center p-0.5 rounded-[2px] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+          >
+            <HelpCircle size={compact ? 13 : 12} className="shrink-0" />
+          </button>
+        </Tooltip>
+      </span>
 
       {isOpen &&
         typeof document !== 'undefined' &&
@@ -135,14 +142,16 @@ export const TermBadge: React.FC<TermBadgeProps> = ({
                   {localized.title}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-ink-strong)] cursor-pointer shrink-0"
-                aria-label={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })}
-              >
-                <X size={14} />
-              </button>
+              <Tooltip content={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })} position="left">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-ink-strong)] cursor-pointer shrink-0"
+                  aria-label={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })}
+                >
+                  <X size={14} />
+                </button>
+              </Tooltip>
             </div>
 
             {/* 3-tier non-developer explanation */}

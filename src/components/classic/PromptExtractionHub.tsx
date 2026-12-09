@@ -18,7 +18,10 @@ import {
   CheckCircle2,
   AlertTriangle,
   Settings,
+  Bot,
+  RefreshCw,
 } from 'lucide-react';
+import { Tooltip } from '../guide/Tooltip';
 import { DomainBusinessRule, FormInputEntity } from '../../types';
 import {
   compileMarkdownBundle,
@@ -343,62 +346,74 @@ export default function PromptExtractionHub({
           </div>
 
           <div className="shrink-0 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate('/export')}
-              className="flex items-center gap-2 px-4 py-3.5 rounded-none border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] hover:border-[var(--theme-hover-bg)] text-[var(--theme-ink-strong)] font-bold text-[16px] transition-colors cursor-pointer whitespace-nowrap"
+            <Tooltip
+              content={pick({
+                ko: '사양서 인쇄·내보내기',
+                en: 'Print / Export Spec',
+                ja: '仕様書印刷・出力',
+                id: 'Cetak / Ekspor',
+              })}
             >
-              <Printer size={16} />
-              <span>
-                {pick({
+              <button
+                type="button"
+                onClick={() => navigate('/export')}
+                aria-label={pick({
                   ko: '사양서 인쇄·내보내기',
                   en: 'Print / Export Spec',
                   ja: '仕様書印刷・出力',
                   id: 'Cetak / Ekspor',
                 })}
-              </span>
-            </button>
+                className="w-11 h-11 flex items-center justify-center rounded-none border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] hover:border-[var(--theme-hover-bg)] text-[var(--theme-ink-strong)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                <Printer size={17} />
+              </button>
+            </Tooltip>
 
-            <button
-              id="dispatch-button"
-              type="button"
-              onClick={handleDownloadZip}
-              disabled={isDownloading}
-              className="flex items-center gap-2.5 px-6 py-3.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] font-bold text-[17px] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
-            >
-              {downloadDone ? (
-                <>
-                  <Check size={17} />
-                  <span>
-                    {pick({
+            <Tooltip
+              content={
+                downloadDone
+                  ? pick({
                       ko: '다운로드 완료',
                       en: 'Downloaded',
                       ja: 'ダウンロード完了',
                       id: 'Selesai Diunduh',
-                    })}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <FolderArchive size={17} />
-                  <span>
-                    {isDownloading
-                      ? pick({
-                          ko: '압축 생성 중...',
-                          en: 'Creating ZIP...',
-                          ja: 'ZIP圧縮中...',
-                          id: 'Membuat ZIP...',
-                        })
-                      : pick({
-                          ko: '전체 번들 (.zip) 다운로드',
-                          en: 'Download Full Bundle (.zip)',
-                          ja: '完全バンドル (.zip) ダウンロード',
-                          id: 'Unduh Bundel Lengkap (.zip)',
-                        })}
-                  </span>
-                </>
-              )}
-            </button>
+                    })
+                  : isDownloading
+                  ? pick({
+                      ko: '압축 생성 중...',
+                      en: 'Creating ZIP...',
+                      ja: 'ZIP圧縮中...',
+                      id: 'Membuat ZIP...',
+                    })
+                  : pick({
+                      ko: '전체 번들 (.zip) 다운로드',
+                      en: 'Download Full Bundle (.zip)',
+                      ja: '完全バンドル (.zip) ダウンロード',
+                      id: 'Unduh Bundel Lengkap (.zip)',
+                    })
+              }
+            >
+              <button
+                id="dispatch-button"
+                type="button"
+                onClick={handleDownloadZip}
+                disabled={isDownloading}
+                aria-label={
+                  downloadDone
+                    ? pick({ ko: '다운로드 완료', en: 'Downloaded', ja: 'ダウンロード完了', id: 'Selesai Diunduh' })
+                    : pick({ ko: '전체 번들 (.zip) 다운로드', en: 'Download Full Bundle (.zip)', ja: '完全バンドル (.zip) ダウンロード', id: 'Unduh Bundel Lengkap (.zip)' })
+                }
+                className="w-11 h-11 flex items-center justify-center rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                {downloadDone ? (
+                  <Check size={18} />
+                ) : isDownloading ? (
+                  <RefreshCw size={18} className="animate-spin" />
+                ) : (
+                  <FolderArchive size={18} />
+                )}
+              </button>
+            </Tooltip>
           </div>
         </header>
 
@@ -524,15 +539,9 @@ export default function PromptExtractionHub({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleRunAiAudit}
-            disabled={isAuditingAi}
-            className="shrink-0 flex items-center gap-2 px-5 py-3 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] disabled:opacity-50 font-bold text-[15px] transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Sparkles size={15} />
-            <span>
-              {isAuditingAi
+          <Tooltip
+            content={
+              isAuditingAi
                 ? pick({
                     ko: 'AI 엣지 케이스 감사 중...',
                     en: 'Auditing Edge Cases...',
@@ -544,9 +553,24 @@ export default function PromptExtractionHub({
                     en: 'Run AI Edge-Case Audit',
                     ja: 'AIエッジケース監査を実行',
                     id: 'Jalankan Audit Kasus Tepi AI',
-                  })}
-            </span>
-          </button>
+                  })
+            }
+          >
+            <button
+              type="button"
+              onClick={handleRunAiAudit}
+              disabled={isAuditingAi}
+              aria-label={pick({
+                ko: 'AI 엣지 케이스 감사 실행',
+                en: 'Run AI Edge-Case Audit',
+                ja: 'AIエッジケース監査を実行',
+                id: 'Jalankan Audit Kasus Tepi AI',
+              })}
+              className="shrink-0 w-10 h-10 flex items-center justify-center rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] disabled:opacity-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+            >
+              <Sparkles size={16} className={isAuditingAi ? 'animate-pulse' : ''} />
+            </button>
+          </Tooltip>
         </div>
 
         {/* Deterministic 0ms Findings */}
@@ -607,14 +631,28 @@ export default function PromptExtractionHub({
                     </p>
                   </div>
                   {onSelectChapter && (
-                    <button
-                      type="button"
-                      onClick={() => jumpTo(issue.targetChapter, issue.targetSection)}
-                      className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 border border-[var(--theme-ink-strong)] bg-[var(--theme-stage)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-strong)] hover:text-[var(--theme-active-text)] text-[14px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                    <Tooltip
+                      content={pick({
+                        ko: `Ch.0${issue.targetChapter} 보완으로 이동`,
+                        en: `Fix in Ch.0${issue.targetChapter}`,
+                        ja: `Ch.0${issue.targetChapter} を修正`,
+                        id: `Perbaiki di Bab 0${issue.targetChapter}`,
+                      })}
                     >
-                      <span>Ch.0{issue.targetChapter} 보완</span>
-                      <ArrowRight size={13} />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => jumpTo(issue.targetChapter, issue.targetSection)}
+                        aria-label={pick({
+                          ko: `Ch.0${issue.targetChapter} 보완으로 이동`,
+                          en: `Fix in Ch.0${issue.targetChapter}`,
+                          ja: `Ch.0${issue.targetChapter} を修正`,
+                          id: `Perbaiki di Bab 0${issue.targetChapter}`,
+                        })}
+                        className="shrink-0 w-9 h-9 inline-flex items-center justify-center border border-[var(--theme-ink-strong)] bg-[var(--theme-stage)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-strong)] hover:text-[var(--theme-active-text)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                      >
+                        <ArrowRight size={14} />
+                      </button>
+                    </Tooltip>
                   )}
                 </div>
               ))}
@@ -629,14 +667,18 @@ export default function PromptExtractionHub({
               <AlertTriangle size={17} className="shrink-0 mt-0.5" />
               <span>{aiAuditError}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate('/settings?tab=engine')}
-              className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 border border-[var(--theme-danger)] bg-[var(--theme-canvas)] text-[var(--theme-danger)] hover:opacity-85 text-[14px] font-bold cursor-pointer whitespace-nowrap"
+            <Tooltip
+              content={pick({ ko: 'AI 엔진 설정', en: 'AI Engine Settings', ja: 'AI設定へ', id: 'Pengaturan AI' })}
             >
-              <Settings size={14} />
-              <span>{pick({ ko: 'AI 엔진 설정', en: 'AI Engine Settings', ja: 'AI設定へ', id: 'Pengaturan AI' })}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => navigate('/settings?tab=engine')}
+                aria-label={pick({ ko: 'AI 엔진 설정', en: 'AI Engine Settings', ja: 'AI設定へ', id: 'Pengaturan AI' })}
+                className="shrink-0 w-9 h-9 inline-flex items-center justify-center border border-[var(--theme-danger)] bg-[var(--theme-canvas)] text-[var(--theme-danger)] hover:opacity-85 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-danger)]"
+              >
+                <Settings size={15} />
+              </button>
+            </Tooltip>
           </div>
         )}
 
@@ -702,25 +744,33 @@ export default function PromptExtractionHub({
                       </div>
 
                       {onBusinessRulesChange && (
-                        <button
-                          type="button"
-                          disabled={isApplied || isCh4RulesLocked}
-                          onClick={() => handleApplyEdgeCaseRule(finding)}
-                          className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 text-[14px] font-bold border transition-colors whitespace-nowrap ${
+                        <Tooltip
+                          content={
                             isApplied
-                              ? 'border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-success)] cursor-default'
-                              : isCh4RulesLocked
-                              ? 'border-[var(--theme-border-hairline)] text-[var(--theme-ink-muted)] cursor-not-allowed'
-                              : 'border-[var(--theme-ink-strong)] bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] cursor-pointer'
-                          }`}
-                        >
-                          {isApplied ? <Check size={14} /> : <Plus size={14} />}
-                          <span>
-                            {isApplied
                               ? pick({ ko: 'Ch.4에 추가됨', en: 'Added to Ch.4', ja: 'Ch.4に追加済み', id: 'Ditambahkan' })
-                              : pick({ ko: 'Ch.4 규칙에 추가', en: 'Add to Ch.4 Rules', ja: 'Ch.4ルールに追加', id: 'Tambah ke Bab 4' })}
-                          </span>
-                        </button>
+                              : pick({ ko: 'Ch.4 규칙에 추가', en: 'Add to Ch.4 Rules', ja: 'Ch.4ルールに追加', id: 'Tambah ke Bab 4' })
+                          }
+                        >
+                          <button
+                            type="button"
+                            disabled={isApplied || isCh4RulesLocked}
+                            onClick={() => handleApplyEdgeCaseRule(finding)}
+                            aria-label={
+                              isApplied
+                                ? pick({ ko: 'Ch.4에 추가됨', en: 'Added to Ch.4', ja: 'Ch.4に追加済み', id: 'Ditambahkan' })
+                                : pick({ ko: 'Ch.4 규칙에 추가', en: 'Add to Ch.4 Rules', ja: 'Ch.4ルールに追加', id: 'Tambah ke Bab 4' })
+                            }
+                            className={`shrink-0 w-9 h-9 inline-flex items-center justify-center border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                              isApplied
+                                ? 'border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-success)] cursor-default'
+                                : isCh4RulesLocked
+                                ? 'border-[var(--theme-border-hairline)] text-[var(--theme-ink-muted)] cursor-not-allowed'
+                                : 'border-[var(--theme-ink-strong)] bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] cursor-pointer'
+                            }`}
+                          >
+                            {isApplied ? <Check size={15} /> : <Plus size={15} />}
+                          </button>
+                        </Tooltip>
                       )}
                     </div>
 
@@ -787,23 +837,22 @@ export default function PromptExtractionHub({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleCopyGoldenPrompt}
-              className="flex items-center gap-2 px-5 py-3 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] font-bold text-[16px] transition-colors cursor-pointer whitespace-nowrap"
+            <Tooltip
+              content={
+                copiedGoldenPrompt
+                  ? pick({ ko: '골든 프롬프트 복사됨', en: 'Golden Prompt Copied', ja: 'コピー完了', id: 'Golden Prompt Disalin' })
+                  : pick({ ko: '골든 프롬프트 복사', en: 'Copy Golden Prompt', ja: 'ゴールデンプロンプトをコピー', id: 'Salin Golden Prompt' })
+              }
             >
-              {copiedGoldenPrompt ? (
-                <>
-                  <Check size={16} />
-                  <span>{pick({ ko: '골든 프롬프트 복사됨', en: 'Golden Prompt Copied', ja: 'コピー完了', id: 'Golden Prompt Disalin' })}</span>
-                </>
-              ) : (
-                <>
-                  <Copy size={16} />
-                  <span>{pick({ ko: '골든 프롬프트 복사', en: 'Copy Golden Prompt', ja: 'ゴールデンプロンプトをコピー', id: 'Salin Golden Prompt' })}</span>
-                </>
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={handleCopyGoldenPrompt}
+                aria-label={pick({ ko: '골든 프롬프트 복사', en: 'Copy Golden Prompt', ja: 'ゴールデンプロンプトをコピー', id: 'Salin Golden Prompt' })}
+                className="w-10 h-10 flex items-center justify-center rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+              >
+                {copiedGoldenPrompt ? <Check size={16} /> : <Copy size={16} />}
+              </button>
+            </Tooltip>
           </div>
         </div>
 
@@ -854,14 +903,20 @@ export default function PromptExtractionHub({
                 })}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleDownloadZip}
-              className="w-full py-3 px-4 rounded-none bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-strong)] hover:text-[var(--theme-active-text)] font-bold text-[16px] flex items-center justify-center gap-2 transition-colors cursor-pointer border border-[var(--theme-ink-strong)]"
-            >
-              <Download size={16} />
-              <span>{pick({ ko: 'ZIP 다운로드', en: 'Download ZIP', ja: 'ZIP ダウンロード', id: 'Unduh ZIP' })}</span>
-            </button>
+            <div className="flex justify-end">
+              <Tooltip
+                content={pick({ ko: 'ZIP 다운로드', en: 'Download ZIP', ja: 'ZIP ダウンロード', id: 'Unduh ZIP' })}
+              >
+                <button
+                  type="button"
+                  onClick={handleDownloadZip}
+                  aria-label={pick({ ko: 'ZIP 다운로드', en: 'Download ZIP', ja: 'ZIP ダウンロード', id: 'Unduh ZIP' })}
+                  className="w-10 h-10 rounded-none bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-strong)] hover:text-[var(--theme-active-text)] flex items-center justify-center transition-colors cursor-pointer border border-[var(--theme-ink-strong)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                >
+                  <Download size={16} />
+                </button>
+              </Tooltip>
+            </div>
           </div>
 
           {/* STEP 2 */}
@@ -896,14 +951,20 @@ export default function PromptExtractionHub({
                 })}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleOpenPrototype}
-              className="w-full py-3 px-4 rounded-none bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-strong)] hover:text-[var(--theme-active-text)] font-bold text-[16px] flex items-center justify-center gap-2 transition-colors cursor-pointer border border-[var(--theme-ink-strong)]"
-            >
-              <ExternalLink size={16} />
-              <span>{pick({ ko: '프로토타입 열기', en: 'Open Prototype', ja: 'プロトタイプを開く', id: 'Buka Prototipe' })}</span>
-            </button>
+            <div className="flex justify-end">
+              <Tooltip
+                content={pick({ ko: '프로토타입 열기', en: 'Open Prototype', ja: 'プロトタイプを開く', id: 'Buka Prototipe' })}
+              >
+                <button
+                  type="button"
+                  onClick={handleOpenPrototype}
+                  aria-label={pick({ ko: '프로토타입 열기', en: 'Open Prototype', ja: 'プロトタイプを開く', id: 'Buka Prototipe' })}
+                  className="w-10 h-10 rounded-none bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] text-[var(--theme-ink-strong)] hover:text-[var(--theme-active-text)] flex items-center justify-center transition-colors cursor-pointer border border-[var(--theme-ink-strong)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                >
+                  <ExternalLink size={16} />
+                </button>
+              </Tooltip>
+            </div>
           </div>
 
           {/* STEP 3 */}
@@ -938,23 +999,24 @@ export default function PromptExtractionHub({
                 })}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleCopyGoldenPrompt}
-              className="w-full py-3 px-4 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] font-bold text-[16px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              {copiedGoldenPrompt ? (
-                <>
-                  <Check size={16} />
-                  <span>{pick({ ko: '복사 완료', en: 'Copied', ja: 'コピー完了', id: 'Tersalin' })}</span>
-                </>
-              ) : (
-                <>
-                  <Copy size={16} />
-                  <span>{pick({ ko: '골든 프롬프트 복사', en: 'Copy Golden Prompt', ja: 'ゴールデンプロンプトをコピー', id: 'Salin Golden Prompt' })}</span>
-                </>
-              )}
-            </button>
+            <div className="flex justify-end">
+              <Tooltip
+                content={
+                  copiedGoldenPrompt
+                    ? pick({ ko: '복사 완료', en: 'Copied', ja: 'コピー完了', id: 'Tersalin' })
+                    : pick({ ko: '골든 프롬프트 복사', en: 'Copy Golden Prompt', ja: 'ゴールデンプロンプトをコピー', id: 'Salin Golden Prompt' })
+                }
+              >
+                <button
+                  type="button"
+                  onClick={handleCopyGoldenPrompt}
+                  aria-label={pick({ ko: '골든 프롬프트 복사', en: 'Copy Golden Prompt', ja: 'ゴールデンプロンプトをコピー', id: 'Salin Golden Prompt' })}
+                  className="w-10 h-10 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                >
+                  {copiedGoldenPrompt ? <Check size={16} /> : <Copy size={16} />}
+                </button>
+              </Tooltip>
+            </div>
           </div>
         </div>
       </div>
@@ -968,18 +1030,22 @@ export default function PromptExtractionHub({
               {pick({ ko: '간편 킥오프 프롬프트', en: 'Quick Kickoff Prompt', ja: 'クイックキックオフプロンプト', id: 'Prompt Awal Cepat' })}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={handleCopyFirstPrompt}
-            className="flex items-center gap-2 px-4 py-2 rounded-none bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] border border-[var(--theme-ink-strong)] text-[15px] text-[var(--theme-ink-strong)] hover:text-[var(--theme-active-text)] font-bold cursor-pointer transition-colors"
-          >
-            {copiedFirstPrompt ? <Check size={15} /> : <Copy size={15} />}
-            <span>
-              {copiedFirstPrompt
+          <Tooltip
+            content={
+              copiedFirstPrompt
                 ? pick({ ko: '복사됨', en: 'Copied', ja: 'コピー済み', id: 'Tersalin' })
-                : pick({ ko: '복사', en: 'Copy', ja: 'コピー', id: 'Salin' })}
-            </span>
-          </button>
+                : pick({ ko: '복사', en: 'Copy', ja: 'コピー', id: 'Salin' })
+            }
+          >
+            <button
+              type="button"
+              onClick={handleCopyFirstPrompt}
+              aria-label={pick({ ko: '간편 킥오프 프롬프트 복사', en: 'Copy Quick Kickoff Prompt', ja: 'クイックキックオフをコピー', id: 'Salin Prompt Awal Cepat' })}
+              className="w-9 h-9 flex items-center justify-center rounded-none bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] border border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] hover:text-[var(--theme-active-text)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+            >
+              {copiedFirstPrompt ? <Check size={15} /> : <Copy size={15} />}
+            </button>
+          </Tooltip>
         </div>
         <pre
           className={`whitespace-pre-wrap font-mono text-[var(--theme-ink-primary)] bg-[var(--theme-canvas)] p-5 rounded-none border border-[var(--theme-border-hairline)] select-text ${
@@ -1015,17 +1081,26 @@ export default function PromptExtractionHub({
         </div>
 
         {/* Document Tabs Strip */}
-        <div className="flex flex-wrap gap-2 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] p-3 rounded-none">
+        <div role="tablist" className="flex flex-wrap gap-2 bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] p-3 rounded-none">
           {docsList.map((doc) => {
             const isActive = doc.id === activeDocId;
             const isPlaybook = doc.id === '00_EXECUTION_PLAYBOOK';
             const status = docImpactMap[doc.id] || 'idle';
+            const docNum = doc.docNumber === 0 ? '00' : doc.docNumber <= 11 ? String(doc.docNumber).padStart(2, '0') : '★';
             return (
-              <button
+              <div
                 key={doc.id}
-                type="button"
+                role="tab"
+                tabIndex={0}
+                aria-selected={isActive}
                 onClick={() => setActiveDocId(doc.id)}
-                className={`px-3.5 py-2 rounded-none text-[15px] font-bold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap border ${
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setActiveDocId(doc.id);
+                  }
+                }}
+                className={`px-3 py-2 rounded-none text-[14px] font-bold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap border outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
                   isActive
                     ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                     : isPlaybook
@@ -1033,16 +1108,27 @@ export default function PromptExtractionHub({
                     : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] border-[var(--theme-border-hairline)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
                 }`}
               >
-                <span className="font-mono">
-                  {doc.docNumber === 0 ? '00' : doc.docNumber <= 11 ? String(doc.docNumber).padStart(2, '0') : '★'}
-                </span>
+                <span className="font-mono">{docNum}</span>
                 <span>{doc.filename}</span>
                 {!isPlaybook && status !== 'idle' && (
-                  <span className="text-[13px] opacity-80">
+                  <span className="text-[12px] opacity-80">
                     ({status === 'locked' ? 'Locked' : 'Updated'})
                   </span>
                 )}
-              </button>
+                <Tooltip content={`${doc.relativePath} · ${doc.title}`}>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveDocId(doc.id);
+                    }}
+                    aria-label={`${doc.filename} (${doc.title})`}
+                    className="w-5 h-5 inline-flex items-center justify-center rounded-none cursor-pointer opacity-80 hover:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                  >
+                    {isActive ? <Check size={12} /> : <FileCode size={12} />}
+                  </button>
+                </Tooltip>
+              </div>
             );
           })}
         </div>
@@ -1069,40 +1155,38 @@ export default function PromptExtractionHub({
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleCopyVibePrompt}
-                className="flex items-center gap-2 px-4 py-2 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[15px] text-[var(--theme-btn-text)] font-bold transition-colors cursor-pointer whitespace-nowrap"
+              <Tooltip
+                content={
+                  copiedVibePrompt
+                    ? pick({ ko: '바이브 프롬프트 복사됨', en: 'Copied Vibe-Coding Prompt', ja: 'バイブプロンプトコピー済み', id: 'Prompt Vibe-Coding Disalin' })
+                    : pick({ ko: '바이브 프롬프트 복사', en: 'Copy Vibe-Coding Prompt', ja: 'バイブプロンプトをコピー', id: 'Salin Prompt Vibe-Coding' })
+                }
               >
-                {copiedVibePrompt ? (
-                  <>
-                    <Check size={15} />
-                    <span>{pick({ ko: '바이브 프롬프트 복사됨', en: 'Copied Vibe-Coding Prompt', ja: 'バイブプロンプトコピー済み', id: 'Prompt Vibe-Coding Disalin' })}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy size={15} />
-                    <span>{pick({ ko: '바이브 프롬프트 복사', en: 'Copy Vibe-Coding Prompt', ja: 'バイブプロンプトをコピー', id: 'Salin Prompt Vibe-Coding' })}</span>
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleCopyDoc(activeDoc)}
-                className="flex items-center gap-2 px-4 py-2 rounded-none bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] border border-[var(--theme-ink-strong)] text-[15px] text-[var(--theme-ink-strong)] hover:text-[var(--theme-active-text)] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                <button
+                  type="button"
+                  onClick={handleCopyVibePrompt}
+                  aria-label={pick({ ko: '바이브 프롬프트 복사', en: 'Copy Vibe-Coding Prompt', ja: 'バイブプロンプトをコピー', id: 'Salin Prompt Vibe-Coding' })}
+                  className="w-9 h-9 flex items-center justify-center rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                >
+                  {copiedVibePrompt ? <Check size={15} /> : <Bot size={15} />}
+                </button>
+              </Tooltip>
+              <Tooltip
+                content={
+                  copiedDocId === activeDoc.id
+                    ? pick({ ko: '복사됨', en: 'Copied', ja: 'コピー済み', id: 'Tersalin' })
+                    : pick({ ko: '문서 복사', en: 'Copy Spec', ja: '仕様書をコピー', id: 'Salin Dokumen' })
+                }
               >
-                {copiedDocId === activeDoc.id ? (
-                  <>
-                    <Check size={15} />
-                    <span>{pick({ ko: '복사됨', en: 'Copied', ja: 'コピー済み', id: 'Tersalin' })}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy size={15} />
-                    <span>{pick({ ko: '문서 복사', en: 'Copy Spec', ja: '仕様書をコピー', id: 'Salin Dokumen' })}</span>
-                  </>
-                )}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleCopyDoc(activeDoc)}
+                  aria-label={pick({ ko: '문서 복사', en: 'Copy Spec', ja: '仕様書をコピー', id: 'Salin Dokumen' })}
+                  className="w-9 h-9 flex items-center justify-center rounded-none bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] border border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] hover:text-[var(--theme-active-text)] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
+                >
+                  {copiedDocId === activeDoc.id ? <Check size={15} /> : <Copy size={15} />}
+                </button>
+              </Tooltip>
             </div>
           </div>
 

@@ -19,7 +19,7 @@ export interface WorkspaceViewProps {
   plan: SitePlan;
   setPlan: React.Dispatch<React.SetStateAction<SitePlan>>;
   formInputs: Record<string, FormInputEntity>;
-  saveStatus: 'idle' | 'saving' | 'saved';
+  saveStatus: 'idle' | 'saving' | 'saved' | 'guest';
   lastSavedTime: string | null;
   largeTextMode: boolean;
   toggleLargeTextMode: () => void;
@@ -56,6 +56,7 @@ export default function WorkspaceView({
   handleAttachmentsChange,
   handleNavigateSection,
   schedulePersistence,
+  currentUser,
   cachedPrototype,
   onSavePrototypeArtifact,
   onApplyAiBlueprint,
@@ -191,6 +192,7 @@ export default function WorkspaceView({
               updatedChapters={updatedChapters}
               onToggleChapterLock={handleToggleChapterLock}
               cachedPrototypeHtml={cachedPrototype?.html}
+              isGuestMode={Boolean(currentUser?.isAnonymous)}
               onOpenAiArchitect={() => setIsAiArchitectOpen(true)}
             />
           </div>

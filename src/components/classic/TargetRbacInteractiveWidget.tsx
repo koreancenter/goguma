@@ -1,9 +1,26 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Plus, Trash2, Shield, Users, Check, KeyRound, Lock } from 'lucide-react';
+import {
+  Plus,
+  Trash2,
+  Shield,
+  Users,
+  Check,
+  KeyRound,
+  Lock,
+  Eye,
+  PlusCircle,
+  Pencil,
+  CheckCircle2,
+  Circle,
+  ShoppingBag,
+  Building2,
+  MessageSquare,
+} from 'lucide-react';
 import { SitePlan, FormInputEntity } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
 import { TermBadge } from '../guide/TermBadge';
+import { Tooltip } from '../guide/Tooltip';
 
 interface TargetRbacInteractiveWidgetProps {
   plan: SitePlan;
@@ -522,12 +539,12 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
     syncRbacToPlan(roles, resources, nextFlags);
   };
 
-  const actionMeta: Array<{ key: PermAction; short: string; label: string }> = [
-    { key: 'read', short: 'R', label: pick({ ko: '조회', en: 'Read', ja: '閲覧', id: 'Baca' }) },
-    { key: 'create', short: 'C', label: pick({ ko: '등록', en: 'Create', ja: '作成', id: 'Buat' }) },
-    { key: 'update', short: 'U', label: pick({ ko: '수정', en: 'Edit', ja: '更新', id: 'Ubah' }) },
-    { key: 'delete', short: 'D', label: pick({ ko: '삭제', en: 'Delete', ja: '削除', id: 'Hapus' }) },
-    { key: 'approve', short: 'A', label: pick({ ko: '승인', en: 'Approve', ja: '承認', id: 'Setujui' }) },
+  const actionMeta: Array<{ key: PermAction; short: string; label: string; icon: React.ReactNode }> = [
+    { key: 'read', short: 'R', label: pick({ ko: '조회', en: 'Read', ja: '閲覧', id: 'Baca' }), icon: <Eye size={12} /> },
+    { key: 'create', short: 'C', label: pick({ ko: '등록', en: 'Create', ja: '作成', id: 'Buat' }), icon: <PlusCircle size={12} /> },
+    { key: 'update', short: 'U', label: pick({ ko: '수정', en: 'Edit', ja: '更新', id: 'Ubah' }), icon: <Pencil size={12} /> },
+    { key: 'delete', short: 'D', label: pick({ ko: '삭제', en: 'Delete', ja: '削除', id: 'Hapus' }), icon: <Trash2 size={12} /> },
+    { key: 'approve', short: 'A', label: pick({ ko: '승인', en: 'Approve', ja: '承認', id: 'Setujui' }), icon: <CheckCircle2 size={12} /> },
   ];
 
   return (
@@ -590,17 +607,57 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
           </span>
         </div>
         <div className="flex flex-wrap gap-2">
-          {domainPresets.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              disabled={isLocked}
-              onClick={() => handleApplyPreset(preset.id)}
-              className="px-3.5 py-2 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)] text-xs font-bold text-[var(--theme-ink-strong)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
-            >
-              {preset.label}
-            </button>
-          ))}
+          {domainPresets.map((preset) => {
+            const presetIcon =
+              preset.id === 'b2c-service' ? (
+                <ShoppingBag size={13} />
+              ) : preset.id === 'b2b-saas' ? (
+                <Building2 size={13} />
+              ) : (
+                <MessageSquare size={13} />
+              );
+            const presetApplyTip = pick({
+              ko: `${preset.label} 프리셋 적용`,
+              en: `Load ${preset.label} preset`,
+              ja: `${preset.label} プリセット読込`,
+              id: `Muat ${preset.label}`,
+            });
+            return (
+              <div
+                key={preset.id}
+                role="button"
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && handleApplyPreset(preset.id)}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleApplyPreset(preset.id);
+                  }
+                }}
+                className={`inline-flex items-center gap-2 pl-3.5 pr-1.5 py-1.5 rounded-none border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)] text-xs font-bold text-[var(--theme-ink-strong)] transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] whitespace-nowrap ${
+                  isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                }`}
+              >
+                {presetIcon}
+                <span>{preset.label}</span>
+                <Tooltip content={presetApplyTip} position="top">
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleApplyPreset(preset.id);
+                    }}
+                    aria-label={presetApplyTip}
+                    className="w-6 h-6 inline-flex items-center justify-center border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] rounded-none cursor-pointer disabled:opacity-50"
+                  >
+                    <Plus size={12} />
+                  </button>
+                </Tooltip>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -631,15 +688,20 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
             >
               <span className="text-sm font-bold text-[var(--theme-ink-strong)]">{role.name}</span>
               {roles.length > 1 && (
-                <button
-                  type="button"
-                  disabled={isLocked}
-                  onClick={() => handleRemoveRole(role.id)}
-                  className="text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  aria-label={`Remove ${role.name}`}
+                <Tooltip
+                  content={pick({ ko: `${role.name} 역할 삭제`, en: `Remove ${role.name}`, ja: `${role.name} 削除`, id: `Hapus ${role.name}` })}
+                  position="top"
                 >
-                  <Trash2 size={13} />
-                </button>
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    onClick={() => handleRemoveRole(role.id)}
+                    className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed rounded-none"
+                    aria-label={pick({ ko: `${role.name} 역할 삭제`, en: `Remove ${role.name}`, ja: `${role.name} 削除`, id: `Hapus ${role.name}` })}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </Tooltip>
               )}
             </div>
           ))}
@@ -659,15 +721,17 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
               placeholder={pick({ ko: '새 역할명 (예: 배송기사)', en: 'New role (e.g. Courier)', ja: '新しい役割', id: 'Peran baru' })}
               className="px-3 py-2 text-xs bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none rounded-none w-44 disabled:opacity-60 disabled:cursor-not-allowed"
             />
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={handleAddRole}
-              className="px-3 py-2 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap rounded-none"
-            >
-              <Plus size={13} />
-              <span>{pick({ ko: '역할 추가', en: 'Add Role', ja: '追加', id: 'Tambah' })}</span>
-            </button>
+            <Tooltip content={pick({ ko: '새 역할 추가', en: 'Add Role', ja: '役割を追加', id: 'Tambah Peran' })} position="top">
+              <button
+                type="button"
+                disabled={isLocked}
+                onClick={handleAddRole}
+                aria-label={pick({ ko: '새 역할 추가', en: 'Add Role', ja: '役割を追加', id: 'Tambah Peran' })}
+                className="w-8 h-8 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] inline-flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 rounded-none"
+              >
+                <Plus size={14} />
+              </button>
+            </Tooltip>
           </div>
         </div>
       </div>
@@ -725,22 +789,24 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
                         <div className="flex flex-wrap items-center justify-center gap-1">
                           {actionMeta.map((act) => {
                             const active = Boolean(rolePerms[act.key]);
+                            const permTip = `${role.name} · ${res.name} · ${act.short}(${act.label}) ${active ? 'ON' : 'OFF'}`;
                             return (
-                              <button
-                                key={act.key}
-                                type="button"
-                                disabled={isLocked}
-                                aria-pressed={active}
-                                title={`${role.name} · ${res.name} · ${act.label}`}
-                                onClick={() => handleTogglePerm(res.id, role.id, act.key)}
-                                className={`min-w-[34px] h-7 px-1.5 text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed rounded-none ${
-                                  active
-                                    ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                                    : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
-                                }`}
-                              >
-                                {act.label}
-                              </button>
+                              <Tooltip key={act.key} content={permTip} position="top">
+                                <button
+                                  type="button"
+                                  disabled={isLocked}
+                                  aria-pressed={active}
+                                  aria-label={permTip}
+                                  onClick={() => handleTogglePerm(res.id, role.id, act.key)}
+                                  className={`w-7 h-7 inline-flex items-center justify-center border transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed rounded-none ${
+                                    active
+                                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                                      : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] hover:text-[var(--theme-ink-strong)]'
+                                  }`}
+                                >
+                                  {act.icon}
+                                </button>
+                              </Tooltip>
                             );
                           })}
                         </div>
@@ -749,15 +815,20 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
                   })}
                   <td className="px-2 py-2.5 text-center border-l border-[var(--theme-border-hairline)]">
                     {resources.length > 1 && (
-                      <button
-                        type="button"
-                        disabled={isLocked}
-                        onClick={() => handleRemoveResource(res.id)}
-                        className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        aria-label={`Delete ${res.name}`}
+                      <Tooltip
+                        content={pick({ ko: `${res.name} 항목 삭제`, en: `Delete ${res.name}`, ja: `${res.name} 削除`, id: `Hapus ${res.name}` })}
+                        position="left"
                       >
-                        <Trash2 size={13} />
-                      </button>
+                        <button
+                          type="button"
+                          disabled={isLocked}
+                          onClick={() => handleRemoveResource(res.id)}
+                          className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed rounded-none"
+                          aria-label={pick({ ko: `${res.name} 항목 삭제`, en: `Delete ${res.name}`, ja: `${res.name} 削除`, id: `Hapus ${res.name}` })}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </Tooltip>
                     )}
                   </td>
                 </tr>
@@ -781,15 +852,17 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
             placeholder={pick({ ko: '권한을 나눌 기능/데이터 추가 (예: 쿠폰 발급, 통계 리포트)', en: 'Add resource row (e.g. Analytics, Coupons)', ja: '権限制御する機能を追加', id: 'Tambah fitur baru' })}
             className="flex-1 min-w-[240px] px-3.5 py-2 text-xs bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] focus:border-[var(--theme-ink-strong)] outline-none rounded-none disabled:opacity-60 disabled:cursor-not-allowed"
           />
-          <button
-            type="button"
-            disabled={isLocked}
-            onClick={handleAddResource}
-            className="px-3.5 py-2 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap rounded-none"
-          >
-            <Plus size={13} />
-            <span>{pick({ ko: '항목 추가', en: 'Add Row', ja: '項目追加', id: 'Tambah Baris' })}</span>
-          </button>
+          <Tooltip content={pick({ ko: '권한 항목 행 추가', en: 'Add Row', ja: '項目追加', id: 'Tambah Baris' })} position="top">
+            <button
+              type="button"
+              disabled={isLocked}
+              onClick={handleAddResource}
+              aria-label={pick({ ko: '권한 항목 행 추가', en: 'Add Row', ja: '項目追加', id: 'Tambah Baris' })}
+              className="w-8 h-8 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] inline-flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 rounded-none"
+            >
+              <Plus size={14} />
+            </button>
+          </Tooltip>
         </div>
       </div>
 
@@ -829,30 +902,52 @@ export const TargetRbacInteractiveWidget: React.FC<TargetRbacInteractiveWidgetPr
             ]
           ).map((item) => {
             const active = authFlags[item.key];
+            const flagTip = active
+              ? pick({ ko: `${item.label} 해제`, en: `Disable: ${item.label}`, ja: `無効化: ${item.label}`, id: `Nonaktifkan: ${item.label}` })
+              : pick({ ko: `${item.label} 활성화`, en: `Enable: ${item.label}`, ja: `有効化: ${item.label}`, id: `Aktifkan: ${item.label}` });
             return (
-              <button
+              <div
                 key={item.key}
-                type="button"
-                disabled={isLocked}
-                aria-pressed={active}
-                onClick={() => handleToggleAuthFlag(item.key)}
-                className={`p-3.5 rounded-none border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                role="checkbox"
+                aria-checked={active}
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && handleToggleAuthFlag(item.key)}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleToggleAuthFlag(item.key);
+                  }
+                }}
+                className={`p-3.5 rounded-none border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                } ${
                   active
                     ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)]'
                     : 'border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-ink-secondary)]'
                 }`}
               >
                 <span>{item.label}</span>
-                <span
-                  className={`w-5 h-5 flex items-center justify-center border shrink-0 ${
-                    active
-                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                      : 'bg-[var(--theme-canvas)] border-[var(--theme-border-hairline)]'
-                  }`}
-                >
-                  {active && <Check size={12} />}
-                </span>
-              </button>
+                <Tooltip content={flagTip} position="top">
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    aria-pressed={active}
+                    aria-label={flagTip}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleAuthFlag(item.key);
+                    }}
+                    className={`w-6 h-6 flex items-center justify-center border shrink-0 rounded-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${
+                      active
+                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                        : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                    }`}
+                  >
+                    {active ? <Check size={12} /> : <Circle size={10} />}
+                  </button>
+                </Tooltip>
+              </div>
             );
           })}
         </div>

@@ -1,11 +1,12 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   Plus, Trash2, Lock,
-  Layers, RefreshCw, ArrowRightCircle
+  Layers, RefreshCw, ArrowRightCircle, Check, Circle
 } from 'lucide-react';
 import { SitePlan, FormInputEntity } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
+import { Tooltip } from '../guide/Tooltip';
 
 interface FeatureMappingInteractiveWidgetProps {
   plan: SitePlan;
@@ -474,15 +475,17 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={isLocked}
-          onClick={handleAddFeature}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] text-[16px] font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed self-start shrink-0 whitespace-nowrap"
-        >
-          <Plus size={16} />
-          <span>{pick({ ko: '기능 추가', en: 'Add Feature', ja: '機能を追加', id: 'Tambah Fitur' })}</span>
-        </button>
+        <Tooltip content={pick({ ko: '기능 추가', en: 'Add Feature', ja: '機能を追加', id: 'Tambah Fitur' })} position="left">
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={handleAddFeature}
+            aria-label={pick({ ko: '기능 추가', en: 'Add Feature', ja: '機能を追加', id: 'Tambah Fitur' })}
+            className="inline-flex items-center justify-center w-10 h-10 rounded-none bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed self-start shrink-0"
+          >
+            <Plus size={18} />
+          </button>
+        </Tooltip>
       </div>
 
       {isLocked && (
@@ -563,16 +566,17 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
                   <option value="P2 부가">{pick({ ko: 'P2 부가', en: 'P2 Nice', ja: 'P2 任意', id: 'P2 Tambahan' })}</option>
                 </select>
 
-                <button
-                  type="button"
-                  disabled={isLocked}
-                  onClick={() => handleDeleteFeature(f.id)}
-                  className="inline-flex items-center justify-center h-11 w-11 text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:text-[var(--theme-hover-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] rounded-none transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-                  title={pick({ ko: '기능 삭제', en: 'Delete feature', ja: '機能を削除', id: 'Hapus fitur' })}
-                  aria-label={pick({ ko: '기능 삭제', en: 'Delete feature', ja: '機能を削除', id: 'Hapus fitur' })}
-                >
-                  <Trash2 size={16} />
-                </button>
+                <Tooltip content={pick({ ko: '기능 삭제', en: 'Delete feature', ja: '機能を削除', id: 'Hapus fitur' })} position="left">
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    onClick={() => handleDeleteFeature(f.id)}
+                    className="inline-flex items-center justify-center h-11 w-11 text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:text-[var(--theme-hover-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)] rounded-none transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                    aria-label={pick({ ko: '기능 삭제', en: 'Delete feature', ja: '機能を削除', id: 'Hapus fitur' })}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </Tooltip>
               </div>
 
               {/* Bottom Row: Detailed Description & Target Screen Mapping */}
@@ -632,21 +636,56 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
           </h3>
 
           <div className="flex flex-wrap items-center gap-2">
-            {statusTemplates.map((tpl, idx) => (
-              <button
-                key={idx}
-                type="button"
-                disabled={isLocked}
-                onClick={() => handleSelectStatusTemplate(idx)}
-                className={`px-4 py-2 rounded-none text-[15px] font-bold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed border ${
-                  selectedStatusTpl === idx
-                    ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                    : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] hover:border-[var(--theme-hover-bg)]'
-                }`}
-              >
-                {tpl.name}
-              </button>
-            ))}
+            {statusTemplates.map((tpl, idx) => {
+              const isSelected = selectedStatusTpl === idx;
+              const tplTip = isSelected
+                ? pick({ ko: `${tpl.name} 적용됨`, en: `${tpl.name} active`, ja: `${tpl.name} 適用中`, id: `${tpl.name} aktif` })
+                : pick({ ko: `${tpl.name} 적용`, en: `Apply ${tpl.name}`, ja: `${tpl.name} を適用`, id: `Terapkan ${tpl.name}` });
+              return (
+                <div
+                  key={idx}
+                  role="radio"
+                  aria-checked={isSelected}
+                  aria-disabled={isLocked}
+                  tabIndex={isLocked ? -1 : 0}
+                  onClick={() => !isLocked && handleSelectStatusTemplate(idx)}
+                  onKeyDown={(e) => {
+                    if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      handleSelectStatusTemplate(idx);
+                    }
+                  }}
+                  className={`inline-flex items-center gap-2 pl-3.5 pr-1.5 py-1.5 rounded-none text-[14px] font-bold transition-colors border outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                    isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                  } ${
+                    isSelected
+                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                      : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                  }`}
+                >
+                  <span>{tpl.name}</span>
+                  <Tooltip content={tplTip} position="top">
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSelectStatusTemplate(idx);
+                      }}
+                      aria-label={tplTip}
+                      aria-pressed={isSelected}
+                      className={`w-6 h-6 inline-flex items-center justify-center border rounded-none cursor-pointer disabled:opacity-50 ${
+                        isSelected
+                          ? 'border-current/40 bg-transparent text-current'
+                          : 'border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] hover:text-[var(--theme-ink-strong)]'
+                      }`}
+                    >
+                      {isSelected ? <Check size={12} /> : <Circle size={10} />}
+                    </button>
+                  </Tooltip>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -673,28 +712,51 @@ export const FeatureMappingInteractiveWidget: React.FC<FeatureMappingInteractive
           <div className="flex flex-wrap items-center gap-3">
             {customStatuses.map((st, i) => {
               const isSelected = activeSimulationStatus === i;
+              const simTip = pick({
+                ko: `${st} 상태로 전이 시뮬레이션`,
+                en: `Simulate transition to ${st}`,
+                ja: `${st} へ状態遷移シミュレーション`,
+                id: `Simulasikan transisi ke ${st}`,
+              });
 
               return (
                 <div key={i} className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSimulationStatus(i);
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setActiveSimulationStatus(i)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setActiveSimulationStatus(i);
+                      }
                     }}
-                    className={`px-4 py-2.5 rounded-none text-[16px] font-bold transition-colors cursor-pointer flex items-center gap-2 border ${
+                    className={`pl-3.5 pr-1.5 py-2 rounded-none text-[15px] font-bold transition-colors cursor-pointer flex items-center gap-2 border outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
                       isSelected
                         ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                         : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] border-[var(--theme-border-hairline)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
                     }`}
-                    title={pick({
-                      ko: '클릭하여 상태 전이 확인',
-                      en: 'Click to inspect state transition',
-                      ja: 'クリックして状態遷移を確認',
-                      id: 'Klik untuk melihat transisi status',
-                    })}
                   >
                     <span>{st}</span>
-                  </button>
+                    <Tooltip content={simTip} position="top">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveSimulationStatus(i);
+                        }}
+                        aria-label={simTip}
+                        aria-pressed={isSelected}
+                        className={`w-6 h-6 inline-flex items-center justify-center border rounded-none cursor-pointer ${
+                          isSelected
+                            ? 'border-current/40 text-current'
+                            : 'border-[var(--theme-border-hairline)] text-[var(--theme-ink-muted)] hover:text-[var(--theme-ink-strong)]'
+                        }`}
+                      >
+                        {isSelected ? <Check size={12} /> : <ArrowRightCircle size={12} />}
+                      </button>
+                    </Tooltip>
+                  </div>
                   {i < customStatuses.length - 1 && (
                     <span className="text-[16px] text-[var(--theme-ink-muted)] font-bold select-none">➔</span>
                   )}

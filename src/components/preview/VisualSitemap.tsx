@@ -3,7 +3,7 @@ import { SitePlan, FormInputEntity } from '../../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { FileText, ChevronRight, ChevronDown, Network, GitGraph, ListTree } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { IconButton } from '../guide/Tooltip';
+import { Tooltip, IconButton } from '../guide/Tooltip';
 import { useSitePlan } from '../../contexts/SitePlanContext';
 import { getIconForLabel } from '../../lib/utils';
 import { resolveLandingWireframeConfig, hasCustomScreenDesign } from '../../lib/screenWireframeSerializer';
@@ -152,33 +152,49 @@ export default function VisualSitemap({
         </div>
 
         {/* Display Mode Toggle */}
-        <div className="flex items-center gap-0.5 bg-[var(--theme-canvas)] p-0.5 rounded-[2px] border border-[var(--theme-border-hairline)] text-xs shrink-0">
-          <button
-            type="button"
-            onClick={() => setDisplayMode('d3')}
-            className={`px-2.5 py-1 rounded-[2px] text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
-              displayMode === 'd3'
-                ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-            }`}
-            title={pick({ ko: 'D3.js 인터랙티브 기획 연결 트리 보기', en: 'View interactive D3.js spec tree', ja: 'D3.js インタラクティブ企画連携ツリーを表示', id: 'Lihat pohon spek interaktif D3.js' })}
+        <div className="flex items-center gap-0.5 bg-[var(--theme-canvas)] p-0.5 rounded-[2px] border border-[var(--theme-border-hairline)] shrink-0">
+          <Tooltip
+            content={pick({
+              ko: '관계 트리 (D3.js 인터랙티브 기획 연결 트리 보기)',
+              en: 'Tree Map (View interactive D3.js spec tree)',
+              ja: '関係ツリー (D3.js インタラクティブ企画連携ツリー)',
+              id: 'Pohon Relasi (Lihat pohon spek interaktif D3.js)',
+            })}
           >
-            <GitGraph size={12} />
-            <span>{pick({ ko: '관계 트리', en: 'Tree Map', ja: '関係ツリー', id: 'Pohon Relasi' })}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setDisplayMode('list')}
-            className={`px-2.5 py-1 rounded-[2px] text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
-              displayMode === 'list'
-                ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] font-semibold'
-                : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-            }`}
-            title={pick({ ko: '목록형 사이트맵 계층 보기', en: 'View hierarchical list sitemap', ja: 'リスト形式サイトマップ階層を表示', id: 'Lihat daftar hierarki peta situs' })}
+            <button
+              type="button"
+              onClick={() => setDisplayMode('d3')}
+              aria-label={pick({ ko: '관계 트리', en: 'Tree Map', ja: '関係ツリー', id: 'Pohon Relasi' })}
+              className={`w-7 h-7 rounded-[2px] flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                displayMode === 'd3'
+                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                  : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+              }`}
+            >
+              <GitGraph size={14} />
+            </button>
+          </Tooltip>
+          <Tooltip
+            content={pick({
+              ko: '계층 목록 (목록형 사이트맵 계층 보기)',
+              en: 'Hierarchy (View hierarchical list sitemap)',
+              ja: '階層リスト (リスト形式サイトマップ階層)',
+              id: 'Hierarki (Lihat daftar hierarki peta situs)',
+            })}
           >
-            <ListTree size={12} />
-            <span>{pick({ ko: '계층 목록', en: 'Hierarchy', ja: '階層リスト', id: 'Hierarki' })}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setDisplayMode('list')}
+              aria-label={pick({ ko: '계층 목록', en: 'Hierarchy', ja: '階層リスト', id: 'Hierarki' })}
+              className={`w-7 h-7 rounded-[2px] flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                displayMode === 'list'
+                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                  : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+              }`}
+            >
+              <ListTree size={14} />
+            </button>
+          </Tooltip>
         </div>
       </div>
 

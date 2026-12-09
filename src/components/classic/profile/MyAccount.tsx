@@ -282,10 +282,10 @@ export default function MyAccount() {
                 <div className="p-4 bg-[var(--theme-stage)] border border-[var(--theme-ink-strong)] flex flex-wrap items-center justify-between gap-4">
                   <span className="text-[16px] font-semibold text-[var(--theme-ink-primary)]">
                     {pick({
-                      ko: '현재 익명 게스트 세션입니다. 정식 로컬 디렉터 프로필로 등록하면 브라우저에 영구 저장됩니다.',
-                      en: 'You are currently in an anonymous guest session. Register a permanent local director profile to save it in your browser.',
-                      ja: '現在は匿名ゲストセッションです。正式なローカルディレクタープロフィールを登録するとブラウザに永続保存されます。',
-                      id: 'Anda sedang dalam sesi tamu anonim. Daftarkan profil direktur lokal permanen untuk menyimpannya di browser.',
+                      ko: '현재 익명 게스트 모드입니다. 게스트 세션 중 작성·수정한 내용은 브라우저에 저장되지 않으며, 정식 로컬 디렉터 프로필로 등록하면 현재 작업 내역이 브라우저에 영구 보존됩니다.',
+                      en: 'You are in anonymous Guest Mode. Edits made as a guest are NOT saved in your browser; register a permanent local director profile to save your current workspace.',
+                      ja: '現在は匿名ゲストモードです。ゲスト中の編集内容はブラウザに保存されません。正式なローカルディレクタープロフィールを登録すると現在の作業内容がブラウザに永続保存されます。',
+                      id: 'Anda sedang dalam Mode Tamu anonim. Perubahan sebagai tamu TIDAK disimpan di browser; daftarkan profil direktur lokal permanen untuk menyimpan pekerjaan Anda saat ini.',
                     })}
                   </span>
                   <button

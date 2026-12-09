@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Check, Cpu, Database, Lock, Plug, ShieldAlert } from 'lucide-react';
+import { Check, Cpu, Database, Lock, Plug, ShieldAlert, Circle } from 'lucide-react';
 import { SitePlan, FormInputEntity } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { stripHtmlToPlainText } from '../../lib/documentAttachmentParser';
 import { TermBadge } from '../guide/TermBadge';
+import { Tooltip } from '../guide/Tooltip';
 
 interface ArchitectureDecisionWidgetProps {
   plan: SitePlan;
@@ -368,25 +369,55 @@ export const ArchitectureDecisionWidget: React.FC<ArchitectureDecisionWidgetProp
             ]
           ).map((opt) => {
             const active = decision.syncMode === opt.id;
+            const optTip = active
+              ? pick({ ko: `${opt.title} 선택됨`, en: `${opt.title} selected` })
+              : pick({ ko: `${opt.title} 선택`, en: `Select ${opt.title}` });
             return (
-              <button
+              <div
                 key={opt.id}
-                type="button"
-                disabled={isLocked}
-                aria-pressed={active}
-                onClick={() => updateDecision((p) => ({ ...p, syncMode: opt.id }))}
-                className={`p-4 rounded-none border text-left space-y-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                role="radio"
+                aria-checked={active}
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && updateDecision((p) => ({ ...p, syncMode: opt.id }))}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    updateDecision((p) => ({ ...p, syncMode: opt.id }));
+                  }
+                }}
+                className={`p-4 rounded-none border text-left space-y-1.5 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                } ${
                   active
                     ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)]'
                     : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-start justify-between gap-2">
                   <span className="text-xs font-extrabold text-[var(--theme-ink-strong)]">{opt.title}</span>
-                  {active && <Check size={14} className="text-[var(--theme-ink-strong)] shrink-0" />}
+                  <Tooltip content={optTip} position="top">
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      aria-label={optTip}
+                      aria-pressed={active}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateDecision((p) => ({ ...p, syncMode: opt.id }));
+                      }}
+                      className={`w-6 h-6 rounded-none flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
+                        active
+                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border border-[var(--theme-ink-strong)]'
+                          : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                      }`}
+                    >
+                      {active ? <Check size={12} /> : <Circle size={10} />}
+                    </button>
+                  </Tooltip>
                 </div>
                 <p className="text-[11.5px] text-[var(--theme-ink-secondary)] leading-relaxed">{opt.desc}</p>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -427,25 +458,55 @@ export const ArchitectureDecisionWidget: React.FC<ArchitectureDecisionWidgetProp
             ]
           ).map((opt) => {
             const active = decision.budgetScale === opt.id;
+            const optTip = active
+              ? pick({ ko: `${opt.title} 선택됨`, en: `${opt.title} selected` })
+              : pick({ ko: `${opt.title} 선택`, en: `Select ${opt.title}` });
             return (
-              <button
+              <div
                 key={opt.id}
-                type="button"
-                disabled={isLocked}
-                aria-pressed={active}
-                onClick={() => updateDecision((p) => ({ ...p, budgetScale: opt.id }))}
-                className={`p-4 rounded-none border text-left space-y-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                role="radio"
+                aria-checked={active}
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && updateDecision((p) => ({ ...p, budgetScale: opt.id }))}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    updateDecision((p) => ({ ...p, budgetScale: opt.id }));
+                  }
+                }}
+                className={`p-4 rounded-none border text-left space-y-1.5 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                } ${
                   active
                     ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)]'
                     : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-start justify-between gap-2">
                   <span className="text-xs font-extrabold text-[var(--theme-ink-strong)]">{opt.title}</span>
-                  {active && <Check size={14} className="text-[var(--theme-ink-strong)] shrink-0" />}
+                  <Tooltip content={optTip} position="top">
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      aria-label={optTip}
+                      aria-pressed={active}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateDecision((p) => ({ ...p, budgetScale: opt.id }));
+                      }}
+                      className={`w-6 h-6 rounded-none flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
+                        active
+                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border border-[var(--theme-ink-strong)]'
+                          : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                      }`}
+                    >
+                      {active ? <Check size={12} /> : <Circle size={10} />}
+                    </button>
+                  </Tooltip>
                 </div>
                 <p className="text-[11.5px] text-[var(--theme-ink-secondary)] leading-relaxed">{opt.desc}</p>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -489,30 +550,52 @@ export const ArchitectureDecisionWidget: React.FC<ArchitectureDecisionWidgetProp
             ]
           ).map((item) => {
             const active = decision.sensitivities.includes(item.id);
+            const itemTip = active
+              ? pick({ ko: `${item.label} 해제`, en: `Disable: ${item.label}` })
+              : pick({ ko: `${item.label} 선택`, en: `Enable: ${item.label}` });
             return (
-              <button
+              <div
                 key={item.id}
-                type="button"
-                disabled={isLocked}
-                aria-pressed={active}
-                onClick={() => toggleSensitivity(item.id)}
-                className={`p-3.5 rounded-none border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                role="checkbox"
+                aria-checked={active}
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && toggleSensitivity(item.id)}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    toggleSensitivity(item.id);
+                  }
+                }}
+                className={`p-3.5 rounded-none border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                } ${
                   active
                     ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)]'
                     : 'border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-ink-secondary)]'
                 }`}
               >
                 <span>{item.label}</span>
-                <span
-                  className={`w-5 h-5 flex items-center justify-center border shrink-0 ${
-                    active
-                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                      : 'bg-[var(--theme-canvas)] border-[var(--theme-border-hairline)]'
-                  }`}
-                >
-                  {active && <Check size={12} />}
-                </span>
-              </button>
+                <Tooltip content={itemTip} position="top">
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    aria-label={itemTip}
+                    aria-pressed={active}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleSensitivity(item.id);
+                    }}
+                    className={`w-6 h-6 flex items-center justify-center border shrink-0 rounded-none cursor-pointer disabled:opacity-50 ${
+                      active
+                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                        : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                    }`}
+                  >
+                    {active ? <Check size={12} /> : <Circle size={10} />}
+                  </button>
+                </Tooltip>
+              </div>
             );
           })}
         </div>
@@ -563,30 +646,52 @@ export const ArchitectureDecisionWidget: React.FC<ArchitectureDecisionWidgetProp
             ]
           ).map((item) => {
             const active = decision.integrations.includes(item.id);
+            const itemTip = active
+              ? pick({ ko: `${item.label} 해제`, en: `Remove: ${item.label}` })
+              : pick({ ko: `${item.label} 추가`, en: `Add: ${item.label}` });
             return (
-              <button
+              <div
                 key={item.id}
-                type="button"
-                disabled={isLocked}
-                aria-pressed={active}
-                onClick={() => toggleIntegration(item.id)}
-                className={`p-3 rounded-none border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                role="checkbox"
+                aria-checked={active}
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && toggleIntegration(item.id)}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    toggleIntegration(item.id);
+                  }
+                }}
+                className={`p-3 rounded-none border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                } ${
                   active
                     ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-[var(--theme-ink-strong)]'
                     : 'border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] text-[var(--theme-ink-secondary)]'
                 }`}
               >
                 <span>{item.label}</span>
-                <span
-                  className={`w-4 h-4 flex items-center justify-center border shrink-0 ${
-                    active
-                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                      : 'bg-[var(--theme-canvas)] border-[var(--theme-border-hairline)]'
-                  }`}
-                >
-                  {active && <Check size={11} />}
-                </span>
-              </button>
+                <Tooltip content={itemTip} position="top">
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    aria-label={itemTip}
+                    aria-pressed={active}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleIntegration(item.id);
+                    }}
+                    className={`w-5 h-5 flex items-center justify-center border shrink-0 rounded-none cursor-pointer disabled:opacity-50 ${
+                      active
+                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                        : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                    }`}
+                  >
+                    {active ? <Check size={11} /> : <Circle size={9} />}
+                  </button>
+                </Tooltip>
+              </div>
             );
           })}
         </div>

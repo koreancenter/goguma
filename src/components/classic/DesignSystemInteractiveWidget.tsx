@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
-import { Check, Type, Sliders, Lock } from 'lucide-react';
+import { Check, Type, Sliders, Lock, Circle, Copy } from 'lucide-react';
 import { SitePlan } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { Tooltip } from '../guide/Tooltip';
 
 export interface ThemePreset {
   id: string;
@@ -292,13 +293,26 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
               tag: preset.tag,
               description: preset.description,
             };
+            const presetTip = isSelected
+              ? pick({ ko: `${loc.name} 적용됨`, en: `${loc.name} active`, ja: `${loc.name} 適用中`, id: `${loc.name} aktif` })
+              : pick({ ko: `${loc.name} 적용`, en: `Apply ${loc.name}`, ja: `${loc.name} を適用`, id: `Terapkan ${loc.name}` });
             return (
-              <button
+              <div
                 key={preset.id}
-                type="button"
-                disabled={isLocked}
-                onClick={() => handleSelectPreset(preset)}
-                className={`p-6 rounded-none text-left transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex flex-col justify-between space-y-4 border ${
+                role="radio"
+                aria-checked={isSelected}
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && handleSelectPreset(preset)}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleSelectPreset(preset);
+                  }
+                }}
+                className={`p-6 rounded-none text-left transition-colors flex flex-col justify-between space-y-4 border outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                } ${
                   isSelected
                     ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)]'
                     : 'bg-[var(--theme-stage)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -320,13 +334,25 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
                     </p>
                   </div>
                   <div className="shrink-0 pt-0.5">
-                    {isSelected ? (
-                      <span className="w-6 h-6 rounded-none bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] flex items-center justify-center font-bold">
-                        <Check size={14} strokeWidth={3} />
-                      </span>
-                    ) : (
-                      <span className="w-6 h-6 rounded-none border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] block" />
-                    )}
+                    <Tooltip content={presetTip} position="left">
+                      <button
+                        type="button"
+                        disabled={isLocked}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectPreset(preset);
+                        }}
+                        aria-label={presetTip}
+                        aria-pressed={isSelected}
+                        className={`w-7 h-7 rounded-none flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                          isSelected
+                            ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border border-[var(--theme-ink-strong)]'
+                            : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border border-[var(--theme-border-strong)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
+                        }`}
+                      >
+                        {isSelected ? <Check size={14} strokeWidth={3} /> : <Circle size={12} />}
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
 
@@ -356,7 +382,7 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
                     {preset.primaryColor}
                   </span>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -387,30 +413,54 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
             <span>{pick({ ko: '타이포그래피 위계', en: 'Typography Hierarchy', ja: 'タイポグラフィ階層', id: 'Hierarki Tipografi' })}</span>
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={() => handleFontWeightChange('bold')}
-              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-bold border ${
-                headingWeight === 'bold'
-                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                  : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
-              }`}
-            >
-              Bold (700)
-            </button>
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={() => handleFontWeightChange('semibold')}
-              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-bold border ${
-                headingWeight === 'semibold'
-                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                  : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
-              }`}
-            >
-              SemiBold (600)
-            </button>
+            {(
+              [
+                { id: 'bold' as const, label: 'Bold (700)' },
+                { id: 'semibold' as const, label: 'SemiBold (600)' },
+              ]
+            ).map((opt) => {
+              const active = headingWeight === opt.id;
+              return (
+                <div
+                  key={opt.id}
+                  role="radio"
+                  aria-checked={active}
+                  aria-disabled={isLocked}
+                  tabIndex={isLocked ? -1 : 0}
+                  onClick={() => !isLocked && handleFontWeightChange(opt.id)}
+                  onKeyDown={(e) => {
+                    if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      handleFontWeightChange(opt.id);
+                    }
+                  }}
+                  className={`py-2.5 px-3 rounded-none text-[14px] flex items-center justify-between gap-2 transition-colors font-bold border outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                    isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                  } ${
+                    active
+                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                      : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                  }`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  <Tooltip content={opt.label} position="top">
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleFontWeightChange(opt.id);
+                      }}
+                      aria-label={opt.label}
+                      aria-pressed={active}
+                      className="w-5 h-5 inline-flex items-center justify-center border border-current/35 rounded-none cursor-pointer shrink-0 disabled:opacity-50"
+                    >
+                      {active ? <Check size={11} /> : <Circle size={9} />}
+                    </button>
+                  </Tooltip>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -421,30 +471,54 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
             <span>{pick({ ko: '필기 입력창 스타일', en: 'Input Field Style', ja: '入力フィールドスタイル', id: 'Gaya Kolom Input' })}</span>
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={() => handleInputStyleChange('underline')}
-              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-bold border ${
-                inputStyle === 'underline'
-                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                  : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
-              }`}
-            >
-              {pick({ ko: '하단 밑줄형', en: 'Underline', ja: '下線スタイル', id: 'Garis Bawah' })}
-            </button>
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={() => handleInputStyleChange('box')}
-              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-bold border ${
-                inputStyle === 'box'
-                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                  : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
-              }`}
-            >
-              {pick({ ko: '미니멀 박스', en: 'Minimal Box', ja: 'ミニマルボックス', id: 'Kotak Minimalis' })}
-            </button>
+            {(
+              [
+                { id: 'underline' as const, label: pick({ ko: '하단 밑줄형', en: 'Underline', ja: '下線スタイル', id: 'Garis Bawah' }) },
+                { id: 'box' as const, label: pick({ ko: '미니멀 박스', en: 'Minimal Box', ja: 'ミニマルボックス', id: 'Kotak Minimalis' }) },
+              ]
+            ).map((opt) => {
+              const active = inputStyle === opt.id;
+              return (
+                <div
+                  key={opt.id}
+                  role="radio"
+                  aria-checked={active}
+                  aria-disabled={isLocked}
+                  tabIndex={isLocked ? -1 : 0}
+                  onClick={() => !isLocked && handleInputStyleChange(opt.id)}
+                  onKeyDown={(e) => {
+                    if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      handleInputStyleChange(opt.id);
+                    }
+                  }}
+                  className={`py-2.5 px-3 rounded-none text-[14px] flex items-center justify-between gap-2 transition-colors font-bold border outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                    isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                  } ${
+                    active
+                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                      : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                  }`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  <Tooltip content={opt.label} position="top">
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleInputStyleChange(opt.id);
+                      }}
+                      aria-label={opt.label}
+                      aria-pressed={active}
+                      className="w-5 h-5 inline-flex items-center justify-center border border-current/35 rounded-none cursor-pointer shrink-0 disabled:opacity-50"
+                    >
+                      {active ? <Check size={11} /> : <Circle size={9} />}
+                    </button>
+                  </Tooltip>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -454,30 +528,54 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
             {pick({ ko: '화면 분할 구조', en: 'Layout Architecture', ja: '画面分割レイアウト', id: 'Struktur Tata Letak' })}
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={() => handleLayoutChange('standard')}
-              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-bold border ${
-                currentLayout === 'standard'
-                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                  : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
-              }`}
-            >
-              {pick({ ko: '2-Track 비대칭', en: '2-Track Split', ja: '2カラム非対称', id: 'Split 2-Jalur' })}
-            </button>
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={() => handleLayoutChange('dashboard')}
-              className={`py-3 px-3 rounded-none text-[15px] text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed font-bold border ${
-                currentLayout === 'dashboard'
-                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                  : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
-              }`}
-            >
-              {pick({ ko: '와이드 뷰', en: 'Wide View', ja: 'ワイドビュー', id: 'Tampilan Lebar' })}
-            </button>
+            {(
+              [
+                { id: 'standard' as const, label: pick({ ko: '2-Track 비대칭', en: '2-Track Split', ja: '2カラム非対称', id: 'Split 2-Jalur' }) },
+                { id: 'dashboard' as const, label: pick({ ko: '와이드 뷰', en: 'Wide View', ja: 'ワイドビュー', id: 'Tampilan Lebar' }) },
+              ]
+            ).map((opt) => {
+              const active = currentLayout === opt.id;
+              return (
+                <div
+                  key={opt.id}
+                  role="radio"
+                  aria-checked={active}
+                  aria-disabled={isLocked}
+                  tabIndex={isLocked ? -1 : 0}
+                  onClick={() => !isLocked && handleLayoutChange(opt.id)}
+                  onKeyDown={(e) => {
+                    if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      handleLayoutChange(opt.id);
+                    }
+                  }}
+                  className={`py-2.5 px-3 rounded-none text-[14px] flex items-center justify-between gap-2 transition-colors font-bold border outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                    isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                  } ${
+                    active
+                      ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                      : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                  }`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  <Tooltip content={opt.label} position="top">
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleLayoutChange(opt.id);
+                      }}
+                      aria-label={opt.label}
+                      aria-pressed={active}
+                      className="w-5 h-5 inline-flex items-center justify-center border border-current/35 rounded-none cursor-pointer shrink-0 disabled:opacity-50"
+                    >
+                      {active ? <Check size={11} /> : <Circle size={9} />}
+                    </button>
+                  </Tooltip>
+                </div>
+              );
+            })}
           </div>
         </div>
         </div>
@@ -571,16 +669,15 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
               )}
             </div>
 
-            <button
-              type="button"
-              className="px-5 py-3 rounded-none font-bold text-[15px] shadow-none shrink-0 cursor-default"
+            <div
+              className="px-5 py-3 rounded-none font-bold text-[15px] shadow-none shrink-0 select-none"
               style={{ 
                 backgroundColor: activePreset.primaryColor, 
                 color: '#FFFFFF'
               }}
             >
               {pick({ ko: '신규 등록', en: 'New Record', ja: '新規登録', id: 'Tambah Baru' })}
-            </button>
+            </div>
           </div>
 
           {/* Color Tokens Hex Chips */}
@@ -588,53 +685,56 @@ export const DesignSystemInteractiveWidget: React.FC<DesignSystemInteractiveWidg
             className="flex flex-wrap items-center gap-2.5 pt-4 border-t text-[15px] font-mono"
             style={{ borderColor: isLightPreview ? '#E4E2DC' : 'rgba(255,255,255,0.08)' }}
           >
-            <button
-              type="button"
-              onClick={() => handleCopyHex(activePreset.paperBg)}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-none border cursor-pointer transition-colors"
-              style={{
-                backgroundColor: isLightPreview ? '#FFFFFF' : '#13181F',
-                borderColor: isLightPreview ? '#E4E2DC' : 'rgba(255,255,255,0.12)',
-                color: activePreset.textColor,
-              }}
-              title={pick({ ko: '배경색 복사', en: 'Copy background hex', ja: '背景色をコピー', id: 'Salin warna latar' })}
-            >
-              <span className="w-3.5 h-3.5 border border-black/15" style={{ backgroundColor: activePreset.paperBg }} />
-              <span>{pick({ ko: '배경', en: 'BG', ja: '背景', id: 'Latar' })}: {activePreset.paperBg}</span>
-              {copiedHex === activePreset.paperBg && <Check size={14} style={{ color: activePreset.accentColor }} />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleCopyHex(activePreset.primaryColor)}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-none border cursor-pointer transition-colors"
-              style={{
-                backgroundColor: isLightPreview ? '#FFFFFF' : '#13181F',
-                borderColor: isLightPreview ? '#E4E2DC' : 'rgba(255,255,255,0.12)',
-                color: activePreset.textColor,
-              }}
-              title={pick({ ko: '주조색 복사', en: 'Copy primary hex', ja: 'メイン色をコピー', id: 'Salin warna utama' })}
-            >
-              <span className="w-3.5 h-3.5 border border-black/15" style={{ backgroundColor: activePreset.primaryColor }} />
-              <span>{pick({ ko: '주조색', en: 'Primary', ja: 'メイン色', id: 'Utama' })}: {activePreset.primaryColor}</span>
-              {copiedHex === activePreset.primaryColor && <Check size={14} style={{ color: activePreset.accentColor }} />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleCopyHex(activePreset.accentColor)}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-none border cursor-pointer transition-colors"
-              style={{
-                backgroundColor: isLightPreview ? '#FFFFFF' : '#13181F',
-                borderColor: isLightPreview ? '#E4E2DC' : 'rgba(255,255,255,0.12)',
-                color: activePreset.textColor,
-              }}
-              title={pick({ ko: '악센트색 복사', en: 'Copy accent hex', ja: 'アクセント色をコピー', id: 'Salin warna aksen' })}
-            >
-              <span className="w-3.5 h-3.5 border border-black/15" style={{ backgroundColor: activePreset.accentColor }} />
-              <span>{pick({ ko: '악센트', en: 'Accent', ja: 'アクセント', id: 'Aksen' })}: {activePreset.accentColor}</span>
-              {copiedHex === activePreset.accentColor && <Check size={14} style={{ color: activePreset.accentColor }} />}
-            </button>
+            {(
+              [
+                {
+                  label: pick({ ko: '배경', en: 'BG', ja: '背景', id: 'Latar' }),
+                  hex: activePreset.paperBg,
+                  tip: pick({ ko: '배경색 복사', en: 'Copy background hex', ja: '背景色をコピー', id: 'Salin warna latar' }),
+                },
+                {
+                  label: pick({ ko: '주조색', en: 'Primary', ja: 'メイン色', id: 'Utama' }),
+                  hex: activePreset.primaryColor,
+                  tip: pick({ ko: '주조색 복사', en: 'Copy primary hex', ja: 'メイン色をコピー', id: 'Salin warna utama' }),
+                },
+                {
+                  label: pick({ ko: '악센트', en: 'Accent', ja: 'アクセント', id: 'Aksen' }),
+                  hex: activePreset.accentColor,
+                  tip: pick({ ko: '악센트색 복사', en: 'Copy accent hex', ja: 'アクセント色をコピー', id: 'Salin warna aksen' }),
+                },
+              ]
+            ).map((token) => (
+              <div
+                key={token.label}
+                onClick={() => handleCopyHex(token.hex)}
+                className="flex items-center gap-2 pl-3.5 pr-2 py-1.5 rounded-none border cursor-pointer transition-colors"
+                style={{
+                  backgroundColor: isLightPreview ? '#FFFFFF' : '#13181F',
+                  borderColor: isLightPreview ? '#E4E2DC' : 'rgba(255,255,255,0.12)',
+                  color: activePreset.textColor,
+                }}
+              >
+                <span className="w-3.5 h-3.5 border border-black/15 shrink-0" style={{ backgroundColor: token.hex }} />
+                <span>{token.label}: {token.hex}</span>
+                <Tooltip content={token.tip} position="top">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleCopyHex(token.hex);
+                    }}
+                    aria-label={token.tip}
+                    className="w-6 h-6 inline-flex items-center justify-center border border-current/25 hover:border-current/60 rounded-none cursor-pointer shrink-0"
+                  >
+                    {copiedHex === token.hex ? (
+                      <Check size={12} style={{ color: activePreset.accentColor }} />
+                    ) : (
+                      <Copy size={12} />
+                    )}
+                  </button>
+                </Tooltip>
+              </div>
+            ))}
           </div>
         </div>
       </div>

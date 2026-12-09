@@ -22,7 +22,16 @@ import {
   ShoppingCart,
   Lock,
   Sparkles,
+  Check,
+  Circle,
+  Square,
+  Columns2,
+  Columns3,
+  Grid2x2,
+  AlignCenter,
+  AlignLeft,
 } from 'lucide-react';
+import { Tooltip } from '../guide/Tooltip';
 import {
   FormInputEntity,
   LandingSectionSpec,
@@ -350,31 +359,43 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
         </div>
 
         {/* Viewport Designer Switcher */}
-        <div className="flex items-center border border-[var(--theme-ink-strong)] bg-[var(--theme-stage)] p-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => setViewMode('web')}
-            className={`px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-              viewMode === 'web'
-                ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-            }`}
+        <div className="flex items-center border border-[var(--theme-ink-strong)] bg-[var(--theme-stage)] p-1 gap-1 shrink-0">
+          <Tooltip
+            content={pick({ ko: '웹 랜딩 설계', en: 'Web Landing', ja: 'Webランディング', id: 'Landing Web' })}
+            position="bottom"
           >
-            <Monitor size={14} />
-            <span>{pick({ ko: '웹 랜딩 설계', en: 'Web Landing', ja: 'Webランディング', id: 'Landing Web' })}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('mobile')}
-            className={`px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-              viewMode === 'mobile'
-                ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-            }`}
+            <button
+              type="button"
+              onClick={() => setViewMode('web')}
+              aria-label={pick({ ko: '웹 랜딩 설계', en: 'Web Landing', ja: 'Webランディング', id: 'Landing Web' })}
+              aria-pressed={viewMode === 'web'}
+              className={`w-9 h-9 inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors rounded-none ${
+                viewMode === 'web'
+                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                  : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+              }`}
+            >
+              <Monitor size={15} />
+            </button>
+          </Tooltip>
+          <Tooltip
+            content={pick({ ko: '모바일 웰컴 설계', en: 'Mobile Welcome', ja: 'モバイルホーム', id: 'Welcome Seluler' })}
+            position="bottom"
           >
-            <Smartphone size={14} />
-            <span>{pick({ ko: '모바일 웰컴 설계', en: 'Mobile Welcome', ja: 'モバイルホーム', id: 'Welcome Seluler' })}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('mobile')}
+              aria-label={pick({ ko: '모바일 웰컴 설계', en: 'Mobile Welcome', ja: 'モバイルホーム', id: 'Welcome Seluler' })}
+              aria-pressed={viewMode === 'mobile'}
+              className={`w-9 h-9 inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors rounded-none ${
+                viewMode === 'mobile'
+                  ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                  : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+              }`}
+            >
+              <Smartphone size={15} />
+            </button>
+          </Tooltip>
         </div>
       </div>
 
@@ -403,21 +424,46 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {SCREEN_LAYOUT_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => applyPreset(preset)}
-                className="p-3.5 text-left border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)] transition-colors cursor-pointer space-y-1"
-              >
-                <div className="text-xs font-extrabold text-[var(--theme-ink-strong)] whitespace-nowrap truncate">
-                  {preset.label}
+            {SCREEN_LAYOUT_PRESETS.map((preset) => {
+              const applyTip = pick({ ko: `${preset.label} 템플릿 적용`, en: `Apply ${preset.label}` });
+              return (
+                <div
+                  key={preset.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => applyPreset(preset)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      applyPreset(preset);
+                    }
+                  }}
+                  className="p-3.5 text-left border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-ink-strong)] hover:bg-[var(--theme-canvas)] transition-colors cursor-pointer space-y-1.5 outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] flex flex-col justify-between"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-xs font-extrabold text-[var(--theme-ink-strong)] truncate">
+                      {preset.label}
+                    </div>
+                    <Tooltip content={applyTip} position="top">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          applyPreset(preset);
+                        }}
+                        aria-label={applyTip}
+                        className="w-6 h-6 inline-flex items-center justify-center border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] hover:border-[var(--theme-ink-strong)] rounded-none cursor-pointer shrink-0"
+                      >
+                        <Sparkles size={11} />
+                      </button>
+                    </Tooltip>
+                  </div>
+                  <p className="text-[11px] text-[var(--theme-ink-secondary)] leading-snug line-clamp-2">
+                    {preset.description}
+                  </p>
                 </div>
-                <p className="text-[11px] text-[var(--theme-ink-secondary)] leading-snug line-clamp-2">
-                  {preset.description}
-                </p>
-              </button>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -437,24 +483,27 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
                   <div className="flex items-center gap-1 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] p-0.5">
                     {(
                       [
-                        { id: 'split', label: '2단 분할' },
-                        { id: 'centered', label: '중앙 집중' },
-                        { id: 'editorial', label: '좌측 에디토리얼' },
+                        { id: 'split', label: pick({ ko: '2단 분할', en: 'Split Hero' }), icon: <Columns2 size={13} /> },
+                        { id: 'centered', label: pick({ ko: '중앙 집중', en: 'Centered Hero' }), icon: <AlignCenter size={13} /> },
+                        { id: 'editorial', label: pick({ ko: '좌측 에디토리얼', en: 'Editorial Left' }), icon: <AlignLeft size={13} /> },
                       ] as const
                     ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        disabled={isLocked}
-                        onClick={() => commitDesign({ ...landing, heroStyle: opt.id }, mobile)}
-                        className={`px-2.5 py-1 text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                          landing.heroStyle === opt.id
-                            ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                            : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
+                      <Tooltip key={opt.id} content={opt.label} position="top">
+                        <button
+                          type="button"
+                          disabled={isLocked}
+                          onClick={() => commitDesign({ ...landing, heroStyle: opt.id }, mobile)}
+                          aria-label={opt.label}
+                          aria-pressed={landing.heroStyle === opt.id}
+                          className={`w-7 h-7 inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors rounded-none disabled:opacity-50 ${
+                            landing.heroStyle === opt.id
+                              ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                              : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                          }`}
+                        >
+                          {opt.icon}
+                        </button>
+                      </Tooltip>
                     ))}
                   </div>
                 </div>
@@ -511,14 +560,16 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
                     })}
                   </h3>
                   {!isLocked && (
-                    <button
-                      type="button"
-                      onClick={handleAddSection}
-                      className="px-3.5 py-2 border border-[var(--theme-ink-strong)] bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                    >
-                      <Plus size={13} />
-                      <span>{pick({ ko: '섹션 추가', en: 'Add Section' })}</span>
-                    </button>
+                    <Tooltip content={pick({ ko: '섹션 추가', en: 'Add Section' })} position="left">
+                      <button
+                        type="button"
+                        onClick={handleAddSection}
+                        aria-label={pick({ ko: '섹션 추가', en: 'Add Section' })}
+                        className="w-8 h-8 border border-[var(--theme-ink-strong)] bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors rounded-none"
+                      >
+                        <Plus size={15} />
+                      </button>
+                    </Tooltip>
                   )}
                 </div>
 
@@ -577,60 +628,76 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
                               </select>
 
                               <div className="flex items-center border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)]">
-                                {([1, 2, 3, 4] as const).map((col) => (
-                                  <button
-                                    key={col}
-                                    type="button"
-                                    disabled={isLocked}
-                                    onClick={() => handleUpdateSection(sec.id, { columns: col })}
-                                    className={`px-2 py-1 text-[11px] font-mono font-bold cursor-pointer ${
-                                      sec.columns === col
-                                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                                        : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                                    }`}
-                                  >
-                                    {col}단
-                                  </button>
+                                {(
+                                  [
+                                    { col: 1 as const, icon: <Square size={12} /> },
+                                    { col: 2 as const, icon: <Columns2 size={12} /> },
+                                    { col: 3 as const, icon: <Columns3 size={12} /> },
+                                    { col: 4 as const, icon: <Grid2x2 size={12} /> },
+                                  ]
+                                ).map(({ col, icon }) => (
+                                  <Tooltip key={col} content={pick({ ko: `${col}단 컬럼 그리드`, en: `${col} Columns` })} position="top">
+                                    <button
+                                      type="button"
+                                      disabled={isLocked}
+                                      onClick={() => handleUpdateSection(sec.id, { columns: col })}
+                                      aria-label={pick({ ko: `${col}단 컬럼 그리드`, en: `${col} Columns` })}
+                                      aria-pressed={sec.columns === col}
+                                      className={`w-7 h-7 inline-flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 ${
+                                        sec.columns === col
+                                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                                          : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                                      }`}
+                                    >
+                                      {icon}
+                                    </button>
+                                  </Tooltip>
                                 ))}
                               </div>
 
                               {!isLocked && (
                                 <>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleMoveSection(sec.id, -1);
-                                    }}
-                                    disabled={idx === 0}
-                                    className="p-1.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] disabled:opacity-30 cursor-pointer"
-                                    title="위로 이동"
-                                  >
-                                    <ArrowUp size={12} />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleMoveSection(sec.id, 1);
-                                    }}
-                                    disabled={idx === landing.sections.length - 1}
-                                    className="p-1.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] disabled:opacity-30 cursor-pointer"
-                                    title="아래로 이동"
-                                  >
-                                    <ArrowDown size={12} />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleDeleteSection(sec.id);
-                                    }}
-                                    className="p-1.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer"
-                                    title="섹션 삭제"
-                                  >
-                                    <Trash2 size={12} />
-                                  </button>
+                                  <Tooltip content={pick({ ko: '위로 이동', en: 'Move up' })} position="top">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleMoveSection(sec.id, -1);
+                                      }}
+                                      disabled={idx === 0}
+                                      aria-label={pick({ ko: '위로 이동', en: 'Move up' })}
+                                      className="p-1.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] disabled:opacity-30 cursor-pointer"
+                                    >
+                                      <ArrowUp size={12} />
+                                    </button>
+                                  </Tooltip>
+                                  <Tooltip content={pick({ ko: '아래로 이동', en: 'Move down' })} position="top">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleMoveSection(sec.id, 1);
+                                      }}
+                                      disabled={idx === landing.sections.length - 1}
+                                      aria-label={pick({ ko: '아래로 이동', en: 'Move down' })}
+                                      className="p-1.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] disabled:opacity-30 cursor-pointer"
+                                    >
+                                      <ArrowDown size={12} />
+                                    </button>
+                                  </Tooltip>
+                                  <Tooltip content={pick({ ko: '섹션 삭제', en: 'Delete section' })} position="top">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDeleteSection(sec.id);
+                                      }}
+                                      aria-label={pick({ ko: '섹션 삭제', en: 'Delete section' })}
+                                      className="p-1.5 border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer"
+                                    >
+                                      <Trash2 size={12} />
+                                    </button>
+                                  </Tooltip>
                                 </>
                               )}
                             </div>
@@ -734,29 +801,53 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                   {(
                     [
-                      { key: 'showMenuDrawer', label: '메뉴 서랍' },
-                      { key: 'showNotifications', label: '알림 아이콘' },
-                      { key: 'showUserProfile', label: '프로필 버튼' },
-                      { key: 'bottomNav', label: '하단 탭바' },
+                      { key: 'showMenuDrawer', label: pick({ ko: '메뉴 서랍', en: 'Menu Drawer' }) },
+                      { key: 'showNotifications', label: pick({ ko: '알림 아이콘', en: 'Notifications' }) },
+                      { key: 'showUserProfile', label: pick({ ko: '프로필 버튼', en: 'User Profile' }) },
+                      { key: 'bottomNav', label: pick({ ko: '하단 탭바', en: 'Bottom Tabs' }) },
                     ] as const
                   ).map((item) => {
                     const active = Boolean(mobile[item.key]);
+                    const chromeTip = `${item.label}: ${active ? 'ON' : 'OFF'}`;
                     return (
-                      <button
+                      <div
                         key={item.key}
-                        type="button"
-                        disabled={isLocked}
-                        onClick={() =>
-                          commitDesign(landing, { ...mobile, [item.key]: !active })
-                        }
-                        className={`px-3 py-2 text-xs font-bold border text-center cursor-pointer transition-colors ${
+                        role="switch"
+                        aria-checked={active}
+                        aria-disabled={isLocked}
+                        tabIndex={isLocked ? -1 : 0}
+                        onClick={() => !isLocked && commitDesign(landing, { ...mobile, [item.key]: !active })}
+                        onKeyDown={(e) => {
+                          if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault();
+                            commitDesign(landing, { ...mobile, [item.key]: !active });
+                          }
+                        }}
+                        className={`pl-3 pr-1.5 py-1.5 text-xs font-bold border flex items-center justify-between gap-1.5 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                          isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                        } ${
                           active
                             ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
                             : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] border-[var(--theme-border-hairline)]'
                         }`}
                       >
-                        {item.label} {active ? 'ON' : 'OFF'}
-                      </button>
+                        <span className="truncate">{item.label}</span>
+                        <Tooltip content={chromeTip} position="top">
+                          <button
+                            type="button"
+                            disabled={isLocked}
+                            aria-label={chromeTip}
+                            aria-pressed={active}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              commitDesign(landing, { ...mobile, [item.key]: !active });
+                            }}
+                            className="w-5 h-5 inline-flex items-center justify-center border border-current/35 rounded-none cursor-pointer shrink-0 disabled:opacity-50"
+                          >
+                            {active ? <Check size={11} /> : <Circle size={9} />}
+                          </button>
+                        </Tooltip>
+                      </div>
                     );
                   })}
                 </div>
@@ -770,20 +861,29 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
                   </h3>
                   <div className="flex items-center gap-3">
                     <div className="flex items-center border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)]">
-                      {([1, 2, 3] as const).map((col) => (
-                        <button
-                          key={col}
-                          type="button"
-                          disabled={isLocked}
-                          onClick={() => commitDesign(landing, { ...mobile, columns: col })}
-                          className={`px-2.5 py-1 text-[11px] font-mono font-bold cursor-pointer ${
-                            mobile.columns === col
-                              ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                              : 'text-[var(--theme-ink-secondary)]'
-                          }`}
-                        >
-                          {col}열
-                        </button>
+                      {(
+                        [
+                          { col: 1 as const, icon: <Square size={12} /> },
+                          { col: 2 as const, icon: <Columns2 size={12} /> },
+                          { col: 3 as const, icon: <Columns3 size={12} /> },
+                        ]
+                      ).map(({ col, icon }) => (
+                        <Tooltip key={col} content={pick({ ko: `${col}열 위젯 그리드`, en: `${col}-Column Grid` })} position="top">
+                          <button
+                            type="button"
+                            disabled={isLocked}
+                            onClick={() => commitDesign(landing, { ...mobile, columns: col })}
+                            aria-label={pick({ ko: `${col}열 위젯 그리드`, en: `${col}-Column Grid` })}
+                            aria-pressed={mobile.columns === col}
+                            className={`w-7 h-7 inline-flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 ${
+                              mobile.columns === col
+                                ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
+                                : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
+                            }`}
+                          >
+                            {icon}
+                          </button>
+                        </Tooltip>
                       ))}
                     </div>
                     <div className="flex items-center gap-1.5 text-xs">
@@ -847,14 +947,16 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
                       })}
                     </h3>
                     {!isLocked && mobile.bottomTabItems.length < 5 && (
-                      <button
-                        type="button"
-                        onClick={handleAddTab}
-                        className="px-2.5 py-1 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Plus size={12} />
-                        <span>탭 추가</span>
-                      </button>
+                      <Tooltip content={pick({ ko: '하단 탭 추가', en: 'Add Bottom Tab' })} position="left">
+                        <button
+                          type="button"
+                          onClick={handleAddTab}
+                          aria-label={pick({ ko: '하단 탭 추가', en: 'Add Bottom Tab' })}
+                          className="w-7 h-7 border border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] inline-flex items-center justify-center cursor-pointer rounded-none transition-colors"
+                        >
+                          <Plus size={13} />
+                        </button>
+                      </Tooltip>
                     )}
                   </div>
 
@@ -887,14 +989,16 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
                           ))}
                         </select>
                         {!isLocked && mobile.bottomTabItems.length > 2 && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTab(idx)}
-                            className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer"
-                            title="탭 삭제"
-                          >
-                            <Trash2 size={12} />
-                          </button>
+                          <Tooltip content={pick({ ko: '탭 삭제', en: 'Remove tab' })} position="top">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveTab(idx)}
+                              aria-label={pick({ ko: '탭 삭제', en: 'Remove tab' })}
+                              className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-danger)] cursor-pointer"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </Tooltip>
                         )}
                       </div>
                     ))}
@@ -1015,11 +1119,18 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
                   landing.sections.map((sec) => {
                     const isFocused = selectedSectionId === sec.id;
                     return (
-                      <button
+                      <div
                         key={sec.id}
-                        type="button"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => setSelectedSectionId(sec.id)}
-                        className="w-full text-left p-3 border transition-all cursor-pointer space-y-2"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedSectionId(sec.id);
+                          }
+                        }}
+                        className="w-full text-left p-3 border transition-all cursor-pointer space-y-2 outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
                         style={{
                           backgroundColor: themeTokens.surfaceBg,
                           borderColor: isFocused ? themeTokens.primary : themeTokens.border,
@@ -1064,7 +1175,7 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
                             </div>
                           ))}
                         </div>
-                      </button>
+                      </div>
                     );
                   })
                 )}
@@ -1169,20 +1280,20 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
                       {mobile.bottomTabItems.map((tab, idx) => {
                         const isActive = activeMobileTabIdx === idx;
                         return (
-                          <button
-                            key={`mob_tab_prev_${idx}`}
-                            type="button"
-                            onClick={() => setActiveMobileTabIdx(idx)}
-                            className="flex flex-col items-center justify-center gap-0.5 h-full cursor-pointer"
-                            style={{
-                              color: isActive ? themeTokens.primary : themeTokens.inkMuted,
-                            }}
-                          >
-                            {renderTabIcon(tab.icon, 14)}
-                            <span className="text-[10px] font-bold truncate max-w-[56px]">
-                              {tab.label}
-                            </span>
-                          </button>
+                          <Tooltip key={`mob_tab_prev_${idx}`} content={tab.label} position="top">
+                            <button
+                              type="button"
+                              onClick={() => setActiveMobileTabIdx(idx)}
+                              aria-label={tab.label}
+                              aria-pressed={isActive}
+                              className="flex items-center justify-center w-full h-full cursor-pointer transition-colors"
+                              style={{
+                                color: isActive ? themeTokens.primary : themeTokens.inkMuted,
+                              }}
+                            >
+                              {renderTabIcon(tab.icon, 16)}
+                            </button>
+                          </Tooltip>
                         );
                       })}
                     </div>

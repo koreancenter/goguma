@@ -3,13 +3,15 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   FileJson, Upload, X, 
   FolderPlus, Sparkles, Layers, FileText, 
-  Globe, Smartphone, Target, Palette, Check
+  Globe, Smartphone, Target, Palette, Check,
+  ChevronDown, ChevronUp, Loader2
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { SitePlan } from '../../types';
 import { parseAndValidateProjectJson, saveProjectToLibrary, ProjectValidationResult } from '../../lib/projectFileIO';
 import { auth } from '../../lib/localAuth';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { Tooltip } from '../guide/Tooltip';
 
 interface WorkspaceDropZoneOverlayProps {
   onProjectLoaded: (plan: SitePlan) => void;
@@ -328,14 +330,16 @@ export const WorkspaceDropZoneOverlay: React.FC<WorkspaceDropZoneOverlayProps> =
                     </h3>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setStagedProject(null)}
-                  className="p-2 text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] rounded-none hover:bg-[var(--theme-subtle)] transition-colors cursor-pointer"
-                  aria-label="Close"
-                >
-                  <X size={20} />
-                </button>
+                <Tooltip content={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })} position="left">
+                  <button
+                    type="button"
+                    onClick={() => setStagedProject(null)}
+                    className="p-2 text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] rounded-none hover:bg-[var(--theme-subtle)] transition-colors cursor-pointer"
+                    aria-label="Close"
+                  >
+                    <X size={20} />
+                  </button>
+                </Tooltip>
               </div>
 
               {/* Modal Body: Project Data Summary */}
@@ -457,15 +461,27 @@ export const WorkspaceDropZoneOverlay: React.FC<WorkspaceDropZoneOverlayProps> =
                         <span>{pick({ ko: '포함된 페이지 구조 상세', en: 'Page Structure Details', ja: 'ページ構造詳細', id: 'Detail Struktur Halaman' })}</span>
                       </span>
                       {summary.pages.length > 6 && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAllPages(!showAllPages)}
-                          className="text-[14px] font-bold font-sans text-[var(--theme-ink-strong)] hover:text-[var(--theme-seal)] cursor-pointer"
+                        <Tooltip
+                          content={
+                            showAllPages
+                              ? pick({ ko: '간략히 보기', en: 'Show less', ja: '閉じる', id: 'Tampilkan lebih sedikit' })
+                              : pick({ ko: `전체 ${summary.pages.length}개 보기`, en: `View all ${summary.pages.length}`, ja: `全${summary.pages.length}件を表示`, id: `Lihat semua ${summary.pages.length}` })
+                          }
+                          position="left"
                         >
-                          {showAllPages 
-                            ? pick({ ko: '간략히 보기', en: 'Show less', ja: '閉じる', id: 'Tampilkan lebih sedikit' })
-                            : pick({ ko: `전체 ${summary.pages.length}개 보기`, en: `View all ${summary.pages.length}`, ja: `全${summary.pages.length}件を表示`, id: `Lihat semua ${summary.pages.length}` })}
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowAllPages(!showAllPages)}
+                            aria-label={
+                              showAllPages
+                                ? pick({ ko: '간략히 보기', en: 'Show less', ja: '閉じる', id: 'Tampilkan lebih sedikit' })
+                                : pick({ ko: `전체 ${summary.pages.length}개 보기`, en: `View all ${summary.pages.length}`, ja: `全${summary.pages.length}件を表示`, id: `Lihat semua ${summary.pages.length}` })
+                            }
+                            className="p-1.5 border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] cursor-pointer flex items-center justify-center"
+                          >
+                            {showAllPages ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                          </button>
+                        </Tooltip>
                       )}
                     </div>
 
@@ -510,33 +526,40 @@ export const WorkspaceDropZoneOverlay: React.FC<WorkspaceDropZoneOverlayProps> =
               </div>
 
               {/* Modal Footer Actions */}
-              <div className="px-7 py-4 bg-[var(--theme-stage)] border-t border-[var(--theme-border-hairline)] flex flex-col sm:flex-row items-center justify-end gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setStagedProject(null)}
-                  className="w-full sm:w-auto px-5 py-2.5 text-[15px] font-bold text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] rounded-none hover:bg-[var(--theme-subtle)] transition-colors cursor-pointer order-3 sm:order-1"
-                >
-                  {t('cancel')}
-                </button>
+              <div className="px-7 py-4 bg-[var(--theme-stage)] border-t border-[var(--theme-border-hairline)] flex items-center justify-end gap-3 shrink-0">
+                <Tooltip content={t('cancel')} position="top">
+                  <button
+                    type="button"
+                    onClick={() => setStagedProject(null)}
+                    aria-label={t('cancel')}
+                    className="p-2.5 border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] rounded-none hover:bg-[var(--theme-subtle)] transition-colors cursor-pointer flex items-center justify-center"
+                  >
+                    <X size={16} />
+                  </button>
+                </Tooltip>
 
-                <button
-                  type="button"
-                  onClick={handleSaveToLibraryOnly}
-                  disabled={isSavingToLibrary}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] border border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] hover:text-[var(--theme-active-text)] text-[15px] font-bold rounded-none transition-colors cursor-pointer disabled:opacity-40 order-2"
-                >
-                  <FolderPlus size={16} />
-                  <span>{t('save_to_library_only')}</span>
-                </button>
+                <Tooltip content={t('save_to_library_only')} position="top">
+                  <button
+                    type="button"
+                    onClick={handleSaveToLibraryOnly}
+                    disabled={isSavingToLibrary}
+                    aria-label={t('save_to_library_only')}
+                    className="flex items-center justify-center p-2.5 bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] border border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] hover:text-[var(--theme-active-text)] rounded-none transition-colors cursor-pointer disabled:opacity-40"
+                  >
+                    {isSavingToLibrary ? <Loader2 size={16} className="animate-spin" /> : <FolderPlus size={16} />}
+                  </button>
+                </Tooltip>
 
-                <button
-                  type="button"
-                  onClick={handleConfirmImport}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-[15px] font-bold rounded-none transition-colors cursor-pointer order-1 sm:order-3"
-                >
-                  <Check size={16} strokeWidth={2.5} />
-                  <span>{t('confirm_import_button')}</span>
-                </button>
+                <Tooltip content={t('confirm_import_button')} position="top">
+                  <button
+                    type="button"
+                    onClick={handleConfirmImport}
+                    aria-label={t('confirm_import_button')}
+                    className="flex items-center justify-center p-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] rounded-none transition-colors cursor-pointer"
+                  >
+                    <Check size={16} strokeWidth={2.5} />
+                  </button>
+                </Tooltip>
               </div>
             </motion.div>
           </div>

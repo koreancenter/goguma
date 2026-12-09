@@ -12,14 +12,20 @@ export default function LoginGateway() {
   const { pick } = useLanguage();
 
   useEffect(() => {
-    if (auth.isAuthenticated) {
+    if (auth.currentUser && !auth.currentUser.isAnonymous) {
       const from = (location.state as any)?.from?.pathname || '/workspace';
       navigate(from, { replace: true });
     }
   }, [navigate, location]);
 
   const [savedProfiles, setSavedProfiles] = useState<LocalUser[]>([]);
-  const [activeTab, setActiveTab] = useState<'quick' | 'custom' | 'guest'>('quick');
+  const initialTabParam = new URLSearchParams(location.search).get('tab');
+  const [activeTab, setActiveTab] = useState<'quick' | 'custom' | 'guest'>(() => {
+    if (initialTabParam === 'custom' || initialTabParam === 'guest' || initialTabParam === 'quick') {
+      return initialTabParam;
+    }
+    return 'quick';
+  });
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -32,10 +38,10 @@ export default function LoginGateway() {
   useEffect(() => {
     const list = auth.getSavedProfiles();
     setSavedProfiles(list);
-    if (list.length === 0) {
+    if (list.length === 0 && initialTabParam !== 'guest') {
       setActiveTab('custom');
     }
-  }, []);
+  }, [initialTabParam]);
 
   const handleQuickLogin = async (profile: LocalUser) => {
     setIsLoading(true);
@@ -251,7 +257,7 @@ export default function LoginGateway() {
                     : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] font-semibold'
                 }`}
               >
-                <span>{pick({ ko: '디렉터 등록', en: 'Register Director', ja: 'ディレクター登録', id: 'Daftar Direktur' })}</span>
+                <span>{pick({ ko: '로컬 계정 만들기', en: 'Create Local Account', ja: 'ローカル作成', id: 'Buat Akun Lokal' })}</span>
                 {activeTab === 'custom' && (
                   <span className="absolute bottom-0 left-0 right-0 h-[3px] bg-[var(--theme-ink-strong)]" />
                 )}
@@ -266,7 +272,7 @@ export default function LoginGateway() {
                     : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] font-semibold'
                 }`}
               >
-                <span>{pick({ ko: '게스트 체험', en: 'Guest Mode', ja: 'ゲスト体験', id: 'Mode Tamu' })}</span>
+                <span>{pick({ ko: '게스트 모드', en: 'Guest Mode', ja: 'ゲストモード', id: 'Mode Tamu' })}</span>
                 {activeTab === 'guest' && (
                   <span className="absolute bottom-0 left-0 right-0 h-[3px] bg-[var(--theme-ink-strong)]" />
                 )}
@@ -524,24 +530,33 @@ export default function LoginGateway() {
 
             {/* Tab 3: Instant Guest Access */}
             {activeTab === 'guest' && (
-              <div className="py-8 border-y border-[var(--theme-border-hairline)] space-y-8">
+              <div className="py-8 border-y border-[var(--theme-border-hairline)] space-y-6">
                 <div className="space-y-3">
                   <h2 className="font-display text-[26px] sm:text-[30px] font-extrabold tracking-[-0.02em] text-[var(--theme-ink-strong)]">
                     {pick({
-                      ko: '익명 게스트 즉시 둘러보기',
-                      en: 'Instant Anonymous Guest Access',
-                      ja: '匿名ゲストとして今すぐ試す',
-                      id: 'Akses Tamu Anonim Instan',
+                      ko: '게스트 모드로 즉시 체험',
+                      en: 'Try Immediately in Guest Mode',
+                      ja: 'ゲストモードで今すぐ試す',
+                      id: 'Coba Langsung dalam Mode Tamu',
                     })}
                   </h2>
                   <p className="text-[19px] text-[var(--theme-ink-body)] leading-[1.8]">
                     {pick({
-                      ko: '정보 입력 없이 즉시 도화지 작업실에 진입합니다. 작성하신 기획안은 게스트 세션 동안 로컬 브라우저에 보존됩니다.',
-                      en: 'Enter the studio canvas immediately with zero sign-up. Your specifications remain preserved inside your local browser during your guest session.',
-                      ja: '情報を入力せず即座にスタジオキャンバスへ入れます。作成した企画書はゲストセッション中、ローカルブラウザに保存されます。',
-                      id: 'Masuk ke kanvas studio seketika tanpa mengisi formulir. Draf spesifikasi Anda tetap tersimpan di peramban lokal selama sesi tamu.',
+                      ko: '계정 생성이나 로그인 없이 스튜디오 도화지를 즉시 체험합니다.',
+                      en: 'Explore the studio canvas immediately with zero sign-up or local account setup.',
+                      ja: 'アカウント登録やログインなしで、今すぐスタジオキャンバスを体験できます。',
+                      id: 'Jelajahi kanvas studio seketika tanpa membuat akun lokal.',
                     })}
                   </p>
+                </div>
+
+                <div className="p-4 bg-[var(--theme-stage)] border border-[var(--theme-border-strong)] text-[16px] text-[var(--theme-ink-strong)] leading-[1.7] font-semibold">
+                  {pick({
+                    ko: '데이터 저장 불가 안내: 게스트 모드에서는 작성한 기획서와 수정 내용이 브라우저에 저장되지 않으며, 새로고침 또는 창 닫기 시 모두 초기화됩니다. 데이터를 보관하려면 로그인하거나 로컬 계정을 만들어 주세요.',
+                    en: 'No Data Saved Notice: Edits and specifications made in Guest Mode are not stored in your browser and reset on refresh or exit. Sign in or create a local account to keep your work.',
+                    ja: 'データ保存不可のご案内：ゲストモードで作成・編集した内容は保存されず、ページ更新や終了時にリセットされます。保存するにはログインまたはローカルアカウント作成をご利用ください。',
+                    id: 'Pemberitahuan Penyimpanan: Data dan draf di Mode Tamu tidak disimpan ke browser dan akan terhapus saat dimuat ulang atau ditutup. Silakan masuk atau buat akun lokal untuk menyimpan.',
+                  })}
                 </div>
 
                 <button
@@ -552,10 +567,10 @@ export default function LoginGateway() {
                 >
                   <span>
                     {pick({
-                      ko: '게스트 세션으로 즉시 시작',
-                      en: 'Start Immediately as Guest',
-                      ja: 'ゲストセッションで今すぐ開始',
-                      id: 'Mulai Langsung sebagai Tamu',
+                      ko: '게스트 모드로 시작 (저장 안 됨)',
+                      en: 'Start in Guest Mode (Unsaved)',
+                      ja: 'ゲストモードで開始（保存なし）',
+                      id: 'Mulai dalam Mode Tamu (Tidak Disimpan)',
                     })}
                   </span>
                   <ArrowRight size={18} />

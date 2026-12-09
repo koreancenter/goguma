@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   ArrowRight, ArrowLeft,
-  Undo2, Check, Lock, Unlock, AlertTriangle, X, Sparkles, MessageSquarePlus
+  Undo2, Check, Lock, Unlock, AlertTriangle, X, Sparkles, MessageSquarePlus,
+  UserPlus, Loader2, Rocket
 } from 'lucide-react';
 import { getChapters, ChapterDef, SectionDef } from '../../lib/chapterData';
 import { FormInputEntity, DomainBusinessRule, SectionAttachment, SitePlan } from '../../types';
@@ -32,6 +34,7 @@ import { BenchmarkAnalyzerWidget } from './BenchmarkAnalyzerWidget';
 import { ScreenLayoutDesignerWidget } from './ScreenLayoutDesignerWidget';
 import { TiptapThinkingCanvas } from './TiptapThinkingCanvas';
 import { InlineGlossaryText, ChapterGlossaryBar } from '../guide/TermBadge';
+import { Tooltip } from '../guide/Tooltip';
 
 export interface WritingCanvasProps {
   currentChapter: number;
@@ -45,13 +48,14 @@ export interface WritingCanvasProps {
   onSelectSection?: (sectionKey: string) => void;
   plan: SitePlan;
   setPlan: (plan: SitePlan) => void;
-  saveStatus: 'idle' | 'saving' | 'saved';
+  saveStatus: 'idle' | 'saving' | 'saved' | 'guest';
   lastSavedTime: string | null;
   largeTextMode?: boolean;
   lockedChapters?: number[];
   updatedChapters?: Set<number>;
   onToggleChapterLock?: (chapterId: number) => void;
   cachedPrototypeHtml?: string;
+  isGuestMode?: boolean;
   onOpenAiArchitect?: () => void;
 }
 
@@ -72,12 +76,56 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
   updatedChapters,
   onToggleChapterLock,
   cachedPrototypeHtml,
+  isGuestMode = false,
   onOpenAiArchitect,
 }) => {
+  const navigate = useNavigate();
   const { language, pick } = useLanguage();
   const chapters = getChapters(language);
   const chapter: ChapterDef = chapters.find(c => c.id === currentChapter) || chapters[0];
   const scrollContainerRef = useRef<HTMLElement>(null);
+
+  const guestModeNoticeBanner = isGuestMode ? (
+    <div
+      role="status"
+      className="px-4 py-3 bg-[var(--theme-stage)] border border-[var(--theme-ink-strong)] rounded-none flex flex-wrap items-center justify-between gap-3"
+    >
+      <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+        <AlertTriangle size={16} className="text-[var(--theme-ink-strong)] shrink-0 mt-0.5 sm:mt-0" />
+        <span className="text-[14px] font-bold text-[var(--theme-ink-strong)] leading-snug">
+          {pick({
+            ko: '게스트 모드 체험 중 · 작성 중인 기획 데이터는 브라우저에 저장되지 않습니다 (새로고침·종료 시 초기화).',
+            en: 'Guest Mode · Drafts and edits are NOT saved in your browser (reset on refresh or exit).',
+            ja: 'ゲストモード体験中 · 作成中のデータはブラウザに保存されません（更新・終了時に初期化）。',
+            id: 'Mode Tamu · Draf dan perubahan TIDAK disimpan di browser (diatur ulang saat muat ulang/keluar).',
+          })}
+        </span>
+      </div>
+      <Tooltip
+        content={pick({
+          ko: '로컬 계정 만들어 저장하기',
+          en: 'Create Account to Save',
+          ja: 'ローカルアカウントで保存',
+          id: 'Buat Akun untuk Simpan',
+        })}
+        position="left"
+      >
+        <button
+          type="button"
+          onClick={() => navigate('/create-account')}
+          aria-label={pick({
+            ko: '로컬 계정 만들어 저장하기',
+            en: 'Create Account to Save',
+            ja: 'ローカルアカウントで保存',
+            id: 'Buat Akun untuk Simpan',
+          })}
+          className="p-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] rounded-none transition-colors cursor-pointer shrink-0 flex items-center justify-center"
+        >
+          <UserPlus size={16} />
+        </button>
+      </Tooltip>
+    </div>
+  ) : null;
 
   const isChapterLocked = Boolean(
     lockedChapters.includes(currentChapter) ||
@@ -523,6 +571,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
         aria-label={pick({ ko: '산출물 사출 허브', en: 'Artifact Dispatch Hub', ja: '成果物出力ハブ', id: 'Hub Ekspor Artefak' })}
       >
         <div className="flex-1 w-full mx-auto px-6 sm:px-12 lg:px-14 pt-12 sm:pt-14 pb-24 flex flex-col max-w-4xl">
+          {guestModeNoticeBanner && <div className="mb-8">{guestModeNoticeBanner}</div>}
           <PromptExtractionHub
             formInputs={formInputs}
             onBack={() => onNavigateSection('prev')}
@@ -550,6 +599,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
       aria-label={pick({ ko: '집필 캔버스', en: 'Writing Canvas', ja: '執筆キャンバス', id: 'Kanvas Penulisan' })}
     >
       <div className="flex-1 w-full mx-auto px-6 sm:px-12 lg:px-14 pt-12 sm:pt-14 pb-24 flex flex-col space-y-14 sm:space-y-16 max-w-4xl">
+        {guestModeNoticeBanner}
         {/* Top Category Eyebrow Rule + Chapter Header */}
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-4">
@@ -559,21 +609,29 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
 
             <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
               {currentChapter === 1 && onOpenAiArchitect && !isChapterLocked && (
-                <button
-                  type="button"
-                  onClick={onOpenAiArchitect}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-none text-[15px] sm:text-[16px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 border border-[var(--theme-ink-strong)] bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]"
+                <Tooltip
+                  content={pick({
+                    ko: 'AI 아키텍트 인터뷰',
+                    en: 'AI Architect Wizard',
+                    ja: 'AIアーキテクト面接',
+                    id: 'Wizard Arsitek AI',
+                  })}
+                  position="bottom"
                 >
-                  <Sparkles size={15} />
-                  <span>
-                    {pick({
+                  <button
+                    type="button"
+                    onClick={onOpenAiArchitect}
+                    aria-label={pick({
                       ko: 'AI 아키텍트 인터뷰',
                       en: 'AI Architect Wizard',
                       ja: 'AIアーキテクト面接',
                       id: 'Wizard Arsitek AI',
                     })}
-                  </span>
-                </button>
+                    className="inline-flex items-center justify-center p-2.5 rounded-none transition-colors cursor-pointer shrink-0 border border-[var(--theme-ink-strong)] bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]"
+                  >
+                    <Sparkles size={16} />
+                  </button>
+                </Tooltip>
               )}
 
               {isChapterLocked && (
@@ -584,33 +642,27 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
               )}
 
               {onToggleChapterLock && (
-                <button
-                  type="button"
-                  onClick={() => onToggleChapterLock(currentChapter)}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-none text-[15px] sm:text-[16px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
+                <Tooltip
+                  content={
                     isChapterLocked
-                      ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)]'
-                      : 'border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)] hover:border-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)]'
-                  }`}
-                  title={
-                    isChapterLocked
-                      ? pick({ ko: '챕터 잠금 해제 (편집 허용)', en: 'Unlock chapter to allow editing', ja: 'チャプターロック解除（編集許可）', id: 'Buka kunci bab untuk mengedit' })
-                      : pick({ ko: '챕터 사양 잠금 (AI context drift 방지)', en: 'Lock chapter spec to prevent AI drift', ja: 'チャプター仕様をロック（AIドリフト防止）', id: 'Kunci spesifikasi bab untuk mencegah pergeseran AI' })
+                      ? pick({ ko: 'Unlock · 챕터 잠금 해제 (편집 허용)', en: 'Unlock chapter to allow editing', ja: 'チャプターロック解除（編集許可）', id: 'Buka kunci bab untuk mengedit' })
+                      : pick({ ko: 'Lock Spec · 챕터 사양 잠금 (AI context drift 방지)', en: 'Lock chapter spec to prevent AI drift', ja: 'チャプター仕様をロック（AIドリフト防止）', id: 'Kunci spesifikasi bab untuk mencegah pergeseran AI' })
                   }
-                  aria-label={isChapterLocked ? 'Unlock Chapter Spec' : 'Lock Chapter Spec'}
+                  position="bottom"
                 >
-                  {isChapterLocked ? (
-                    <>
-                      <Unlock size={15} />
-                      <span>{pick({ ko: 'Unlock', en: 'Unlock', ja: '解除', id: 'Buka Kunci' })}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Lock size={15} />
-                      <span>{pick({ ko: 'Lock Spec', en: 'Lock Spec', ja: 'ロック', id: 'Kunci' })}</span>
-                    </>
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleChapterLock(currentChapter)}
+                    className={`inline-flex items-center justify-center p-2.5 rounded-none transition-colors cursor-pointer shrink-0 border ${
+                      isChapterLocked
+                        ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] hover:bg-[var(--theme-hover-bg)] hover:border-[var(--theme-hover-bg)]'
+                        : 'border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)] hover:border-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)]'
+                    }`}
+                    aria-label={isChapterLocked ? 'Unlock Chapter Spec' : 'Lock Chapter Spec'}
+                  >
+                    {isChapterLocked ? <Unlock size={16} /> : <Lock size={16} />}
+                  </button>
+                </Tooltip>
               )}
             </div>
           </div>
@@ -682,73 +734,85 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
                       {isSecEmpty && !isChapterLocked && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setQuickGuideOpenBySection(prev => ({
-                              ...prev,
-                              [sec.key]: !prev[sec.key],
-                            }))
-                          }
-                          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-none text-[15px] font-bold transition-colors whitespace-nowrap border cursor-pointer ${
-                            isQuickGuideOpen
-                              ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
-                              : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
-                          }`}
+                        <Tooltip
+                          content={pick({
+                            ko: '3문항 가이드',
+                            en: '3-Step Guide',
+                            ja: '3問ガイド',
+                            id: 'Panduan 3 Pertanyaan',
+                          })}
+                          position="top"
                         >
-                          <MessageSquarePlus size={15} />
-                          <span>
-                            {pick({
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setQuickGuideOpenBySection(prev => ({
+                                ...prev,
+                                [sec.key]: !prev[sec.key],
+                              }))
+                            }
+                            aria-label={pick({
                               ko: '3문항 가이드',
                               en: '3-Step Guide',
                               ja: '3問ガイド',
                               id: 'Panduan 3 Pertanyaan',
                             })}
-                          </span>
-                        </button>
+                            className={`inline-flex items-center justify-center p-2.5 rounded-none transition-colors border cursor-pointer ${
+                              isQuickGuideOpen
+                                ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border-[var(--theme-ink-strong)]'
+                                : 'bg-[var(--theme-stage)] text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
+                            }`}
+                          >
+                            <MessageSquarePlus size={16} />
+                          </button>
+                        </Tooltip>
                       )}
 
-                      <button
-                        type="button"
-                        onClick={() => handleInlineRefine(sec)}
-                        disabled={isSecRefining || isChapterLocked}
-                        className={`inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-none text-[16px] font-bold transition-colors whitespace-nowrap border ${
-                          isChapterLocked
-                            ? 'text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] cursor-not-allowed'
-                            : 'text-[var(--theme-ink-primary)] border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-50 cursor-pointer'
-                        }`}
-                        title={
+                      <Tooltip
+                        content={
                           isChapterLocked
                             ? pick({ ko: '잠금 상태에서는 AI가 비활성화됩니다', en: 'AI is disabled while locked', ja: 'ロック中はAIが無効です', id: 'AI dinonaktifkan saat terkunci' })
                             : isSecEmpty
-                            ? pick({ ko: '다른 챕터 맥락을 바탕으로 빈 섹션 초안 제안받기', en: 'Generate starter draft from cross-chapter context', ja: '他章の文脈から下書きを提案', id: 'Buat draf awal dari konteks bab lain' })
-                            : pick({ ko: '에디터 원고와 첨부 문서를 명확한 엔지니어링 명세로 정제', en: 'Refine draft and attached docs into structured engineering spec', ja: 'テキストと添付資料を技術仕様書に精製', id: 'Sempurnakan draf dan dokumen terlampir menjadi spesifikasi teknis' })
+                            ? pick({ ko: 'AI 초안 제안 · 다른 챕터 맥락으로 빈 섹션 초안 생성', en: 'AI Draft · Generate starter draft from cross-chapter context', ja: 'AI下書き提案 · 他章の文脈から下書きを提案', id: 'Draf AI · Buat draf awal dari konteks bab lain' })
+                            : pick({ ko: 'AI 정제 · 에디터 원고와 첨부 문서를 구현 명세로 정제', en: 'AI Refine · Refine draft and attached docs into structured spec', ja: 'AI精製 · テキストと添付資料を技術仕様書に精製', id: 'Sempurnakan AI · Ubah draf dan dokumen menjadi spesifikasi' })
                         }
+                        position="top"
                       >
-                        <Sparkles size={15} />
-                        <span>
-                          {isSecRefining
-                            ? isSecEmpty
-                              ? pick({ ko: '초안 생성 중...', en: 'Drafting...', ja: '生成中...', id: 'Menyusun...' })
-                              : pick({ ko: '정제 중...', en: 'Refining...', ja: '精製中...', id: 'Menyempurnakan...' })
-                            : isSecEmpty
-                            ? pick({ ko: 'AI 초안 제안', en: 'AI Draft', ja: 'AI下書き提案', id: 'Draf AI' })
-                            : pick({ ko: 'AI 정제', en: 'AI Refine', ja: 'AI精製', id: 'Sempurnakan AI' })}
-                        </span>
-                      </button>
-
-                      {prevSecValue !== null && !isChapterLocked && (
                         <button
                           type="button"
-                          onClick={() => handleUndoRefine(sec)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-none text-[16px] font-bold border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] transition-colors cursor-pointer whitespace-nowrap"
-                          title={pick({ ko: '이전 원고로 되돌리기', en: 'Revert to previous draft', ja: '元の下書きに戻す', id: 'Kembalikan ke draf sebelumnya' })}
+                          onClick={() => handleInlineRefine(sec)}
+                          disabled={isSecRefining || isChapterLocked}
+                          aria-label={
+                            isSecEmpty
+                              ? pick({ ko: 'AI 초안 제안', en: 'AI Draft', ja: 'AI下書き提案', id: 'Draf AI' })
+                              : pick({ ko: 'AI 정제', en: 'AI Refine', ja: 'AI精製', id: 'Sempurnakan AI' })
+                          }
+                          className={`inline-flex items-center justify-center p-2.5 rounded-none transition-colors border ${
+                            isChapterLocked
+                              ? 'text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)] cursor-not-allowed'
+                              : 'text-[var(--theme-ink-primary)] border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)] hover:bg-[var(--theme-active-bg)] hover:text-[var(--theme-active-text)] disabled:opacity-50 cursor-pointer'
+                          }`}
                         >
-                          <Undo2 size={15} />
-                          <span>{pick({ ko: '되돌리기', en: 'Undo', ja: '元に戻す', id: 'Urungkan' })}</span>
+                          {isSecRefining ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
                         </button>
+                      </Tooltip>
+
+                      {prevSecValue !== null && !isChapterLocked && (
+                        <Tooltip
+                          content={pick({ ko: '되돌리기 · 이전 원고로 되돌리기', en: 'Undo · Revert to previous draft', ja: '元に戻す · 元の下書きに戻す', id: 'Urungkan · Kembalikan ke draf sebelumnya' })}
+                          position="top"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleUndoRefine(sec)}
+                            aria-label={pick({ ko: '되돌리기', en: 'Undo', ja: '元に戻す', id: 'Urungkan' })}
+                            className="inline-flex items-center justify-center p-2.5 rounded-none border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] transition-colors cursor-pointer"
+                          >
+                            <Undo2 size={16} />
+                          </button>
+                        </Tooltip>
                       )}
                     </div>
                   </div>
@@ -764,14 +828,16 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
                             id: 'Panduan Cepat 3 Pertanyaan (jawab singkat untuk membuat draf)',
                           })}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setQuickGuideOpenBySection(prev => ({ ...prev, [sec.key]: false }))}
-                          className="p-1 text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] cursor-pointer"
-                          aria-label="Close quick guide"
-                        >
-                          <X size={16} />
-                        </button>
+                        <Tooltip content={pick({ ko: '닫기', en: 'Close', ja: '閉じる', id: 'Tutup' })} position="left">
+                          <button
+                            type="button"
+                            onClick={() => setQuickGuideOpenBySection(prev => ({ ...prev, [sec.key]: false }))}
+                            className="p-1.5 text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] cursor-pointer"
+                            aria-label="Close quick guide"
+                          >
+                            <X size={16} />
+                          </button>
+                        </Tooltip>
                       </div>
 
                       <div className="space-y-3">
@@ -800,27 +866,32 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
                       </div>
 
                       <div className="flex justify-end">
-                        <button
-                          type="button"
-                          disabled={isSecRefining}
-                          onClick={() =>
-                            handleGenerateEmptyDraft(
-                              sec,
-                              quickQuestions.map((qq) => ({
-                                label: qq.label,
-                                answer: secQuickAnswers[qq.id] || '',
-                              }))
-                            )
-                          }
-                          className="px-5 py-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-50 text-[15px] font-bold inline-flex items-center gap-2 transition-colors cursor-pointer"
-                        >
-                          <Sparkles size={15} />
-                          <span>
-                            {isSecRefining
+                        <Tooltip
+                          content={
+                            isSecRefining
                               ? pick({ ko: 'AI 초안 생성 중...', en: 'Generating...', ja: '生成中...', id: 'Menyusun...' })
-                              : pick({ ko: '답변으로 초안 생성하기', en: 'Generate Draft from Answers', ja: '回答から下書きを生成', id: 'Buat Draf dari Jawaban' })}
-                          </span>
-                        </button>
+                              : pick({ ko: '답변으로 초안 생성하기', en: 'Generate Draft from Answers', ja: '回答から下書きを生成', id: 'Buat Draf dari Jawaban' })
+                          }
+                          position="left"
+                        >
+                          <button
+                            type="button"
+                            disabled={isSecRefining}
+                            onClick={() =>
+                              handleGenerateEmptyDraft(
+                                sec,
+                                quickQuestions.map((qq) => ({
+                                  label: qq.label,
+                                  answer: secQuickAnswers[qq.id] || '',
+                                }))
+                              )
+                            }
+                            aria-label={pick({ ko: '답변으로 초안 생성하기', en: 'Generate Draft from Answers', ja: '回答から下書きを生成', id: 'Buat Draf dari Jawaban' })}
+                            className="p-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] disabled:opacity-50 inline-flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            {isSecRefining ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                          </button>
+                        </Tooltip>
                       </div>
                     </div>
                   )}
@@ -838,14 +909,16 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
                         <AlertTriangle size={17} className="shrink-0" />
                         <span className="leading-snug">{secError}</span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setErrorsBySection(prev => ({ ...prev, [sec.key]: null }))}
-                        className="p-1 text-[var(--theme-danger)] hover:opacity-75 cursor-pointer shrink-0"
-                        aria-label={pick({ ko: '오류 닫기', en: 'Dismiss error', ja: 'エラーを閉じる', id: 'Tutup pesan galat' })}
-                      >
-                        <X size={16} />
-                      </button>
+                      <Tooltip content={pick({ ko: '오류 닫기', en: 'Dismiss error', ja: 'エラーを閉じる', id: 'Tutup pesan galat' })} position="left">
+                        <button
+                          type="button"
+                          onClick={() => setErrorsBySection(prev => ({ ...prev, [sec.key]: null }))}
+                          className="p-1.5 text-[var(--theme-danger)] hover:opacity-75 cursor-pointer shrink-0"
+                          aria-label={pick({ ko: '오류 닫기', en: 'Dismiss error', ja: 'エラーを閉じる', id: 'Tutup pesan galat' })}
+                        >
+                          <X size={16} />
+                        </button>
+                      </Tooltip>
                     </div>
                   )}
 
@@ -911,36 +984,47 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
 
         {/* Bottom Editorial Pagination (Chapter-to-Chapter) */}
         <div className="pt-10 border-t-2 border-t-[var(--theme-ink-strong)] flex items-center justify-between gap-4 flex-nowrap">
-          <button
-            onClick={() => onNavigateSection('prev')}
-            disabled={isFirstChapter}
-            type="button"
-            className={`flex items-center gap-2.5 rounded-none px-5 py-3 text-[17px] font-bold transition-colors whitespace-nowrap border ${
-              isFirstChapter
-                ? 'opacity-30 cursor-not-allowed text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)]'
-                : 'text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] hover:border-[var(--theme-hover-bg)] cursor-pointer'
-            }`}
-          >
-            <ArrowLeft size={17} />
-            <span>{pick({ ko: '이전 챕터', en: 'Previous', ja: '前の章', id: 'Sebelumnya' })}</span>
-          </button>
+          <Tooltip content={pick({ ko: '이전 챕터', en: 'Previous Chapter', ja: '前の章', id: 'Bab Sebelumnya' })} position="top" disabled={isFirstChapter}>
+            <button
+              onClick={() => onNavigateSection('prev')}
+              disabled={isFirstChapter}
+              type="button"
+              aria-label={pick({ ko: '이전 챕터', en: 'Previous Chapter', ja: '前の章', id: 'Bab Sebelumnya' })}
+              className={`flex items-center justify-center rounded-none p-3 transition-colors border ${
+                isFirstChapter
+                  ? 'opacity-30 cursor-not-allowed text-[var(--theme-ink-muted)] border-[var(--theme-border-hairline)]'
+                  : 'text-[var(--theme-ink-primary)] border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] hover:border-[var(--theme-hover-bg)] cursor-pointer'
+              }`}
+            >
+              <ArrowLeft size={18} />
+            </button>
+          </Tooltip>
 
           <div className="hidden sm:flex items-center gap-2.5 text-[16px] font-bold tabular-nums tracking-[0.12em] uppercase text-[var(--theme-ink-secondary)]">
             <span>0{chapter.id} / 0{chapters.length}</span>
           </div>
 
-          <button
-            onClick={() => onNavigateSection('next')}
-            type="button"
-            className="flex items-center gap-2.5 rounded-none px-6 py-3 text-[17px] font-bold bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] transition-colors cursor-pointer whitespace-nowrap"
+          <Tooltip
+            content={
+              isNextReleaseHub
+                ? pick({ ko: '배포 허브로 이동', en: 'Release Hub', ja: 'デプロイハブ', id: 'Hub Rilis' })
+                : pick({ ko: '다음 챕터', en: 'Next Chapter', ja: '次の章', id: 'Bab Berikutnya' })
+            }
+            position="top"
           >
-            <span>
-              {isNextReleaseHub
-                ? pick({ ko: '배포 허브', en: 'Release Hub', ja: 'デプロイハブ', id: 'Hub Rilis' })
-                : pick({ ko: '다음 챕터', en: 'Next Chapter', ja: '次の章', id: 'Bab Berikutnya' })}
-            </span>
-            <ArrowRight size={17} />
-          </button>
+            <button
+              onClick={() => onNavigateSection('next')}
+              type="button"
+              aria-label={
+                isNextReleaseHub
+                  ? pick({ ko: '배포 허브', en: 'Release Hub', ja: 'デプロイハブ', id: 'Hub Rilis' })
+                  : pick({ ko: '다음 챕터', en: 'Next Chapter', ja: '次の章', id: 'Bab Berikutnya' })
+              }
+              className="flex items-center justify-center rounded-none p-3 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] text-[var(--theme-btn-text)] transition-colors cursor-pointer"
+            >
+              {isNextReleaseHub ? <Rocket size={18} /> : <ArrowRight size={18} />}
+            </button>
+          </Tooltip>
         </div>
       </div>
     </section>

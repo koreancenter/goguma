@@ -11,6 +11,7 @@ import {
   Tablet,
   Compass,
   Lock,
+  Circle,
 } from 'lucide-react';
 import {
   SitePlan,
@@ -21,6 +22,7 @@ import {
 } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { TermBadge } from '../guide/TermBadge';
+import { Tooltip } from '../guide/Tooltip';
 
 interface ApplicationTypeInteractiveWidgetProps {
   plan: SitePlan;
@@ -492,14 +494,26 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
         <div className="grid grid-cols-1 gap-3.5">
           {formOptions.map((opt) => {
             const isSelected = currentProfile.formType === opt.id;
+            const selectLabel = isSelected
+              ? pick({ ko: `${opt.title} 선택됨`, en: `${opt.title} selected`, ja: `${opt.title} 選択済み`, id: `${opt.title} dipilih` })
+              : pick({ ko: `${opt.title} 선택`, en: `Select ${opt.title}`, ja: `${opt.title} を選択`, id: `Pilih ${opt.title}` });
             return (
-              <button
+              <div
                 key={opt.id}
-                type="button"
-                disabled={isLocked}
-                onClick={() => handleSelectForm(opt)}
-                aria-pressed={isSelected}
-                className={`group w-full text-left p-5 sm:p-6 rounded-none transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex flex-col gap-3.5 ${
+                role="radio"
+                aria-checked={isSelected}
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && handleSelectForm(opt)}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleSelectForm(opt);
+                  }
+                }}
+                className={`group w-full text-left p-5 sm:p-6 rounded-none transition-colors flex flex-col gap-3.5 outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                } ${
                   isSelected
                     ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)]'
                     : 'bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -526,20 +540,32 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
                   </div>
 
                   <div className="shrink-0 pt-0.5">
-                    {isSelected ? (
-                      <span className="w-6 h-6 rounded-none bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] flex items-center justify-center">
-                        <Check size={14} strokeWidth={3} />
-                      </span>
-                    ) : (
-                      <span className="w-6 h-6 rounded-none border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] block" />
-                    )}
+                    <Tooltip content={selectLabel} position="left">
+                      <button
+                        type="button"
+                        disabled={isLocked}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectForm(opt);
+                        }}
+                        aria-label={selectLabel}
+                        aria-pressed={isSelected}
+                        className={`w-7 h-7 rounded-none flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                          isSelected
+                            ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border border-[var(--theme-ink-strong)]'
+                            : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border border-[var(--theme-border-strong)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
+                        }`}
+                      >
+                        {isSelected ? <Check size={14} strokeWidth={3} /> : <Circle size={12} />}
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
 
                 <div className="pt-3 pl-7 border-t border-[var(--theme-border-hairline)] text-[13px] font-bold text-[var(--theme-ink-secondary)] leading-snug">
                   {opt.guidance}
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -580,14 +606,26 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
         <div className="grid grid-cols-1 gap-3.5">
           {pwaOptions.map((pwa) => {
             const isSelected = currentProfile.pwaSupport === pwa.id;
+            const pwaLabel = isSelected
+              ? pick({ ko: `${pwa.title} 선택됨`, en: `${pwa.title} selected`, ja: `${pwa.title} 選択済み`, id: `${pwa.title} dipilih` })
+              : pick({ ko: `${pwa.title} 선택`, en: `Select ${pwa.title}`, ja: `${pwa.title} を選択`, id: `Pilih ${pwa.title}` });
             return (
-              <button
+              <div
                 key={pwa.id}
-                type="button"
-                disabled={isLocked}
-                onClick={() => handleSelectPwa(pwa.id)}
-                aria-pressed={isSelected}
-                className={`w-full text-left p-5 sm:p-6 rounded-none transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex flex-col gap-3 ${
+                role="radio"
+                aria-checked={isSelected}
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && handleSelectPwa(pwa.id)}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleSelectPwa(pwa.id);
+                  }
+                }}
+                className={`w-full text-left p-5 sm:p-6 rounded-none transition-colors flex flex-col gap-3 outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                } ${
                   isSelected
                     ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)]'
                     : 'bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)]'
@@ -611,20 +649,32 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
                   </div>
 
                   <div className="shrink-0 pt-0.5">
-                    {isSelected ? (
-                      <span className="w-6 h-6 rounded-none bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] flex items-center justify-center">
-                        <Check size={14} strokeWidth={3} />
-                      </span>
-                    ) : (
-                      <span className="w-6 h-6 rounded-none border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] block" />
-                    )}
+                    <Tooltip content={pwaLabel} position="left">
+                      <button
+                        type="button"
+                        disabled={isLocked}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectPwa(pwa.id);
+                        }}
+                        aria-label={pwaLabel}
+                        aria-pressed={isSelected}
+                        className={`w-7 h-7 rounded-none flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                          isSelected
+                            ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border border-[var(--theme-ink-strong)]'
+                            : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border border-[var(--theme-border-strong)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
+                        }`}
+                      >
+                        {isSelected ? <Check size={14} strokeWidth={3} /> : <Circle size={12} />}
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
 
                 <div className="pt-3 border-t border-[var(--theme-border-hairline)] text-[13px] font-bold text-[var(--theme-ink-secondary)]">
                   {pwa.techNote}
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -651,14 +701,26 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
         <div className="grid grid-cols-1 gap-2.5">
           {deviceOptions.map((dev) => {
             const isSelected = currentProfile.targetDevices.includes(dev.id);
+            const devLabel = isSelected
+              ? pick({ ko: `${dev.label} 해제`, en: `Disable ${dev.label}`, ja: `${dev.label} を解除`, id: `Nonaktifkan ${dev.label}` })
+              : pick({ ko: `${dev.label} 선택`, en: `Enable ${dev.label}`, ja: `${dev.label} を選択`, id: `Aktifkan ${dev.label}` });
             return (
-              <button
+              <div
                 key={dev.id}
-                type="button"
-                disabled={isLocked}
-                onClick={() => handleToggleDevice(dev.id)}
-                aria-pressed={isSelected}
-                className={`w-full px-5 py-3.5 rounded-none text-left flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                role="checkbox"
+                aria-checked={isSelected}
+                aria-disabled={isLocked}
+                tabIndex={isLocked ? -1 : 0}
+                onClick={() => !isLocked && handleToggleDevice(dev.id)}
+                onKeyDown={(e) => {
+                  if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleToggleDevice(dev.id);
+                  }
+                }}
+                className={`w-full px-5 py-3.5 rounded-none text-left flex items-center justify-between gap-3 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
+                  isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                } ${
                   isSelected
                     ? 'bg-[var(--theme-canvas)] border-2 border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] font-extrabold'
                     : 'bg-[var(--theme-stage)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:border-[var(--theme-ink-strong)] hover:text-[var(--theme-ink-strong)] font-bold'
@@ -668,14 +730,26 @@ export const ApplicationTypeInteractiveWidget: React.FC<ApplicationTypeInteracti
                   {dev.icon}
                   <span>{dev.label}</span>
                 </span>
-                {isSelected ? (
-                  <span className="w-6 h-6 rounded-none bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] flex items-center justify-center shrink-0">
-                    <Check size={14} strokeWidth={3} />
-                  </span>
-                ) : (
-                  <span className="w-6 h-6 rounded-none border border-[var(--theme-border-strong)] bg-[var(--theme-canvas)] block shrink-0" />
-                )}
-              </button>
+                <Tooltip content={devLabel} position="left">
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleDevice(dev.id);
+                    }}
+                    aria-label={devLabel}
+                    aria-pressed={isSelected}
+                    className={`w-6 h-6 rounded-none flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                      isSelected
+                        ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)] border border-[var(--theme-ink-strong)]'
+                        : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-muted)] border border-[var(--theme-border-strong)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)]'
+                    }`}
+                  >
+                    {isSelected ? <Check size={14} strokeWidth={3} /> : <Circle size={11} />}
+                  </button>
+                </Tooltip>
+              </div>
             );
           })}
         </div>

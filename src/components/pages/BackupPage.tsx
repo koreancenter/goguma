@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Download, Upload, Trash2, CheckCircle2, AlertTriangle, Copy, Check,
   FileJson, RefreshCw, ShieldCheck, FolderArchive
@@ -28,9 +28,11 @@ interface BackupPageProps {
   formInputs?: Record<string, FormInputEntity>;
   lockedChapters?: number[];
   cachedPrototypeHtml?: string;
+  isGuestMode?: boolean;
 }
 
-export default function BackupPage({ formInputs, lockedChapters, cachedPrototypeHtml }: BackupPageProps) {
+export default function BackupPage({ formInputs, lockedChapters, cachedPrototypeHtml, isGuestMode = false }: BackupPageProps) {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { plan: currentPlan } = useSitePlan();
   const { pick } = useLanguage();
@@ -300,6 +302,34 @@ export default function BackupPage({ formInputs, lockedChapters, cachedPrototype
       tabs={tabs}
       activeTabId={activeTab}
     >
+      {isGuestMode && (
+        <div className="p-6 bg-[var(--theme-stage)] border border-[var(--theme-ink-strong)] rounded-none flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <AlertTriangle size={18} className="text-[var(--theme-ink-strong)] shrink-0 mt-1" />
+            <span className="text-[17px] font-bold text-[var(--theme-ink-strong)] leading-relaxed">
+              {pick({
+                ko: '현재 게스트 모드에서는 브라우저 자동 로컬 저장이 비활성화되어 있습니다. 아래에서 현재 작업 중인 기획서(JSON/ZIP)를 직접 다운로드하거나, 로컬 계정을 생성해 브라우저에 영구 저장하세요.',
+                en: 'Automatic browser persistence is disabled in Guest Mode. You can still download your current in-memory spec/ZIP below, or create a local account to save persistently.',
+                ja: 'ゲストモードではブラウザの自動ローカル保存が無効です。下から現在の作業中の仕様書(JSON/ZIP)を手動ダウンロードするか、ローカルアカウントを作成して永続保存してください。',
+                id: 'Penyimpanan otomatis browser dinonaktifkan di Mode Tamu. Anda tetap dapat mengunduh spesifikasi/ZIP sesi ini di bawah, atau buat akun lokal untuk menyimpan secara permanen.',
+              })}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/create-account')}
+            className="px-4 py-2.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] text-[var(--theme-btn-text)] hover:text-[var(--theme-hover-text)] text-[15px] font-extrabold rounded-none transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {pick({
+              ko: '로컬 계정 만들기',
+              en: 'Create Local Account',
+              ja: 'ローカルアカウント作成',
+              id: 'Buat Akun Lokal',
+            })}
+          </button>
+        </div>
+      )}
+
       {actionError && (
         <div className="p-5 bg-[var(--theme-danger-bg)] text-[var(--theme-danger)] rounded-none text-[17px] font-bold flex items-center gap-2.5 border border-[var(--theme-danger)]">
           <AlertTriangle size={18} className="shrink-0" />

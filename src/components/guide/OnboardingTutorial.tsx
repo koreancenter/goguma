@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronRight, ChevronLeft, X } from 'lucide-react';
+import { ChevronRight, ChevronLeft, X, SkipForward, Check } from 'lucide-react';
 import { useTutorial } from '../../contexts/TutorialContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useStudioHeader } from '../../contexts/StudioHeaderContext';
+import { Tooltip } from './Tooltip';
 
 export const OnboardingTutorial: React.FC = () => {
   const { isActive, currentStepIndex, steps, nextStep, prevStep, stopTutorial } = useTutorial();
@@ -249,15 +250,16 @@ export const OnboardingTutorial: React.FC = () => {
                   })}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={stopTutorial}
-                className="p-1 text-[var(--theme-ink-muted)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer"
-                aria-label={t('skip_tutorial')}
-                title={t('skip_tutorial')}
-              >
-                <X size={16} />
-              </button>
+              <Tooltip content={t('skip_tutorial')} position="bottom">
+                <button
+                  type="button"
+                  onClick={stopTutorial}
+                  className="p-1.5 text-[var(--theme-ink-muted)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer"
+                  aria-label={t('skip_tutorial')}
+                >
+                  <X size={16} />
+                </button>
+              </Tooltip>
             </div>
 
             <h3 className="text-[18px] font-extrabold text-[var(--theme-ink-strong)] tracking-tight leading-snug mb-2">
@@ -268,37 +270,51 @@ export const OnboardingTutorial: React.FC = () => {
             </p>
 
             <div className="flex items-center justify-between gap-3 pt-4 border-t border-[var(--theme-border-hairline)]">
-              <button
-                type="button"
-                onClick={stopTutorial}
-                className="text-xs font-bold text-[var(--theme-ink-muted)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                {t('skip_tutorial')}
-              </button>
+              <Tooltip content={t('skip_tutorial')} position="top">
+                <button
+                  type="button"
+                  onClick={stopTutorial}
+                  aria-label={t('skip_tutorial')}
+                  className="p-2 border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-muted)] hover:text-[var(--theme-ink-strong)] transition-colors cursor-pointer"
+                >
+                  <SkipForward size={14} />
+                </button>
+              </Tooltip>
 
               <div className="flex items-center gap-2 shrink-0">
                 {currentStepIndex > 0 && (
+                  <Tooltip content={pick({ ko: '이전 단계', en: 'Prev', ja: '前へ', id: 'Sebelumnya' })} position="top">
+                    <button
+                      type="button"
+                      onClick={prevStep}
+                      aria-label={pick({ ko: '이전 단계', en: 'Prev', ja: '前へ', id: 'Sebelumnya' })}
+                      className="inline-flex items-center justify-center p-2 rounded-none border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft size={15} />
+                    </button>
+                  </Tooltip>
+                )}
+                <Tooltip
+                  content={
+                    currentStepIndex === steps.length - 1
+                      ? t('start_exploring')
+                      : pick({ ko: '다음 단계', en: 'Next', ja: '次へ', id: 'Berikutnya' })
+                  }
+                  position="top"
+                >
                   <button
                     type="button"
-                    onClick={prevStep}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-none border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] text-xs font-bold text-[var(--theme-ink-primary)] transition-colors cursor-pointer whitespace-nowrap"
+                    onClick={nextStep}
+                    aria-label={
+                      currentStepIndex === steps.length - 1
+                        ? t('start_exploring')
+                        : pick({ ko: '다음 단계', en: 'Next', ja: '次へ', id: 'Berikutnya' })
+                    }
+                    className="inline-flex items-center justify-center bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] p-2.5 rounded-none text-[var(--theme-btn-text)] transition-colors cursor-pointer"
                   >
-                    <ChevronLeft size={14} />
-                    <span>{pick({ ko: '이전', en: 'Prev', ja: '前へ', id: 'Sebelumnya' })}</span>
+                    {currentStepIndex === steps.length - 1 ? <Check size={15} /> : <ChevronRight size={15} />}
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={nextStep}
-                  className="inline-flex items-center gap-1.5 bg-[var(--theme-btn-bg)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] px-4 py-2 rounded-none text-[var(--theme-btn-text)] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <span>
-                    {currentStepIndex === steps.length - 1
-                      ? t('start_exploring')
-                      : pick({ ko: '다음 단계', en: 'Next', ja: '次へ', id: 'Berikutnya' })}
-                  </span>
-                  <ChevronRight size={14} />
-                </button>
+                </Tooltip>
               </div>
             </div>
           </div>
