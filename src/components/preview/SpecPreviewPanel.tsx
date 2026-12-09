@@ -1,14 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { 
   FileCode, RefreshCw, ExternalLink, 
-  Copy, Check, ChevronLeft, ChevronRight,
-  Monitor, Tablet, Smartphone, Search, FileDown,
+  Copy, Check, Monitor, Tablet, Smartphone,
   Code, Database, Layers, CheckCheck, Bot, RotateCcw,
   SlidersHorizontal, ArrowRight, Sparkles, Trash2, AlertTriangle,
-  LayoutDashboard, Play, FileText, Network, Code2, Download,
+  LayoutTemplate, Play, Network, Code2, Download,
   ArrowLeft, X, Settings, CheckCircle2, Inbox, Ban, Users, User, Shield
 } from 'lucide-react';
 import CodeMirror, { EditorView } from '@uiw/react-codemirror';
@@ -26,16 +23,11 @@ import {
   computePrototypeSpecSignature,
   checkPrototypeReadiness,
 } from '../../lib/domainPrototypeGenerator';
-import { compileMarkdownBundle, getMarkdownDocsList, MarkdownDocInfo } from '../../lib/markdownBundleCompiler';
-import { generatePlaybookVibePrompt } from '../../lib/executionPlaybook';
 import {
-  IMMUTABLE_CONSTRAINT_START,
-  IMMUTABLE_CONSTRAINT_END,
   getSectionBusinessRules,
   hasMeaningfulRuleContent,
 } from '../../lib/businessRulesSerializer';
 import { GOGUMA_CHAPTERS } from '../../lib/chapterData';
-import { getDocImpactStatus } from '../../lib/specImpact';
 import { stripHtmlToPlainText, extractProjectTitleFromInput } from '../../lib/documentAttachmentParser';
 import {
   parseDataColumnsInput,
@@ -48,7 +40,7 @@ import {
 import { useTheme } from '../../contexts/ThemeContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import VisualSitemap from './VisualSitemap';
-import LiveBlueprintView from './LiveBlueprintView';
+import WireframePreviewStage from './WireframePreviewStage';
 import { TermBadge } from '../guide/TermBadge';
 import { Tooltip } from '../guide/Tooltip';
 
@@ -67,7 +59,7 @@ interface SpecPreviewPanelProps {
   onOpenAiArchitect?: () => void;
 }
 
-type PreviewTab = 'blueprint' | 'prototype' | 'docs' | 'sitemap' | 'devhub';
+type PreviewTab = 'wireframe' | 'prototype' | 'sitemap' | 'devhub';
 type ViewportMode = 'desktop' | 'tablet' | 'mobile';
 type DevHubSubTab = 'typescript' | 'html' | 'sql' | 'api' | 'prompt';
 
@@ -75,20 +67,17 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
   plan,
   formInputs,
   currentChapter,
-  largeTextMode = false,
   width,
   onSelectChapter,
   onSelectSection,
   lockedChapters = [],
-  updatedChapters,
   cachedPrototype = null,
   onSavePrototypeArtifact,
-  onOpenAiArchitect,
 }) => {
   const navigate = useNavigate();
   const { theme } = useTheme();
   const { language, pick } = useLanguage();
-  const [activeTab, setActiveTab] = useState<PreviewTab>('blueprint');
+  const [activeTab, setActiveTab] = useState<PreviewTab>('wireframe');
   const [viewportMode, setViewportMode] = useState<ViewportMode>(() =>
     plan.metadata?.platform === 'APP' ? 'mobile' : 'desktop'
   );
@@ -103,11 +92,6 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
   const [devHubSubTab, setDevHubSubTab] = useState<DevHubSubTab>('typescript');
   const [codeOverrides, setCodeOverrides] = useState<Partial<Record<DevHubSubTab, string>>>({});
   const [copiedDevHub, setCopiedDevHub] = useState<string | null>(null);
-  const [selectedDocId, setSelectedDocId] = useState<string>('00_EXECUTION_PLAYBOOK');
-  const [docFilterQuery, setDocFilterQuery] = useState<string>('');
-  const [docViewMode, setDocViewMode] = useState<'formatted' | 'raw'>('formatted');
-  const [copiedDoc, setCopiedDoc] = useState(false);
-  const [copiedVibePrompt, setCopiedVibePrompt] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
   const [previewState, setPreviewState] = useState<PreviewStateMode>('default');
@@ -267,57 +251,7 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
     });
   }, [plan, formInputs, reloadKey, activeCachedPrototype?.html]);
 
-  // 2. Compile full 11-markdown bundle in real time
-  const bundle = useMemo(() => {
-    return compileMarkdownBundle(plan, formInputs, lockedChapters, activeCachedPrototype?.html);
-  }, [plan, formInputs, lockedChapters, activeCachedPrototype?.html]);
-
-  // 3. Document list for the 11-doc switcher (SSOT)
-  const docsList = useMemo(() => {
-    return getMarkdownDocsList(bundle);
-  }, [bundle]);
-
-  const filteredDocs = useMemo(() => {
-    if (!docFilterQuery.trim()) return docsList;
-    const q = docFilterQuery.toLowerCase();
-    return docsList.filter(d => 
-      d.filename.toLowerCase().includes(q) || 
-      d.title.toLowerCase().includes(q) ||
-      d.description.toLowerCase().includes(q)
-    );
-  }, [docsList, docFilterQuery]);
-
-  const activeDoc: MarkdownDocInfo = useMemo(() => {
-    return filteredDocs.find(d => d.id === selectedDocId) || filteredDocs[0] || docsList[0];
-  }, [filteredDocs, docsList, selectedDocId]);
-
-  const activeDocIndex = useMemo(() => {
-    return docsList.findIndex(d => d.id === activeDoc.id);
-  }, [docsList, activeDoc.id]);
-
-  const formattedDocContent = useMemo(() => {
-    const raw = activeDoc?.content || '';
-    return raw
-      .replaceAll(IMMUTABLE_CONSTRAINT_START, '')
-      .replaceAll(IMMUTABLE_CONSTRAINT_END, '')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-  }, [activeDoc?.content]);
-
-  // Handle previous/next doc navigation
-  const handlePrevDoc = () => {
-    if (activeDocIndex > 0) {
-      setSelectedDocId(docsList[activeDocIndex - 1].id);
-    }
-  };
-
-  const handleNextDoc = () => {
-    if (activeDocIndex < docsList.length - 1) {
-      setSelectedDocId(docsList[activeDocIndex + 1].id);
-    }
-  };
-
-  // 4. Dynamic Dev Hub Code Synthesizers for Web/App Architecture (Multi-Entity SSOT, zero fake fallback)
+  // 2. Dynamic Dev Hub Code Synthesizers for Web/App Architecture (Multi-Entity SSOT, zero fake fallback)
   const resolvedEntities = useMemo(
     () =>
       resolveMultiEntitySchemas(plan, formInputs?.['4_data_columns']?.userRawInput || '', {
@@ -500,52 +434,10 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
     }
   };
 
-  // Copy current active markdown doc
-  const handleCopyCurrentDoc = async () => {
-    try {
-      await navigator.clipboard.writeText(activeDoc.content);
-      setCopiedDoc(true);
-      setTimeout(() => setCopiedDoc(false), 2000);
-    } catch (e) {
-      console.error('Failed to copy document', e);
-    }
-  };
-
-  // One-click Copy Vibe-Coding Prompt distilled from 00_EXECUTION_PLAYBOOK.md
-  const handleCopyVibeCodingPrompt = async () => {
-    try {
-      const prompt = generatePlaybookVibePrompt({ plan, formInputs, lockedChapters });
-      await navigator.clipboard.writeText(prompt);
-      setCopiedVibePrompt(true);
-      setTimeout(() => setCopiedVibePrompt(false), 2500);
-    } catch (e) {
-      console.error('Failed to copy vibe-coding prompt', e);
-    }
-  };
-
-  // Download active single markdown file
-  const handleDownloadCurrentDoc = () => {
-    const blob = new Blob([activeDoc.content], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = activeDoc.filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
   const activePromptText = useMemo(
     () => generatePrototypePrompt(plan, formInputs, lockedChapters, Boolean(activeCachedPrototype?.html)),
     [plan, formInputs, lockedChapters, activeCachedPrototype?.html]
   );
-
-  const docImpactMap = useMemo(() => {
-    const map: Record<string, 'updated' | 'locked' | 'idle'> = {};
-    for (const d of docsList) {
-      map[d.id] = getDocImpactStatus(d.id, formInputs, lockedChapters, updatedChapters);
-    }
-    return map;
-  }, [docsList, formInputs, lockedChapters, updatedChapters]);
 
   const activeCodeValue = useMemo(() => {
     const overridden = codeOverrides[devHubSubTab];
@@ -659,27 +551,22 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
     <aside 
       style={width ? { width: `${width}px` } : undefined}
       className={`${width ? '' : 'w-full'} h-full flex flex-col bg-[var(--theme-stage)] p-4 sm:p-6 gap-3 shrink-0 select-none text-[var(--theme-ink-primary)] font-sans overflow-hidden`}
-      aria-label={pick({ ko: '실시간 기획 청사진 및 기획 사양서', en: 'Live Blueprint & Spec Docs', ja: 'リアルタイム設計図＆仕様書', id: 'Blueprint Langsung & Dokumen Spek' })}
+      aria-label={pick({ ko: '실시간 와이어프레임 및 기획 미리보기', en: 'Live Wireframe & Spec Preview', ja: 'リアルタイム構成＆企画プレビュー', id: 'Pratinjau Wireframe & Spek Langsung' })}
     >
-      {/* Flat 5-Tab Editorial Underline Switcher (Icon + Tooltip) */}
+      {/* Flat 4-Tab Editorial Underline Switcher (Icon + Tooltip) */}
       <div className="flex items-center justify-between gap-4 shrink-0 border-b border-[var(--theme-border-hairline)] overflow-x-auto no-scrollbar">
         <div role="tablist" className="inline-flex items-center gap-1.5 sm:gap-2 pb-1">
           {(
             [
               {
-                id: 'blueprint',
-                label: pick({ ko: '라이브 청사진', en: 'Live Blueprint', ja: 'ライブ設計図', id: 'Blueprint Langsung' }),
-                Icon: LayoutDashboard,
+                id: 'wireframe',
+                label: pick({ ko: '실시간 와이어프레임', en: 'Live Wireframe', ja: 'リアルタイムワイヤーフレーム', id: 'Wireframe Langsung' }),
+                Icon: LayoutTemplate,
               },
               {
                 id: 'prototype',
                 label: pick({ ko: 'AI 시뮬레이션', en: 'AI Simulation', ja: 'AIシミュレーション', id: 'Simulasi AI' }),
                 Icon: Play,
-              },
-              {
-                id: 'docs',
-                label: pick({ ko: '기획 사양서', en: 'Spec Docs', ja: '企画仕様書', id: 'Dokumen Spek' }),
-                Icon: FileText,
               },
               {
                 id: 'sitemap',
@@ -695,7 +582,7 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
           ).map(({ id, label, Icon }) => {
             const isActive = activeTab === id;
             const tooltipLabel =
-              id === 'blueprint' && isSyncing
+              id === 'wireframe' && isSyncing
                 ? `${label} · ${pick({ ko: '반영 중', en: 'Syncing', ja: '反映中', id: 'Sinkron' })}`
                 : label;
             return (
@@ -713,7 +600,7 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
                   }`}
                 >
                   <Icon size={15} />
-                  {id === 'blueprint' && isSyncing && (
+                  {id === 'wireframe' && isSyncing && (
                     <span
                       className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[var(--theme-seal)] animate-pulse"
                       aria-hidden="true"
@@ -768,7 +655,7 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          {(activeTab === 'blueprint' || activeTab === 'prototype') && currentChapter === 6 && (
+          {(activeTab === 'wireframe' || activeTab === 'prototype') && currentChapter === 6 && (
             <Tooltip content={pick({ ko: '화면 구조도 보기', en: 'Open Screen Map', ja: '画面構造図', id: 'Lihat Peta Layar' })}>
               <button
                 type="button"
@@ -780,7 +667,7 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
               </button>
             </Tooltip>
           )}
-          {(activeTab === 'blueprint' || activeTab === 'prototype') && (currentChapter === 4 || currentChapter === 7) && (
+          {(activeTab === 'wireframe' || activeTab === 'prototype') && (currentChapter === 4 || currentChapter === 7) && (
             <Tooltip content={pick({ ko: '코드 · DB 스키마 보기', en: 'View Code & Schema', ja: 'コード・DB設計', id: 'Lihat Kode & Skema' })}>
               <button
                 type="button"
@@ -792,27 +679,15 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
               </button>
             </Tooltip>
           )}
-          {(activeTab === 'blueprint' || activeTab === 'prototype') && (currentChapter === 8 || currentChapter === 9) && (
-            <Tooltip content={pick({ ko: '사양서 보기', en: 'View Specs', ja: '仕様書を見る', id: 'Lihat Spek' })}>
+          {activeTab !== 'wireframe' && (
+            <Tooltip content={pick({ ko: '실시간 와이어프레임 보기', en: 'Live Wireframe', ja: 'リアルタイム構成', id: 'Wireframe Langsung' })}>
               <button
                 type="button"
-                onClick={() => setActiveTab('docs')}
-                aria-label={pick({ ko: '사양서 보기', en: 'View Specs', ja: '仕様書を見る', id: 'Lihat Spek' })}
+                onClick={() => setActiveTab('wireframe')}
+                aria-label={pick({ ko: '실시간 와이어프레임 보기', en: 'Live Wireframe', ja: 'リアルタイム構成', id: 'Wireframe Langsung' })}
                 className="w-6 h-6 flex items-center justify-center rounded-[2px] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
               >
-                <FileText size={13} />
-              </button>
-            </Tooltip>
-          )}
-          {activeTab !== 'blueprint' && (
-            <Tooltip content={pick({ ko: '라이브 청사진 보기', en: 'Live Blueprint', ja: 'ライブ設計図', id: 'Blueprint Langsung' })}>
-              <button
-                type="button"
-                onClick={() => setActiveTab('blueprint')}
-                aria-label={pick({ ko: '라이브 청사진 보기', en: 'Live Blueprint', ja: 'ライブ設計図', id: 'Blueprint Langsung' })}
-                className="w-6 h-6 flex items-center justify-center rounded-[2px] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
-              >
-                <LayoutDashboard size={13} />
+                <LayoutTemplate size={13} />
               </button>
             </Tooltip>
           )}
@@ -821,19 +696,21 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
 
       {/* Exhibition Piece Surface */}
       <div className="flex-1 min-h-0 w-full bg-[var(--theme-elevated)] rounded-[2px] border border-[var(--theme-border-hairline)] overflow-hidden relative flex flex-col">
-        {/* TAB 0: Zero-Fake-Sample Live Blueprint (Default) */}
-        {activeTab === 'blueprint' && (
-          <LiveBlueprintView
+        {/* TAB 0: Real-Time Web Landing & Mobile Welcome Wireframe (Default) */}
+        {activeTab === 'wireframe' && (
+          <WireframePreviewStage
             plan={plan}
             formInputs={formInputs}
-            currentChapter={currentChapter}
-            lockedChapters={lockedChapters}
-            onSelectChapter={onSelectChapter}
-            onSelectSection={onSelectSection}
-            onOpenPrototypeTab={() => setActiveTab('prototype')}
-            onOpenSitemapTab={() => setActiveTab('sitemap')}
-            onOpenAiArchitect={onOpenAiArchitect}
-            hasCachedPrototype={Boolean(activeCachedPrototype?.html)}
+            viewMode={viewportMode === 'mobile' ? 'mobile' : 'desktop'}
+            onChangeViewMode={(mode) => setViewportMode(mode)}
+            onJumpToScreenDesigner={() => {
+              onSelectChapter?.(6);
+              setTimeout(() => {
+                document
+                  .getElementById('screen-layout-designer-widget')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 100);
+            }}
           />
         )}
 
@@ -921,11 +798,11 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <Tooltip content={pick({ ko: '청사진 계속 작성', en: 'Back to Blueprint', ja: '設計図に戻る', id: 'Kembali ke Blueprint' })}>
+                    <Tooltip content={pick({ ko: '와이어프레임으로 돌아가기', en: 'Back to Wireframe', ja: '構成ビューに戻る', id: 'Kembali ke Wireframe' })}>
                       <button
                         type="button"
-                        onClick={() => setActiveTab('blueprint')}
-                        aria-label={pick({ ko: '청사진 계속 작성', en: 'Back to Blueprint', ja: '設計図に戻る', id: 'Kembali ke Blueprint' })}
+                        onClick={() => setActiveTab('wireframe')}
+                        aria-label={pick({ ko: '와이어프레임으로 돌아가기', en: 'Back to Wireframe', ja: '構成ビューに戻る', id: 'Kembali ke Wireframe' })}
                         className="w-9 h-9 rounded-[2px] border border-[var(--theme-border-hairline)] bg-[var(--theme-canvas)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
                       >
                         <ArrowLeft size={14} />
@@ -1210,306 +1087,7 @@ export const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({
           </div>
         )}
 
-        {/* TAB 2: 11-Doc Markdown Specification Reader (Single Selector + Formatted Editorial Sheet) */}
-        {activeTab === 'docs' && (
-          <div className="w-full h-full flex flex-col bg-[var(--theme-canvas)]">
-            <div className="px-4 sm:px-5 py-2.5 bg-[var(--theme-stage)] border-b border-[var(--theme-border-hairline)] flex flex-wrap items-center justify-between gap-2 shrink-0 no-print">
-              <div className="flex items-center gap-2 flex-1 min-w-[220px]">
-                <div className="relative w-32 sm:w-40 shrink-0">
-                  <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--theme-ink-muted)]" />
-                  <input
-                    type="text"
-                    value={docFilterQuery}
-                    onChange={(e) => setDocFilterQuery(e.target.value)}
-                    placeholder={pick({ ko: '문서 검색...', en: 'Filter specs...', ja: '仕様書検索...', id: 'Cari spek...' })}
-                    className="w-full pl-8 pr-2.5 py-1.5 text-xs font-sans bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px] text-[var(--theme-ink-primary)] placeholder-[var(--theme-ink-muted)] focus:outline-none focus:border-[var(--theme-ink-strong)]"
-                  />
-                </div>
-
-                <select
-                  value={activeDoc.id}
-                  onChange={(e) => setSelectedDocId(e.target.value)}
-                  className="flex-1 min-h-[32px] text-xs font-sans bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px] px-3 py-1.5 text-[var(--theme-ink-primary)] focus:outline-none focus:border-[var(--theme-ink-strong)] truncate cursor-pointer"
-                >
-                  {filteredDocs.length === 0 ? (
-                    <option value={activeDoc.id}>
-                      {pick({ ko: '일치하는 사양서 없음', en: 'No matching specs', ja: '一致する仕様書なし', id: 'Tidak ada spek cocok' })}
-                    </option>
-                  ) : (
-                    filteredDocs.map((doc) => {
-                      const status = docImpactMap[doc.id] || 'idle';
-                      const statusSuffix =
-                        status === 'locked'
-                          ? ` · ${pick({ ko: '잠금', en: 'Locked', ja: 'ロック', id: 'Terkunci' })}`
-                          : status === 'updated'
-                          ? ` · ${pick({ ko: '갱신됨', en: 'Updated', ja: '更新済', id: 'Diperbarui' })}`
-                          : '';
-                      const numLabel = doc.docNumber === 0 ? '00' : doc.docNumber <= 11 ? String(doc.docNumber).padStart(2, '0') : '★';
-                      return (
-                        <option key={doc.id} value={doc.id}>
-                          {numLabel}. {doc.title} ({doc.filename}){statusSuffix}
-                        </option>
-                      );
-                    })
-                  )}
-                </select>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  <Tooltip content={pick({ ko: '이전 사양서', en: 'Previous spec', ja: '前の仕様書', id: 'Dokumen sebelumnya' })}>
-                    <button
-                      type="button"
-                      onClick={handlePrevDoc}
-                      disabled={activeDocIndex <= 0}
-                      aria-label={pick({ ko: '이전 사양서', en: 'Previous spec', ja: '前の仕様書', id: 'Dokumen sebelumnya' })}
-                      className="w-7 h-7 flex items-center justify-center rounded-[2px] text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] hover:text-[var(--theme-ink-strong)] disabled:opacity-35 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
-                    >
-                      <ChevronLeft size={13} />
-                    </button>
-                  </Tooltip>
-                  <span className="text-[11px] font-sans text-[var(--theme-ink-secondary)] px-1 tabular-nums whitespace-nowrap">
-                    {activeDocIndex + 1}/{docsList.length}
-                  </span>
-                  <Tooltip content={pick({ ko: '다음 사양서', en: 'Next spec', ja: '次の仕様書', id: 'Dokumen berikutnya' })}>
-                    <button
-                      type="button"
-                      onClick={handleNextDoc}
-                      disabled={activeDocIndex >= docsList.length - 1}
-                      aria-label={pick({ ko: '다음 사양서', en: 'Next spec', ja: '次の仕様書', id: 'Dokumen berikutnya' })}
-                      className="w-7 h-7 flex items-center justify-center rounded-[2px] text-[var(--theme-ink-secondary)] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] hover:text-[var(--theme-ink-strong)] disabled:opacity-35 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
-                    >
-                      <ChevronRight size={13} />
-                    </button>
-                  </Tooltip>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <div className="inline-flex items-center p-0.5 bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] rounded-[2px]">
-                  <Tooltip content={pick({ ko: '문서 보기', en: 'Formatted', ja: '整形表示', id: 'Terformat' })}>
-                    <button
-                      type="button"
-                      onClick={() => setDocViewMode('formatted')}
-                      aria-label={pick({ ko: '문서 보기', en: 'Formatted', ja: '整形表示', id: 'Terformat' })}
-                      className={`w-7 h-7 rounded-[2px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
-                        docViewMode === 'formatted'
-                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                          : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                      }`}
-                    >
-                      <FileText size={13} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip content={pick({ ko: '원문', en: 'Raw', ja: '原文', id: 'Mentah' })}>
-                    <button
-                      type="button"
-                      onClick={() => setDocViewMode('raw')}
-                      aria-label={pick({ ko: '원문', en: 'Raw', ja: '原文', id: 'Mentah' })}
-                      className={`w-7 h-7 rounded-[2px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)] ${
-                        docViewMode === 'raw'
-                          ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
-                          : 'text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)]'
-                      }`}
-                    >
-                      <Code size={13} />
-                    </button>
-                  </Tooltip>
-                </div>
-
-                <Tooltip content={pick({ ko: '이 사양서 파일 저장 (.md)', en: 'Download this spec (.md)', ja: 'この仕様書を保存 (.md)', id: 'Unduh spesifikasi (.md)' })}>
-                  <button
-                    type="button"
-                    onClick={handleDownloadCurrentDoc}
-                    aria-label={pick({ ko: '이 사양서 파일 저장 (.md)', en: 'Download this spec (.md)', ja: 'この仕様書を保存 (.md)', id: 'Unduh spesifikasi (.md)' })}
-                    className="w-7 h-7 flex items-center justify-center rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] text-[var(--theme-ink-secondary)] hover:text-[var(--theme-ink-strong)] hover:border-[var(--theme-ink-strong)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
-                  >
-                    <FileDown size={13} />
-                  </button>
-                </Tooltip>
-
-                <Tooltip
-                  content={
-                    copiedVibePrompt
-                      ? pick({ ko: '바이브 프롬프트 복사됨', en: 'Copied Vibe Prompt', ja: 'コピー済', id: 'Disalin' })
-                      : pick({ ko: '바이브코딩 프롬프트 복사', en: 'Copy Vibe Prompt', ja: 'プロンプトコピー', id: 'Salin Prompt' })
-                  }
-                >
-                  <button
-                    type="button"
-                    onClick={handleCopyVibeCodingPrompt}
-                    aria-label={pick({ ko: '바이브코딩 프롬프트 복사', en: 'Copy Vibe Prompt', ja: 'プロンプトコピー', id: 'Salin Prompt' })}
-                    className="w-7 h-7 flex items-center justify-center rounded-[2px] bg-[var(--theme-subtle)] hover:bg-[var(--theme-btn-bg)] hover:text-[var(--theme-btn-text)] text-[var(--theme-ink-primary)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
-                  >
-                    {copiedVibePrompt ? <Check size={13} /> : <Bot size={13} />}
-                  </button>
-                </Tooltip>
-
-                <Tooltip
-                  content={
-                    copiedDoc
-                      ? pick({ ko: '문서 복사됨', en: 'Copied Spec', ja: 'コピー済', id: 'Disalin' })
-                      : pick({ ko: '현재 사양서 복사', en: 'Copy Current Spec', ja: '仕様書をコピー', id: 'Salin Dokumen' })
-                  }
-                >
-                  <button
-                    type="button"
-                    onClick={handleCopyCurrentDoc}
-                    aria-label={pick({ ko: '현재 사양서 복사', en: 'Copy Current Spec', ja: '仕様書をコピー', id: 'Salin Dokumen' })}
-                    className="w-7 h-7 flex items-center justify-center rounded-[2px] bg-[var(--theme-canvas)] border border-[var(--theme-border-hairline)] hover:border-[var(--theme-ink-strong)] text-[var(--theme-ink-primary)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
-                  >
-                    {copiedDoc ? <Check size={13} className="text-[var(--theme-success)]" /> : <Copy size={13} />}
-                  </button>
-                </Tooltip>
-              </div>
-            </div>
-
-            {/* Editorial Document Reader: Fixed Crisp Hanji White Paper Sheet (#FFFFFF / #111111) */}
-            <div
-              data-paper-fixed="true"
-              className="paper-sheet flex-1 overflow-y-auto px-6 sm:px-10 py-8 bg-[#FFFFFF] text-[#111111] custom-scroll"
-            >
-              <div className="max-w-3xl mx-auto space-y-6">
-                <div className="pb-4 border-b border-[#E4E2DC] space-y-1.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-xs text-[#52524E] min-w-0">
-                      <span className="font-mono text-[#111111] font-medium shrink-0">{activeDoc.relativePath}</span>
-                      <span className="text-[#CBC8BF] shrink-0" aria-hidden="true">·</span>
-                      <span className="truncate">{activeDoc.description}</span>
-                    </div>
-                    {docImpactMap[activeDoc.id] && docImpactMap[activeDoc.id] !== 'idle' && (
-                      <span
-                        className={`text-[11px] font-medium whitespace-nowrap shrink-0 ${
-                          docImpactMap[activeDoc.id] === 'locked'
-                            ? 'text-[#8A5314]'
-                            : 'text-[#1F5132]'
-                        }`}
-                      >
-                        {docImpactMap[activeDoc.id] === 'locked'
-                          ? pick({ ko: '잠금 보호됨', en: 'Locked', ja: 'ロック保護', id: 'Terkunci' })
-                          : pick({ ko: '최신 반영됨', en: 'Updated', ja: '最新反映', id: 'Diperbarui' })}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {docViewMode === 'raw' ? (
-                  <pre className="whitespace-pre-wrap leading-[1.8] text-[#1C1C1A] font-mono text-xs sm:text-[13px] select-text">
-                    {activeDoc.content}
-                  </pre>
-                ) : (
-                  <div className="select-text text-[#2B2B29] text-[13.5px] leading-[1.8] space-y-4">
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        h1: ({ children }) => (
-                          <h1 className="text-xl sm:text-[22px] font-bold tracking-tight text-[#0A0A0C] pb-2.5 border-b border-[#E4E2DC] mt-2 mb-4">
-                            {children}
-                          </h1>
-                        ),
-                        h2: ({ children }) => (
-                          <h2 className="text-base sm:text-[17px] font-bold tracking-tight text-[#0A0A0C] pt-4 pb-1.5 border-b border-[#E4E2DC] mt-6 mb-3">
-                            {children}
-                          </h2>
-                        ),
-                        h3: ({ children }) => (
-                          <h3 className="text-sm sm:text-[15px] font-semibold text-[#111111] mt-5 mb-2">
-                            {children}
-                          </h3>
-                        ),
-                        h4: ({ children }) => (
-                          <h4 className="text-[13.5px] font-semibold text-[#111111] mt-4 mb-1.5">
-                            {children}
-                          </h4>
-                        ),
-                        p: ({ children }) => (
-                          <p className="text-[13.5px] leading-[1.8] text-[#2B2B29] my-2.5">
-                            {children}
-                          </p>
-                        ),
-                        ul: ({ children }) => (
-                          <ul className="list-disc pl-5 space-y-1.5 my-2.5 text-[13.5px] leading-[1.75] text-[#2B2B29]">
-                            {children}
-                          </ul>
-                        ),
-                        ol: ({ children }) => (
-                          <ol className="list-decimal pl-5 space-y-1.5 my-2.5 text-[13.5px] leading-[1.75] text-[#2B2B29]">
-                            {children}
-                          </ol>
-                        ),
-                        li: ({ children }) => (
-                          <li className="leading-[1.75] pl-0.5">{children}</li>
-                        ),
-                        blockquote: ({ children }) => (
-                          <blockquote className="my-4 px-4 py-3 bg-[#F6F5F1] border border-[#E4E2DC] rounded-[2px] text-[#2B2B29] text-[13px] leading-[1.75]">
-                            {children}
-                          </blockquote>
-                        ),
-                        hr: () => <hr className="my-6 border-t border-[#E4E2DC]" />,
-                        strong: ({ children }) => (
-                          <strong className="font-semibold text-[#0A0A0C]">{children}</strong>
-                        ),
-                        table: ({ children }) => (
-                          <div className="my-4 overflow-x-auto border border-[#E4E2DC] rounded-[2px]">
-                            <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
-                              {children}
-                            </table>
-                          </div>
-                        ),
-                        thead: ({ children }) => (
-                          <thead className="bg-[#F6F5F1] border-b border-[#E4E2DC] text-[#111111] font-semibold">
-                            {children}
-                          </thead>
-                        ),
-                        tbody: ({ children }) => (
-                          <tbody className="divide-y divide-[#E4E2DC]">{children}</tbody>
-                        ),
-                        tr: ({ children }) => (
-                          <tr className="hover:bg-[#FAF9F6] transition-colors">{children}</tr>
-                        ),
-                        th: ({ children }) => (
-                          <th className="px-3.5 py-2.5 font-semibold text-[#111111] whitespace-nowrap">
-                            {children}
-                          </th>
-                        ),
-                        td: ({ children }) => (
-                          <td className="px-3.5 py-2.5 text-[#2B2B29] align-top tabular-nums">
-                            {children}
-                          </td>
-                        ),
-                        pre: ({ children }) => (
-                          <pre className="my-4 p-4 bg-[#F6F5F1] border border-[#E4E2DC] rounded-[2px] overflow-x-auto text-[12px] leading-[1.7] text-[#111111] font-mono">
-                            {children}
-                          </pre>
-                        ),
-                        code: ({ className, children, ...props }) => {
-                          const isBlock = Boolean(className);
-                          if (isBlock) {
-                            return (
-                              <code className={`${className || ''} font-mono text-[12px] text-[#111111]`} {...props}>
-                                {children}
-                              </code>
-                            );
-                          }
-                          return (
-                            <code
-                              className="px-1.5 py-0.5 bg-[#F6F5F1] border border-[#E4E2DC] rounded-[2px] font-mono text-[12px] text-[#111111]"
-                              {...props}
-                            >
-                              {children}
-                            </code>
-                          );
-                        },
-                      }}
-                    >
-                      {formattedDocContent}
-                    </ReactMarkdown>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: Visual Sitemap & Real-time D3 Tree */}
+        {/* TAB 2: Visual Sitemap & Real-time D3 Tree */}
         {activeTab === 'sitemap' && (
           <div className="w-full h-full flex flex-col overflow-hidden bg-[var(--theme-canvas)]">
             <VisualSitemap 

@@ -1,10 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
-  ChevronDown, Check, Menu, X, ChevronRight, User, LayoutGrid,
-  Globe, Settings, HelpCircle, UserPlus, LogIn, LogOut,
-  Compass, Users, Layers, Database, Palette, LayoutTemplate, Cpu, CalendarRange, Rocket,
-  PenLine, Eye
+  ChevronDown, Check, Menu, X, ChevronRight, User, LayoutGrid
 } from 'lucide-react';
 import { Language } from '../../../types';
 import { getChapters } from '../../../lib/chapterData';
@@ -65,17 +62,6 @@ const CHAPTER_SHORT_LABELS_MAP: Record<Language, Record<number, string>> = {
   },
 };
 
-const CHAPTER_NAV_ICONS: Record<number, React.ElementType> = {
-  1: Compass,
-  2: Users,
-  3: Layers,
-  4: Database,
-  5: Palette,
-  6: LayoutTemplate,
-  7: Cpu,
-  8: CalendarRange,
-  9: Rocket,
-};
 
 export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps = {}) {
   const navigate = useNavigate();
@@ -321,42 +307,16 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
       >
         {/* Left: Brand Mark + Editable Project Title */}
         <div className="flex items-center gap-3 sm:gap-4 h-full min-w-0">
-          {isWorkspaceRoute ? (
-            <Tooltip
-              content={pick({ ko: '고구마 스튜디오 홈으로 이동', en: 'Go to GOGUMA Studio Home', ja: 'GOGUMAスタジオホームへ', id: 'Ke Beranda GOGUMA Studio' })}
-              position="bottom"
-              className="h-full"
-            >
-              <button
-                type="button"
-                onClick={() => navigateFromMenu('/')}
-                className="h-full px-3 sm:px-4 -ml-3 sm:-ml-4 flex items-center justify-center text-[var(--theme-bar-text)] bg-[var(--theme-bar-bg)] rounded-none hover:text-[var(--theme-bar-accent)] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
-                aria-label={pick({ ko: '고구마 스튜디오 홈으로 이동', en: 'Go to GOGUMA Studio Home', ja: 'GOGUMAスタジオホームへ', id: 'Ke Beranda GOGUMA Studio' })}
-              >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="shrink-0"
-                  aria-hidden="true"
-                >
-                  <rect x="2" y="2" width="20" height="20" stroke="currentColor" strokeWidth="1.75" />
-                  <path
-                    d="M7.5 14.5C7.5 11.2 10.6 7.5 14.8 7.5C16.2 7.5 17 8.4 17 9.8C17 13.4 13.7 16.5 9.8 16.5C8.3 16.5 7.5 15.7 7.5 14.5Z"
-                    fill="currentColor"
-                  />
-                  <path d="M14.5 7.5C15.2 6.3 16.3 5.6 17.5 5.5" stroke="var(--theme-bar-accent)" strokeWidth="1.75" strokeLinecap="round" />
-                </svg>
-              </button>
-            </Tooltip>
-          ) : (
+          <Tooltip
+            content={pick({ ko: '고구마 스튜디오 홈으로 이동', en: 'Go to GOGUMA Studio Home', ja: 'GOGUMAスタジオホームへ', id: 'Ke Beranda GOGUMA Studio' })}
+            position="bottom"
+            className="h-full"
+          >
             <button
               type="button"
               onClick={() => navigateFromMenu('/')}
-              className="h-full px-3 sm:px-4 -ml-3 sm:-ml-4 flex items-center gap-1.5 text-[13px] sm:text-[14px] font-bold text-[var(--theme-bar-text)] bg-[var(--theme-bar-bg)] rounded-none hover:text-[var(--theme-bar-accent)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              title={pick({ ko: '고구마 스튜디오 홈으로 이동', en: 'Go to GOGUMA Studio Home', ja: 'GOGUMAスタジオホームへ', id: 'Ke Beranda GOGUMA Studio' })}
+              className="h-full px-3 sm:px-4 -ml-3 sm:-ml-4 flex items-center gap-1.5 text-[13px] sm:text-[14px] font-bold text-[var(--theme-bar-text)] bg-[var(--theme-bar-bg)] rounded-none hover:text-[var(--theme-bar-accent)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
+              aria-label={pick({ ko: '고구마 스튜디오 홈으로 이동', en: 'Go to GOGUMA Studio Home', ja: 'GOGUMAスタジオホームへ', id: 'Ke Beranda GOGUMA Studio' })}
             >
               <svg
                 width="15"
@@ -378,7 +338,7 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
                 {pick({ ko: '고구마', en: 'GOGUMA', ja: 'GOGUMA', id: 'GOGUMA' })}
               </span>
             </button>
-          )}
+          </Tooltip>
 
           {isWorkspaceRoute && (
             <>
@@ -424,47 +384,22 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
 
           {/* 1. [GOGUMA Apps] */}
           <div className="relative flex items-stretch">
-            {isWorkspaceRoute ? (
-              <Tooltip
-                content={pick({ ko: '고구마 앱스', en: 'GOGUMA Apps', ja: 'GOGUMA Apps', id: 'Aplikasi GOGUMA' })}
-                position="bottom"
-                className="h-full"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsAppsMenuOpen(prev => !prev);
-                    setIsLangMenuOpen(false);
-                    setIsHelpMenuOpen(false);
-                  }}
-                  aria-label={pick({ ko: '고구마 앱스', en: 'GOGUMA Apps', ja: 'GOGUMA Apps', id: 'Aplikasi GOGUMA' })}
-                  className={`h-full px-3.5 sm:px-4 flex items-center justify-center rounded-none transition-colors cursor-pointer ${
-                    isAppsMenuOpen
-                      ? 'bg-[var(--theme-hover-bg)] text-[var(--theme-hover-text)]'
-                      : 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                  }`}
-                >
-                  <LayoutGrid size={16} className="shrink-0" />
-                </button>
-              </Tooltip>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsAppsMenuOpen(prev => !prev);
-                  setIsLangMenuOpen(false);
-                  setIsHelpMenuOpen(false);
-                }}
-                className={`h-full px-3 sm:px-4 flex items-center gap-1.5 text-[13px] sm:text-[14px] font-bold rounded-none transition-colors cursor-pointer whitespace-nowrap ${
-                  isAppsMenuOpen
-                    ? 'bg-[var(--theme-hover-bg)] text-[var(--theme-hover-text)]'
-                    : 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                }`}
-              >
-                <LayoutGrid size={15} className="shrink-0" />
-                <span>{pick({ ko: '고구마 앱스', en: 'GOGUMA Apps', ja: 'GOGUMA Apps', id: 'Aplikasi GOGUMA' })}</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setIsAppsMenuOpen(prev => !prev);
+                setIsLangMenuOpen(false);
+                setIsHelpMenuOpen(false);
+              }}
+              className={`h-full px-3 sm:px-4 flex items-center gap-1.5 text-[13px] sm:text-[14px] font-bold rounded-none transition-colors cursor-pointer whitespace-nowrap ${
+                isAppsMenuOpen
+                  ? 'bg-[var(--theme-hover-bg)] text-[var(--theme-hover-text)]'
+                  : 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
+              }`}
+            >
+              <LayoutGrid size={15} className="shrink-0" />
+              <span>{pick({ ko: '고구마 앱스', en: 'GOGUMA Apps', ja: 'GOGUMA Apps', id: 'Aplikasi GOGUMA' })}</span>
+            </button>
 
             {isAppsMenuOpen && (
               <div className="absolute right-0 top-full w-56 bg-[var(--theme-bar-bg)] border border-white/25 z-[70] rounded-none divide-y divide-white/15 shadow-xl">
@@ -486,418 +421,185 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
 
           {/* 2. Language selector */}
           <div className="relative flex items-stretch">
-            {isWorkspaceRoute ? (
-              <Tooltip
-                content={pick({
-                  ko: `언어 선택 (${language === 'ko' ? '한국어' : language === 'en' ? 'English' : language === 'ja' ? '日本語' : 'Indonesia'})`,
-                  en: `Language (${language.toUpperCase()})`,
-                  ja: `言語選択 (${language.toUpperCase()})`,
-                  id: `Pilih Bahasa (${language.toUpperCase()})`,
-                })}
-                position="bottom"
-                className="h-full"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsLangMenuOpen(prev => !prev);
-                    setIsAppsMenuOpen(false);
-                    setIsHelpMenuOpen(false);
-                  }}
-                  className={`h-full px-3.5 sm:px-4 flex items-center justify-center rounded-none transition-colors cursor-pointer ${
-                    isLangMenuOpen
-                      ? 'bg-[var(--theme-hover-bg)] text-[var(--theme-hover-text)]'
-                      : 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                  }`}
-                  aria-label={pick({ ko: '언어 선택', en: 'Select language', ja: '言語選択', id: 'Pilih bahasa' })}
-                >
-                  <Globe size={16} className="shrink-0" />
-                </button>
-              </Tooltip>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsLangMenuOpen(prev => !prev);
-                  setIsAppsMenuOpen(false);
-                  setIsHelpMenuOpen(false);
-                }}
-                className={`h-full px-3 sm:px-4 flex items-center gap-1.5 text-[13px] sm:text-[14px] font-bold rounded-none transition-colors cursor-pointer whitespace-nowrap ${
-                  isLangMenuOpen
-                    ? 'bg-[var(--theme-hover-bg)] text-[var(--theme-hover-text)]'
-                    : 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                }`}
-                aria-label={pick({ ko: '언어 선택', en: 'Select language', ja: '言語選択', id: 'Pilih bahasa' })}
-              >
-                <span className="tracking-tight">
-                  {language === 'ko' ? '한' : language === 'en' ? 'EN' : language === 'ja' ? '日' : 'ID'}
-                </span>
-                <ChevronDown size={13} className="shrink-0" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setIsLangMenuOpen(prev => !prev);
+                setIsAppsMenuOpen(false);
+                setIsHelpMenuOpen(false);
+              }}
+              className={`h-full px-3 sm:px-4 flex items-center gap-1.5 text-[13px] sm:text-[14px] font-bold rounded-none transition-colors cursor-pointer whitespace-nowrap ${
+                isLangMenuOpen
+                  ? 'bg-[var(--theme-hover-bg)] text-[var(--theme-hover-text)]'
+                  : 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
+              }`}
+              aria-label={pick({ ko: '언어 선택', en: 'Select language', ja: '言語選択', id: 'Pilih bahasa' })}
+            >
+              <span className="tracking-tight">
+                {language === 'ko' ? '한' : language === 'en' ? 'EN' : language === 'ja' ? '日' : 'ID'}
+              </span>
+              <ChevronDown size={13} className="shrink-0" />
+            </button>
 
             {isLangMenuOpen && (
               <div
                 role="menu"
                 className="absolute right-0 top-full w-48 bg-[var(--theme-bar-bg)] border border-white/25 z-[70] rounded-none divide-y divide-white/15 shadow-xl"
               >
-                {isWorkspaceRoute ? (
-                  <>
-                    <div
-                      role="menuitem"
-                      tabIndex={0}
-                      onClick={() => {
-                        setLanguage('system');
-                        setIsLangMenuOpen(false);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setLanguage('system');
-                          setIsLangMenuOpen(false);
-                        }
-                      }}
-                      className={`w-full px-4 py-2.5 text-left text-[12px] font-bold rounded-none flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                        isSystemLanguage
-                          ? 'bg-white/10 text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                          : 'text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                      }`}
-                    >
-                      <span className="truncate">
-                        {pick({
-                          ko: `자동 (${systemLanguage.toUpperCase()})`,
-                          en: `Auto (${systemLanguage.toUpperCase()})`,
-                          ja: `自動 (${systemLanguage.toUpperCase()})`,
-                          id: `Auto (${systemLanguage.toUpperCase()})`,
-                        })}
-                      </span>
-                      {isSystemLanguage && <Check size={13} className="shrink-0" />}
-                    </div>
-                    {(
-                      [
-                        { code: 'ko', label: '한국어' },
-                        { code: 'en', label: 'English' },
-                        { code: 'ja', label: '日本語' },
-                        { code: 'id', label: 'Indonesia' },
-                      ] as { code: Language; label: string }[]
-                    ).map((opt) => {
-                      const isManualSelected = !isSystemLanguage && language === opt.code;
-                      return (
-                        <div
-                          key={opt.code}
-                          role="menuitem"
-                          tabIndex={0}
-                          onClick={() => {
-                            setLanguage(opt.code);
-                            setIsLangMenuOpen(false);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              setLanguage(opt.code);
-                              setIsLangMenuOpen(false);
-                            }
-                          }}
-                          className={`w-full px-4 py-3 text-left text-[13px] font-bold rounded-none flex items-center justify-between transition-colors cursor-pointer ${
-                            isManualSelected
-                              ? 'bg-white/10 text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                              : 'text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                          }`}
-                        >
-                          <span>{opt.label}</span>
-                          {isManualSelected && <Check size={13} className="shrink-0" />}
-                        </div>
-                      );
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setLanguage('system');
+                    setIsLangMenuOpen(false);
+                  }}
+                  className={`w-full px-4 py-2.5 text-left text-[12px] font-bold rounded-none flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                    isSystemLanguage
+                      ? 'bg-white/10 text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
+                      : 'text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
+                  }`}
+                >
+                  <span className="truncate">
+                    {pick({
+                      ko: `자동 (${systemLanguage.toUpperCase()})`,
+                      en: `Auto (${systemLanguage.toUpperCase()})`,
+                      ja: `自動 (${systemLanguage.toUpperCase()})`,
+                      id: `Auto (${systemLanguage.toUpperCase()})`,
                     })}
-                  </>
-                ) : (
-                  <>
+                  </span>
+                  {isSystemLanguage && <Check size={13} className="shrink-0" />}
+                </button>
+                {(
+                  [
+                    { code: 'ko', label: '한국어' },
+                    { code: 'en', label: 'English' },
+                    { code: 'ja', label: '日本語' },
+                    { code: 'id', label: 'Indonesia' },
+                  ] as { code: Language; label: string }[]
+                ).map((opt) => {
+                  const isManualSelected = !isSystemLanguage && language === opt.code;
+                  return (
                     <button
+                      key={opt.code}
                       type="button"
+                      role="menuitem"
                       onClick={() => {
-                        setLanguage('system');
+                        setLanguage(opt.code);
                         setIsLangMenuOpen(false);
                       }}
-                      className={`w-full px-4 py-2.5 text-left text-[12px] font-bold rounded-none flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                        isSystemLanguage
+                      className={`w-full px-4 py-3 text-left text-[13px] font-bold rounded-none flex items-center justify-between transition-colors cursor-pointer ${
+                        isManualSelected
                           ? 'bg-white/10 text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
                           : 'text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
                       }`}
                     >
-                      <span className="truncate">
-                        {pick({
-                          ko: `자동 (${systemLanguage.toUpperCase()})`,
-                          en: `Auto (${systemLanguage.toUpperCase()})`,
-                          ja: `自動 (${systemLanguage.toUpperCase()})`,
-                          id: `Auto (${systemLanguage.toUpperCase()})`,
-                        })}
-                      </span>
-                      {isSystemLanguage && <Check size={13} className="shrink-0" />}
+                      <span>{opt.label}</span>
+                      {isManualSelected && <Check size={13} className="shrink-0" />}
                     </button>
-                    {(
-                      [
-                        { code: 'ko', label: '한국어' },
-                        { code: 'en', label: 'English' },
-                        { code: 'ja', label: '日本語' },
-                        { code: 'id', label: 'Indonesia' },
-                      ] as { code: Language; label: string }[]
-                    ).map((opt) => {
-                      const isManualSelected = !isSystemLanguage && language === opt.code;
-                      return (
-                        <button
-                          key={opt.code}
-                          type="button"
-                          onClick={() => {
-                            setLanguage(opt.code);
-                            setIsLangMenuOpen(false);
-                          }}
-                          className={`w-full px-4 py-3 text-left text-[13px] font-bold rounded-none flex items-center justify-between transition-colors cursor-pointer ${
-                            isManualSelected
-                              ? 'bg-white/10 text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                              : 'text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                          }`}
-                        >
-                          <span>{opt.label}</span>
-                          {isManualSelected && <Check size={13} className="shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </>
-                )}
+                  );
+                })}
               </div>
             )}
           </div>
 
           {/* 3. [Settings] Direct Main Entry */}
-          {isWorkspaceRoute ? (
-            <Tooltip
-              content={pick({ ko: '환경 설정', en: 'Settings', ja: '設定', id: 'Setelan' })}
-              position="bottom"
-              className="hidden sm:inline-flex h-full"
-            >
-              <button
-                type="button"
-                onClick={() => navigateFromMenu('/settings?tab=engine')}
-                aria-label={pick({ ko: '환경 설정', en: 'Settings', ja: '設定', id: 'Setelan' })}
-                className={`h-full px-3.5 sm:px-4 flex items-center justify-center rounded-none transition-colors cursor-pointer ${
-                  isSettingsRoute
-                    ? 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                    : 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                }`}
-              >
-                <Settings size={16} />
-              </button>
-            </Tooltip>
-          ) : (
+          <button
+            type="button"
+            onClick={() => navigateFromMenu('/settings?tab=engine')}
+            className={`hidden sm:flex h-full px-3 sm:px-4 items-center text-[13px] sm:text-[14px] font-bold rounded-none transition-colors cursor-pointer whitespace-nowrap ${
+              isSettingsRoute
+                ? 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
+                : 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
+            }`}
+          >
+            <span>{pick({ ko: '환경 설정', en: 'Settings', ja: '設定', id: 'Setelan' })}</span>
+          </button>
+
+          {/* 4. [Help] */}
+          <div className="relative hidden sm:flex items-stretch">
             <button
               type="button"
-              onClick={() => navigateFromMenu('/settings?tab=engine')}
-              className={`hidden sm:flex h-full px-3 sm:px-4 items-center text-[13px] sm:text-[14px] font-bold rounded-none transition-colors cursor-pointer whitespace-nowrap ${
-                isSettingsRoute
+              onClick={() => {
+                setIsHelpMenuOpen(prev => !prev);
+                setIsAppsMenuOpen(false);
+                setIsLangMenuOpen(false);
+              }}
+              className={`h-full px-3 sm:px-4 flex items-center gap-1 text-[13px] sm:text-[14px] font-bold rounded-none transition-colors cursor-pointer whitespace-nowrap ${
+                isHelpMenuOpen
+                  ? 'bg-[var(--theme-hover-bg)] text-[var(--theme-hover-text)]'
+                  : isHelpRoute
                   ? 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
                   : 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
               }`}
             >
-              <span>{pick({ ko: '환경 설정', en: 'Settings', ja: '設定', id: 'Setelan' })}</span>
+              <span>{pick({ ko: '도움말', en: 'Help', ja: 'ヘルプ', id: 'Bantuan' })}</span>
+              <ChevronDown size={13} className="shrink-0" />
             </button>
-          )}
-
-          {/* 4. [Help] */}
-          <div className="relative hidden sm:flex items-stretch">
-            {isWorkspaceRoute ? (
-              <Tooltip
-                content={pick({ ko: '도움말 및 가이드', en: 'Help & Guides', ja: 'ヘルプ', id: 'Bantuan' })}
-                position="bottom"
-                className="h-full"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsHelpMenuOpen(prev => !prev);
-                    setIsAppsMenuOpen(false);
-                    setIsLangMenuOpen(false);
-                  }}
-                  aria-label={pick({ ko: '도움말', en: 'Help', ja: 'ヘルプ', id: 'Bantuan' })}
-                  className={`h-full px-3.5 sm:px-4 flex items-center justify-center rounded-none transition-colors cursor-pointer ${
-                    isHelpMenuOpen
-                      ? 'bg-[var(--theme-hover-bg)] text-[var(--theme-hover-text)]'
-                      : isHelpRoute
-                      ? 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                      : 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                  }`}
-                >
-                  <HelpCircle size={16} />
-                </button>
-              </Tooltip>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsHelpMenuOpen(prev => !prev);
-                  setIsAppsMenuOpen(false);
-                  setIsLangMenuOpen(false);
-                }}
-                className={`h-full px-3 sm:px-4 flex items-center gap-1 text-[13px] sm:text-[14px] font-bold rounded-none transition-colors cursor-pointer whitespace-nowrap ${
-                  isHelpMenuOpen
-                    ? 'bg-[var(--theme-hover-bg)] text-[var(--theme-hover-text)]'
-                    : isHelpRoute
-                    ? 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-accent)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                    : 'bg-[var(--theme-bar-bg)] text-[var(--theme-bar-text)] hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)]'
-                }`}
-              >
-                <span>{pick({ ko: '도움말', en: 'Help', ja: 'ヘルプ', id: 'Bantuan' })}</span>
-                <ChevronDown size={13} className="shrink-0" />
-              </button>
-            )}
 
             {isHelpMenuOpen && (
               <div
                 role="menu"
                 className="absolute right-0 top-full w-60 bg-[var(--theme-bar-bg)] border border-white/25 z-[70] rounded-none divide-y divide-white/15 shadow-xl"
               >
-                {HELP_MENU_ITEMS.map((item) =>
-                  isWorkspaceRoute ? (
-                    <div
-                      key={item.id}
-                      role="menuitem"
-                      tabIndex={0}
-                      onClick={item.action}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          item.action();
-                        }
-                      }}
-                      className="w-full px-4 py-3 text-left text-[13px] font-bold text-[var(--theme-bar-text)] rounded-none flex items-center justify-between gap-2 hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <span>{item.label}</span>
-                      <ChevronRight size={13} className="shrink-0 opacity-60" />
-                    </div>
-                  ) : (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={item.action}
-                      className="w-full px-4 py-3 text-left text-[13px] font-bold text-[var(--theme-bar-text)] rounded-none flex items-center justify-between gap-2 hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <span>{item.label}</span>
-                      <ChevronRight size={13} className="shrink-0 opacity-60" />
-                    </button>
-                  )
-                )}
+                {HELP_MENU_ITEMS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    onClick={item.action}
+                    className="w-full px-4 py-3 text-left text-[13px] font-bold text-[var(--theme-bar-text)] rounded-none flex items-center justify-between gap-2 hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <span>{item.label}</span>
+                    <ChevronRight size={13} className="shrink-0 opacity-60" />
+                  </button>
+                ))}
               </div>
             )}
           </div>
 
           {/* 5. Create Local Account */}
           {(!currentUser || currentUser.isAnonymous) && (
-            isWorkspaceRoute ? (
-              <Tooltip
-                content={
-                  currentUser?.isAnonymous
-                    ? pick({ ko: '정식 프로필 등록', en: 'Register Profile', ja: '本登録', id: 'Daftar Profil' })
-                    : pick({ ko: '로컬 계정 만들기', en: 'Create Account', ja: 'ローカル作成', id: 'Buat Akun Lokal' })
-                }
-                position="bottom"
-                className="hidden md:inline-flex h-full"
-              >
-                <button
-                  type="button"
-                  onClick={() => navigateFromMenu('/create-account')}
-                  aria-label={
-                    currentUser?.isAnonymous
-                      ? pick({ ko: '정식 프로필 등록', en: 'Register Profile', ja: '本登録', id: 'Daftar Profil' })
-                      : pick({ ko: '로컬 계정 만들기', en: 'Create Account', ja: 'ローカル作成', id: 'Buat Akun Lokal' })
-                  }
-                  className="h-full px-3.5 sm:px-4 flex items-center justify-center text-[var(--theme-bar-text)] bg-[var(--theme-bar-bg)] rounded-none hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer"
-                >
-                  <UserPlus size={16} />
-                </button>
-              </Tooltip>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigateFromMenu('/create-account')}
-                className="hidden md:flex h-full px-3 sm:px-4 items-center text-[13px] sm:text-[14px] font-bold text-[var(--theme-bar-text)] bg-[var(--theme-bar-bg)] rounded-none hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                {currentUser?.isAnonymous
-                  ? pick({ ko: '정식 프로필 등록', en: 'Register Profile', ja: '本登録', id: 'Daftar Profil' })
-                  : pick({ ko: '로컬 계정 만들기', en: 'Create Account', ja: 'ローカル作成', id: 'Buat Akun Lokal' })}
-              </button>
-            )
-          )}
-
-          {/* 6. Sign In / Sign Out */}
-          {isWorkspaceRoute ? (
-            <Tooltip
-              content={
-                currentUser
-                  ? pick({ ko: '로그아웃', en: 'Sign Out', ja: 'ログアウト', id: 'Keluar' })
-                  : pick({ ko: '로그인', en: 'Sign In', ja: 'ログイン', id: 'Masuk' })
-              }
-              position="bottom"
-              className="h-full"
-            >
-              <button
-                type="button"
-                onClick={() => navigateFromMenu(currentUser ? '/logout' : '/login')}
-                aria-label={
-                  currentUser
-                    ? pick({ ko: '로그아웃', en: 'Sign Out', ja: 'ログアウト', id: 'Keluar' })
-                    : pick({ ko: '로그인', en: 'Sign In', ja: 'ログイン', id: 'Masuk' })
-                }
-                className="h-full px-3.5 sm:px-4 flex items-center justify-center text-[var(--theme-bar-text)] bg-[var(--theme-bar-bg)] rounded-none hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer"
-              >
-                {currentUser ? <LogOut size={16} /> : <LogIn size={16} />}
-              </button>
-            </Tooltip>
-          ) : (
             <button
               type="button"
-              onClick={() => navigateFromMenu(currentUser ? '/logout' : '/login')}
-              className="h-full px-3 sm:px-4 flex items-center text-[13px] sm:text-[14px] font-bold text-[var(--theme-bar-text)] bg-[var(--theme-bar-bg)] rounded-none hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer whitespace-nowrap"
+              onClick={() => navigateFromMenu('/create-account')}
+              className="hidden md:flex h-full px-3 sm:px-4 items-center text-[13px] sm:text-[14px] font-bold text-[var(--theme-bar-text)] bg-[var(--theme-bar-bg)] rounded-none hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer whitespace-nowrap"
             >
-              {currentUser
-                ? pick({ ko: '로그아웃', en: 'Sign Out', ja: 'ログアウト', id: 'Keluar' })
-                : pick({ ko: '로그인', en: 'Sign In', ja: 'ログイン', id: 'Masuk' })}
+              {currentUser?.isAnonymous
+                ? pick({ ko: '정식 프로필 등록', en: 'Register Profile', ja: '本登録', id: 'Daftar Profil' })
+                : pick({ ko: '로컬 계정 만들기', en: 'Create Account', ja: 'ローカル作成', id: 'Buat Akun Lokal' })}
             </button>
           )}
 
+          {/* 6. Sign In / Sign Out */}
+          <button
+            type="button"
+            onClick={() => navigateFromMenu(currentUser ? '/logout' : '/login')}
+            className="h-full px-3 sm:px-4 flex items-center text-[13px] sm:text-[14px] font-bold text-[var(--theme-bar-text)] bg-[var(--theme-bar-bg)] rounded-none hover:bg-[var(--theme-hover-bg)] hover:text-[var(--theme-hover-text)] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {currentUser
+              ? pick({ ko: '로그아웃', en: 'Sign Out', ja: 'ログアウト', id: 'Keluar' })
+              : pick({ ko: '로그인', en: 'Sign In', ja: 'ログイン', id: 'Masuk' })}
+          </button>
+
           {/* 7. Account Icon */}
-          {isWorkspaceRoute ? (
-            <Tooltip
-              content={
-                currentUser?.displayName
-                  ? `${currentUser.displayName} (${pick({ ko: '내 계정', en: 'My Account', ja: 'マイアカウント', id: 'Akun Saya' })})`
-                  : pick({ ko: '내 계정', en: 'My Account', ja: 'マイアカウント', id: 'Akun Saya' })
-              }
-              position="bottom"
-              className="h-full"
-            >
-              <button
-                type="button"
-                onClick={() => navigateFromMenu(currentUser ? '/profile' : '/login')}
-                className="h-full px-3.5 sm:px-4 flex items-center justify-center text-[var(--theme-bar-text)] bg-[var(--theme-bar-bg)] rounded-none hover:text-[var(--theme-bar-accent)] transition-colors cursor-pointer shrink-0"
-                aria-label={pick({ ko: '내 계정', en: 'My Account', ja: 'マイアカウント', id: 'Akun Saya' })}
-              >
-                <User size={18} />
-              </button>
-            </Tooltip>
-          ) : (
+          <Tooltip
+            content={
+              currentUser?.displayName
+                ? `${currentUser.displayName} (${pick({ ko: '내 계정', en: 'My Account', ja: 'マイアカウント', id: 'Akun Saya' })})`
+                : pick({ ko: '내 계정', en: 'My Account', ja: 'マイアカウント', id: 'Akun Saya' })
+            }
+            position="bottom"
+            className="h-full"
+          >
             <button
               type="button"
               onClick={() => navigateFromMenu(currentUser ? '/profile' : '/login')}
               className="h-full px-3.5 sm:px-4 flex items-center justify-center text-[var(--theme-bar-text)] bg-[var(--theme-bar-bg)] rounded-none hover:text-[var(--theme-bar-accent)] transition-colors cursor-pointer shrink-0"
               aria-label={pick({ ko: '내 계정', en: 'My Account', ja: 'マイアカウント', id: 'Akun Saya' })}
-              title={
-                currentUser?.displayName
-                  ? `${currentUser.displayName} (${pick({ ko: '내 계정', en: 'My Account', ja: 'マイアカウント', id: 'Akun Saya' })})`
-                  : pick({ ko: '내 계정', en: 'My Account', ja: 'マイアカウント', id: 'Akun Saya' })
-              }
             >
               <User size={18} />
             </button>
-          )}
+          </Tooltip>
         </div>
       </div>
 
@@ -905,41 +607,41 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
       <header className="relative z-30 bg-[var(--theme-canvas)] border-b border-[var(--theme-border-hairline)]">
         {isWorkspaceRoute ? (
           <nav
-            className="hidden lg:grid grid-cols-9 divide-x divide-[var(--theme-border-hairline)] h-16 w-full"
+            className="hidden lg:grid grid-cols-9 divide-x divide-[var(--theme-border-hairline)] h-20 w-full"
             aria-label={pick({ ko: '기획서 주요 메뉴', en: 'Specification Navigation', ja: '仕様書メインメニュー', id: 'Navigasi Spesifikasi' })}
           >
             {chapters.map((ch) => {
               const isCurrent = ch.id === currentChapter;
               const isDone = completedChapters.has(ch.id);
-              const ChapterIcon = CHAPTER_NAV_ICONS[ch.id] || Compass;
-              const chapterTooltip = `0${ch.id}. ${shortLabels[ch.id] || ch.title} — ${ch.title}`;
+              const shortLabel = shortLabels[ch.id] || ch.title;
 
               return (
-                <Tooltip key={ch.id} content={chapterTooltip} position="bottom" className="h-full w-full">
-                  <button
-                    type="button"
-                    onClick={() => handleChapterClick(ch.id)}
-                    aria-label={chapterTooltip}
-                    aria-current={isCurrent ? 'step' : undefined}
-                    className={`relative h-full w-full flex items-center justify-center transition-colors duration-150 cursor-pointer ${
-                      isCurrent
-                        ? 'bg-[var(--theme-stage)] text-[var(--theme-ink-strong)]'
-                        : 'bg-[var(--theme-canvas)] text-[var(--theme-ink-secondary)] hover:bg-[var(--theme-btn-bg)] hover:text-[var(--theme-btn-text)]'
-                    }`}
-                  >
-                    <ChapterIcon size={19} strokeWidth={isCurrent ? 2.2 : 1.75} />
-                    {isDone && (
-                      <Check
-                        size={11}
-                        strokeWidth={2.75}
-                        className="absolute top-2.5 right-3 text-[var(--theme-ink-strong)] opacity-75"
-                      />
-                    )}
-                    {isCurrent && (
-                      <span className="absolute bottom-0 left-0 right-0 h-[3px] bg-[var(--theme-ink-strong)]" />
-                    )}
-                  </button>
-                </Tooltip>
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => handleChapterClick(ch.id)}
+                  aria-current={isCurrent ? 'step' : undefined}
+                  title={ch.title}
+                  className={`relative h-full w-full px-2 flex items-center justify-center text-center ${
+                    language === 'ko'
+                      ? 'text-[17px] xl:text-[20px] 2xl:text-[23px]'
+                      : language === 'ja'
+                      ? 'text-[15px] xl:text-[18px] 2xl:text-[21px]'
+                      : 'text-[15px] xl:text-[17px] 2xl:text-[19px]'
+                  } font-extrabold tracking-[-0.03em] leading-none whitespace-nowrap transition-colors duration-150 cursor-pointer bg-[var(--theme-canvas)] text-[var(--theme-ink-primary)] hover:bg-[var(--theme-btn-bg)] hover:text-[var(--theme-btn-text)]`}
+                >
+                  <span className="truncate">{shortLabel}</span>
+                  {isDone && (
+                    <Check
+                      size={11}
+                      strokeWidth={2.75}
+                      className="absolute top-2.5 right-2.5 opacity-70"
+                    />
+                  )}
+                  {isCurrent && (
+                    <span className="absolute bottom-0 left-0 right-0 h-[3px] bg-[var(--theme-ink-strong)]" />
+                  )}
+                </button>
               );
             })}
           </nav>
@@ -1006,24 +708,16 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
         <div className="flex lg:hidden h-16 px-4 sm:px-6 items-center justify-between gap-4">
           <div className="flex items-center flex-1 justify-center min-w-0">
             {isWorkspaceRoute ? (
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-[14px] font-bold text-[var(--theme-ink-strong)] truncate">
+              <button
+                type="button"
+                onClick={() => setIsMobileChapterDrawerOpen(prev => !prev)}
+                className="h-10 px-3.5 rounded-[2px] border border-[var(--theme-ink-primary)] text-[15px] font-bold text-[var(--theme-ink-strong)] flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap max-w-[240px]"
+              >
+                <span className="truncate">
                   0{currentChapterObj.id}. {shortLabels[currentChapterObj.id] || currentChapterObj.title}
                 </span>
-                <Tooltip
-                  content={pick({ ko: '챕터 · 메뉴 전환', en: 'Switch Chapter / Menu', ja: '章・メニュー切替', id: 'Ganti Bab / Menu' })}
-                  position="bottom"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setIsMobileChapterDrawerOpen(prev => !prev)}
-                    aria-label={pick({ ko: '챕터 · 메뉴 전환', en: 'Switch Chapter / Menu', ja: '章・メニュー切替', id: 'Ganti Bab / Menu' })}
-                    className="h-9 w-9 rounded-[2px] border border-[var(--theme-ink-primary)] text-[var(--theme-ink-strong)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                  >
-                    <ChevronDown size={15} className={`transition-transform ${isMobileChapterDrawerOpen ? 'rotate-180' : ''}`} />
-                  </button>
-                </Tooltip>
-              </div>
+                <ChevronDown size={15} className={`shrink-0 transition-transform ${isMobileChapterDrawerOpen ? 'rotate-180' : ''}`} />
+              </button>
             ) : (
               <button
                 type="button"
@@ -1040,34 +734,28 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
             {isWorkspaceRoute ? (
               mobilePane && onChangeMobilePane && (
                 <div className="flex items-center bg-[var(--theme-stage)] p-0.5 rounded-[2px] border border-[var(--theme-border-hairline)] shrink-0">
-                  <Tooltip content={pick({ ko: '에디터', en: 'Editor', ja: 'エディタ', id: 'Editor' })} position="bottom">
-                    <button
-                      type="button"
-                      onClick={() => onChangeMobilePane('editor')}
-                      aria-label={pick({ ko: '에디터', en: 'Editor', ja: 'エディタ', id: 'Editor' })}
-                      className={`p-2 rounded-[2px] transition-colors cursor-pointer flex items-center justify-center ${
-                        mobilePane === 'editor'
-                          ? 'bg-[var(--theme-elevated)] text-[var(--theme-ink-strong)]'
-                          : 'text-[var(--theme-ink-body)] hover:text-[var(--theme-ink-strong)]'
-                      }`}
-                    >
-                      <PenLine size={15} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip content={pick({ ko: '미리보기', en: 'Preview', ja: 'プレビュー', id: 'Pratinjau' })} position="bottom">
-                    <button
-                      type="button"
-                      onClick={() => onChangeMobilePane('preview')}
-                      aria-label={pick({ ko: '미리보기', en: 'Preview', ja: 'プレビュー', id: 'Pratinjau' })}
-                      className={`p-2 rounded-[2px] transition-colors cursor-pointer flex items-center justify-center ${
-                        mobilePane === 'preview'
-                          ? 'bg-[var(--theme-elevated)] text-[var(--theme-ink-strong)]'
-                          : 'text-[var(--theme-ink-body)] hover:text-[var(--theme-ink-strong)]'
-                      }`}
-                    >
-                      <Eye size={15} />
-                    </button>
-                  </Tooltip>
+                  <button
+                    type="button"
+                    onClick={() => onChangeMobilePane('editor')}
+                    className={`px-3 py-1.5 rounded-[2px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      mobilePane === 'editor'
+                        ? 'bg-[var(--theme-elevated)] text-[var(--theme-ink-strong)]'
+                        : 'text-[var(--theme-ink-body)] hover:text-[var(--theme-ink-strong)]'
+                    }`}
+                  >
+                    {pick({ ko: '에디터', en: 'Editor', ja: 'エディタ', id: 'Editor' })}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeMobilePane('preview')}
+                    className={`px-3 py-1.5 rounded-[2px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      mobilePane === 'preview'
+                        ? 'bg-[var(--theme-elevated)] text-[var(--theme-ink-strong)]'
+                        : 'text-[var(--theme-ink-body)] hover:text-[var(--theme-ink-strong)]'
+                    }`}
+                  >
+                    {pick({ ko: '미리보기', en: 'Preview', ja: 'プレビュー', id: 'Pratinjau' })}
+                  </button>
                 </div>
               )
             ) : (
@@ -1080,34 +768,14 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
               </button>
             )}
 
-            {isWorkspaceRoute ? (
-              <Tooltip
-                content={
-                  isMobileChapterDrawerOpen
-                    ? pick({ ko: '전체 메뉴 닫기', en: 'Close menu', ja: 'メニューを閉じる', id: 'Tutup menu' })
-                    : pick({ ko: '전체 메뉴 열기', en: 'Open menu', ja: 'メニューを開く', id: 'Buka menu' })
-                }
-                position="bottom"
-              >
-                <button
-                  type="button"
-                  onClick={() => setIsMobileChapterDrawerOpen(prev => !prev)}
-                  className="p-2 rounded-[2px] border border-[var(--theme-ink-primary)] text-[var(--theme-ink-strong)] cursor-pointer flex items-center justify-center"
-                  aria-label={pick({ ko: '전체 메뉴 열기', en: 'Toggle menu', ja: 'メニューを開く', id: 'Buka menu' })}
-                >
-                  {isMobileChapterDrawerOpen ? <X size={18} /> : <Menu size={18} />}
-                </button>
-              </Tooltip>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsMobileChapterDrawerOpen(prev => !prev)}
-                className="p-2 rounded-[2px] border border-[var(--theme-ink-primary)] text-[var(--theme-ink-strong)] cursor-pointer"
-                aria-label={pick({ ko: '전체 메뉴 열기', en: 'Toggle menu', ja: 'メニューを開く', id: 'Buka menu' })}
-              >
-                {isMobileChapterDrawerOpen ? <X size={18} /> : <Menu size={18} />}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setIsMobileChapterDrawerOpen(prev => !prev)}
+              className="p-2 rounded-[2px] border border-[var(--theme-ink-primary)] text-[var(--theme-ink-strong)] cursor-pointer"
+              aria-label={pick({ ko: '전체 메뉴 열기', en: 'Toggle menu', ja: 'メニューを開く', id: 'Buka menu' })}
+            >
+              {isMobileChapterDrawerOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
           </div>
         </div>
       </header>
@@ -1142,73 +810,26 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
 
           <div className="p-4 border-b border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] space-y-4">
             {(!currentUser || currentUser.isAnonymous) && (
-              isWorkspaceRoute ? (
-                <div className="flex items-center justify-end gap-2">
-                  <Tooltip
-                    content={
-                      currentUser?.isAnonymous
-                        ? pick({ ko: '정식 프로필 등록', en: 'Register Profile', ja: '本登録', id: 'Daftar Profil' })
-                        : pick({ ko: '로컬 계정 만들기', en: 'Create Account', ja: 'ローカル作成', id: 'Buat Akun Lokal' })
-                    }
-                    position="bottom"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => navigateFromMenu('/create-account')}
-                      aria-label={
-                        currentUser?.isAnonymous
-                          ? pick({ ko: '정식 프로필 등록', en: 'Register Profile', ja: '本登録', id: 'Daftar Profil' })
-                          : pick({ ko: '로컬 계정 만들기', en: 'Create Account', ja: 'ローカル作成', id: 'Buat Akun Lokal' })
-                      }
-                      className="p-2.5 bg-[var(--theme-btn-bg)] border border-[var(--theme-ink-strong)] text-[var(--theme-btn-text)] flex items-center justify-center rounded-[2px] cursor-pointer"
-                    >
-                      <UserPlus size={16} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip
-                    content={
-                      currentUser?.isAnonymous
-                        ? pick({ ko: '로그인 전환', en: 'Switch Account', ja: 'ログイン切替', id: 'Ganti Akun' })
-                        : pick({ ko: '로그인', en: 'Sign In', ja: 'ログイン', id: 'Masuk' })
-                    }
-                    position="bottom"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => navigateFromMenu('/login')}
-                      aria-label={
-                        currentUser?.isAnonymous
-                          ? pick({ ko: '로그인 전환', en: 'Switch Account', ja: 'ログイン切替', id: 'Ganti Akun' })
-                          : pick({ ko: '로그인', en: 'Sign In', ja: 'ログイン', id: 'Masuk' })
-                      }
-                      className="p-2.5 bg-[var(--theme-elevated)] border border-[var(--theme-ink-strong)] text-[var(--theme-ink-strong)] flex items-center justify-center rounded-[2px] cursor-pointer"
-                    >
-                      <LogIn size={16} />
-                    </button>
-                  </Tooltip>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => navigateFromMenu('/create-account')}
-                    className="px-3 py-2.5 bg-[var(--theme-btn-bg)] border border-[var(--theme-ink-strong)] text-xs font-extrabold text-[var(--theme-btn-text)] flex items-center justify-center rounded-[2px] cursor-pointer"
-                  >
-                    {currentUser?.isAnonymous
-                      ? pick({ ko: '정식 프로필 등록', en: 'Register Profile', ja: '本登録', id: 'Daftar Profil' })
-                      : pick({ ko: '로컬 계정 만들기', en: 'Create Account', ja: 'ローカル作成', id: 'Buat Akun Lokal' })}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigateFromMenu('/login')}
-                    className="px-3 py-2.5 bg-[var(--theme-elevated)] border border-[var(--theme-ink-strong)] text-xs font-extrabold text-[var(--theme-ink-strong)] flex items-center justify-center rounded-[2px] cursor-pointer"
-                  >
-                    {currentUser?.isAnonymous
-                      ? pick({ ko: '로그인 전환', en: 'Switch Account', ja: 'ログイン切替', id: 'Ganti Akun' })
-                      : pick({ ko: '로그인', en: 'Sign In', ja: 'ログイン', id: 'Masuk' })}
-                  </button>
-                </div>
-              )
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigateFromMenu('/create-account')}
+                  className="px-3 py-2.5 bg-[var(--theme-btn-bg)] border border-[var(--theme-ink-strong)] text-xs font-extrabold text-[var(--theme-btn-text)] flex items-center justify-center rounded-[2px] cursor-pointer"
+                >
+                  {currentUser?.isAnonymous
+                    ? pick({ ko: '정식 프로필 등록', en: 'Register Profile', ja: '本登録', id: 'Daftar Profil' })
+                    : pick({ ko: '로컬 계정 만들기', en: 'Create Account', ja: 'ローカル作成', id: 'Buat Akun Lokal' })}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateFromMenu('/login')}
+                  className="px-3 py-2.5 bg-[var(--theme-elevated)] border border-[var(--theme-ink-strong)] text-xs font-extrabold text-[var(--theme-ink-strong)] flex items-center justify-center rounded-[2px] cursor-pointer"
+                >
+                  {currentUser?.isAnonymous
+                    ? pick({ ko: '로그인 전환', en: 'Switch Account', ja: 'ログイン切替', id: 'Ganti Akun' })
+                    : pick({ ko: '로그인', en: 'Sign In', ja: 'ログイン', id: 'Masuk' })}
+                </button>
+              </div>
             )}
             {!isWorkspaceRoute && (
               <div className="grid grid-cols-2 gap-2">
@@ -1232,58 +853,7 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
               <div>
                 <div className="text-xs font-extrabold text-[var(--theme-ink-strong)] mb-2">{pick({ ko: '환경 설정', en: 'Settings', ja: '設定', id: 'Pengaturan' })}</div>
                 <div className="grid grid-cols-2 gap-2">
-                  {SETTINGS_MENU_ITEMS.map((item) =>
-                    isWorkspaceRoute ? (
-                      <div
-                        key={item.id}
-                        role="menuitem"
-                        tabIndex={0}
-                        onClick={item.action}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            item.action();
-                          }
-                        }}
-                        className="px-3 py-2.5 bg-[var(--theme-elevated)] border border-[var(--theme-border-strong)] text-xs font-bold text-[var(--theme-ink-strong)] flex items-center rounded-[2px] cursor-pointer text-left hover:border-[var(--theme-ink-strong)]"
-                      >
-                        <span className="truncate">{item.label}</span>
-                      </div>
-                    ) : (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={item.action}
-                        className="px-3 py-2.5 bg-[var(--theme-elevated)] border border-[var(--theme-border-strong)] text-xs font-bold text-[var(--theme-ink-strong)] flex items-center rounded-[2px] cursor-pointer text-left"
-                      >
-                        <span className="truncate">{item.label}</span>
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            )}
-            <div>
-              <div className="text-xs font-extrabold text-[var(--theme-ink-strong)] mb-2">{pick({ ko: '도움말', en: 'Help', ja: 'ヘルプ', id: 'Bantuan' })}</div>
-              <div className="grid grid-cols-2 gap-2">
-                {HELP_MENU_ITEMS.map((item) =>
-                  isWorkspaceRoute ? (
-                    <div
-                      key={item.id}
-                      role="menuitem"
-                      tabIndex={0}
-                      onClick={item.action}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          item.action();
-                        }
-                      }}
-                      className="px-3 py-2.5 bg-[var(--theme-elevated)] border border-[var(--theme-border-strong)] text-xs font-bold text-[var(--theme-ink-strong)] flex items-center rounded-[2px] cursor-pointer text-left hover:border-[var(--theme-ink-strong)]"
-                    >
-                      <span className="truncate">{item.label}</span>
-                    </div>
-                  ) : (
+                  {SETTINGS_MENU_ITEMS.map((item) => (
                     <button
                       key={item.id}
                       type="button"
@@ -1292,8 +862,23 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
                     >
                       <span className="truncate">{item.label}</span>
                     </button>
-                  )
-                )}
+                  ))}
+                </div>
+              </div>
+            )}
+            <div>
+              <div className="text-xs font-extrabold text-[var(--theme-ink-strong)] mb-2">{pick({ ko: '도움말', en: 'Help', ja: 'ヘルプ', id: 'Bantuan' })}</div>
+              <div className="grid grid-cols-2 gap-2">
+                {HELP_MENU_ITEMS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={item.action}
+                    className="px-3 py-2.5 bg-[var(--theme-elevated)] border border-[var(--theme-border-strong)] text-xs font-bold text-[var(--theme-ink-strong)] flex items-center rounded-[2px] cursor-pointer text-left"
+                  >
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -1302,33 +887,22 @@ export default function Navbar({ mobilePane, onChangeMobilePane }: NavbarProps =
             <div className="divide-y divide-[var(--theme-border-hairline)]">
               {chapters.map((ch) => {
                 const isActive = isWorkspaceRoute && ch.id === currentChapter;
-                const ChapterIcon = CHAPTER_NAV_ICONS[ch.id] || Compass;
                 return (
-                  <div
+                  <button
                     key={ch.id}
-                    role="menuitem"
-                    tabIndex={0}
+                    type="button"
                     onClick={() => handleChapterClick(ch.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleChapterClick(ch.id);
-                      }
-                    }}
                     className={`w-full px-5 py-3.5 text-left flex items-center justify-between text-base font-extrabold cursor-pointer transition-colors ${
                       isActive
                         ? 'bg-[var(--theme-active-bg)] text-[var(--theme-active-text)]'
                         : 'bg-[var(--theme-elevated)] text-[var(--theme-ink-strong)] hover:bg-[var(--theme-stage)]'
                     }`}
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <ChapterIcon size={16} className="shrink-0" />
-                      <span className="truncate">
-                        0{ch.id}. {ch.title}
-                      </span>
+                    <span className="truncate">
+                      0{ch.id}. {ch.title}
                     </span>
                     {completedChapters.has(ch.id) && <Check size={15} className="shrink-0" />}
-                  </div>
+                  </button>
                 );
               })}
             </div>

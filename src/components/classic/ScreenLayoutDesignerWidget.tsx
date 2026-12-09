@@ -8,7 +8,6 @@ import {
   ArrowDown,
   Bell,
   User,
-  Menu,
   Image as ImageIcon,
   FileText,
   BarChart3,
@@ -43,7 +42,6 @@ import {
 } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { extractProjectTitleFromInput } from '../../lib/documentAttachmentParser';
-import { resolvePrototypeTheme } from '../../lib/prototypeCompiler';
 import {
   DEFAULT_BOTTOM_TABS,
   SCREEN_LAYOUT_PRESETS,
@@ -106,8 +104,6 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
     plan.metadata?.appProfile?.formType === 'mobile_native';
 
   const [viewMode, setViewMode] = useState<'web' | 'mobile'>(() => (isMobilePrimary ? 'mobile' : 'web'));
-  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
-  const [activeMobileTabIdx, setActiveMobileTabIdx] = useState(0);
 
   useEffect(() => {
     if (isMobilePrimary) {
@@ -124,8 +120,6 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
     () => resolveMobileWelcomeConfig(plan.design, projectName),
     [plan.design, projectName]
   );
-
-  const themeTokens = useMemo(() => resolvePrototypeTheme(plan.design), [plan.design]);
 
   const commitDesign = (nextLanding: LandingWireframeConfig, nextMobile: ResolvedMobileWelcomeConfig) => {
     if (isLocked) return;
@@ -179,8 +173,6 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
       bottomTabItems: preset.mobileConfig.bottomTabItems.map((t) => ({ ...t })),
     };
     commitDesign(clonedLanding, clonedMobile);
-    setSelectedSectionId(clonedLanding.sections[0]?.id || null);
-    setActiveMobileTabIdx(0);
   };
 
   // --- Web Landing Handlers ---
@@ -199,7 +191,6 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
       sections: [...landing.sections, newSec],
     };
     commitDesign(nextLanding, mobile);
-    setSelectedSectionId(newSec.id);
   };
 
   const handleUpdateSection = (secId: string, patch: Partial<LandingSectionSpec>) => {
@@ -234,9 +225,6 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
     if (isLocked) return;
     const nextSections = landing.sections.filter((s) => s.id !== secId);
     commitDesign({ ...landing, sections: nextSections }, mobile);
-    if (selectedSectionId === secId) {
-      setSelectedSectionId(nextSections[0]?.id || null);
-    }
   };
 
   // --- Mobile Welcome Handlers ---
@@ -288,9 +276,6 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
     if (isLocked || mobile.bottomTabItems.length <= 2) return;
     const nextTabs = mobile.bottomTabItems.filter((_, i) => i !== idx);
     commitDesign(landing, { ...mobile, bottomTabItems: nextTabs });
-    if (activeMobileTabIdx >= nextTabs.length) {
-      setActiveMobileTabIdx(Math.max(0, nextTabs.length - 1));
-    }
   };
 
   const slotIcon = (kind: WireframeSlotKind) => {
@@ -308,23 +293,8 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
     }
   };
 
-  const slotLabel = (kind: WireframeSlotKind) => {
-    switch (kind) {
-      case 'image':
-        return pick({ ko: '이미지', en: 'Media' });
-      case 'metrics':
-        return pick({ ko: '지표', en: 'Metrics' });
-      case 'list':
-        return pick({ ko: '목록', en: 'List' });
-      case 'cta':
-        return pick({ ko: '버튼 CTA', en: 'CTA' });
-      default:
-        return pick({ ko: '텍스트', en: 'Text' });
-    }
-  };
-
   return (
-    <div className="space-y-8 pt-8 border-t border-[var(--theme-border-hairline)] text-[var(--theme-ink-primary)] font-sans">
+    <div id="screen-layout-designer-widget" className="space-y-8 pt-8 border-t border-[var(--theme-border-hairline)] text-[var(--theme-ink-primary)] font-sans">
       {/* Section Header */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-[var(--theme-ink-strong)]">
         <div className="space-y-1.5 min-w-0 flex-1">
@@ -468,10 +438,8 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
         </div>
       )}
 
-      {/* Main Split: Interactive Builder Controls + Live Visual Wireframe Canvas */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* Left: Interactive Controls (7 cols) */}
-        <div className="xl:col-span-7 space-y-6">
+      {/* Full-Width Interactive Builder Controls (Live Preview runs in SpecPreviewPanel) */}
+      <div className="space-y-6">
           {viewMode === 'web' ? (
             <>
               {/* Hero Impression Editor */}
@@ -584,17 +552,10 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {landing.sections.map((sec, idx) => {
-                      const isSelected = selectedSectionId === sec.id;
-                      return (
+                    {landing.sections.map((sec, idx) => (
                         <div
                           key={sec.id}
-                          onClick={() => setSelectedSectionId(sec.id)}
-                          className={`p-4 border transition-colors space-y-3 ${
-                            isSelected
-                              ? 'border-[var(--theme-ink-strong)] bg-[var(--theme-canvas)]'
-                              : 'border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-border-strong)]'
-                          }`}
+                          className="p-4 border border-[var(--theme-border-hairline)] bg-[var(--theme-stage)] hover:border-[var(--theme-border-strong)] transition-colors space-y-3"
                         >
                           <div className="flex flex-wrap items-center gap-2 justify-between">
                             <div className="flex items-center gap-2 flex-1 min-w-[180px]">
@@ -737,8 +698,7 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
                             ))}
                           </div>
                         </div>
-                      );
-                    })}
+                    ))}
                   </div>
                 )}
               </div>
@@ -1007,302 +967,6 @@ export const ScreenLayoutDesignerWidget: React.FC<ScreenLayoutDesignerWidgetProp
               )}
             </>
           )}
-        </div>
-
-        {/* Right: Real-Time Interactive Wireframe Preview Frame (5 cols) */}
-        <div className="xl:col-span-5 space-y-3">
-          <div className="flex items-center justify-between text-xs text-[var(--theme-ink-secondary)]">
-            <span className="font-extrabold text-[var(--theme-ink-strong)]">
-              {viewMode === 'web'
-                ? pick({ ko: '실시간 웹 랜딩 와이어프레임', en: 'Live Web Landing Wireframe' })
-                : pick({ ko: '실시간 모바일 웰컴 와이어프레임', en: 'Live Mobile Welcome Wireframe' })}
-            </span>
-            <span className="font-mono text-[11px]">
-              {themeTokens.aestheticLabel}
-            </span>
-          </div>
-
-          {viewMode === 'web' ? (
-            <div
-              className="border overflow-hidden transition-colors"
-              style={{
-                backgroundColor: themeTokens.canvasBg,
-                borderColor: themeTokens.border,
-                color: themeTokens.ink,
-              }}
-            >
-              {/* Browser Chrome + 3-Zone Top Bar */}
-              <div
-                className="px-4 py-2.5 border-b flex items-center justify-between gap-3 text-[11px]"
-                style={{
-                  backgroundColor: themeTokens.surfaceBg,
-                  borderColor: themeTokens.border,
-                }}
-              >
-                <span className="font-bold truncate max-w-[110px]">{projectName}</span>
-                <div className="hidden sm:flex items-center gap-3 opacity-75 text-[10px]">
-                  <span>기능</span>
-                  <span>사례</span>
-                  <span>요금</span>
-                </div>
-                <span
-                  className="px-2.5 py-1 text-[10px] font-bold whitespace-nowrap shrink-0"
-                  style={{
-                    backgroundColor: themeTokens.primary,
-                    color: themeTokens.primaryText,
-                  }}
-                >
-                  {landing.primaryCtaLabel || '시작하기'}
-                </span>
-              </div>
-
-              {/* Hero Preview */}
-              <div
-                className={`p-5 border-b ${
-                  landing.heroStyle === 'split'
-                    ? 'grid grid-cols-1 sm:grid-cols-12 gap-4 items-center'
-                    : landing.heroStyle === 'centered'
-                    ? 'text-center space-y-3'
-                    : 'space-y-3'
-                }`}
-                style={{ borderColor: themeTokens.border }}
-              >
-                <div className={landing.heroStyle === 'split' ? 'sm:col-span-7 space-y-2.5' : 'space-y-2.5'}>
-                  <h4
-                    className="text-base font-extrabold leading-snug tracking-tight"
-                    style={{ textWrap: 'balance' }}
-                  >
-                    {landing.heroHeadline || projectName}
-                  </h4>
-                  {landing.heroSubheadline && (
-                    <p className="text-[11px] leading-relaxed" style={{ color: themeTokens.inkMuted }}>
-                      {landing.heroSubheadline}
-                    </p>
-                  )}
-                  <div className={landing.heroStyle === 'centered' ? 'pt-1 flex justify-center' : 'pt-1'}>
-                    <span
-                      className="inline-block px-3.5 py-1.5 text-[11px] font-bold"
-                      style={{
-                        backgroundColor: themeTokens.primary,
-                        color: themeTokens.primaryText,
-                      }}
-                    >
-                      {landing.primaryCtaLabel || '지금 시작하기'}
-                    </span>
-                  </div>
-                </div>
-                {landing.heroStyle === 'split' && (
-                  <div
-                    className="sm:col-span-5 h-28 border flex flex-col items-center justify-center gap-1 p-3 text-center"
-                    style={{
-                      backgroundColor: themeTokens.surfaceBg,
-                      borderColor: themeTokens.border,
-                      color: themeTokens.inkMuted,
-                    }}
-                  >
-                    <ImageIcon size={18} />
-                    <span className="text-[10px] font-mono">16:9 / Visual Anchor</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Configured Multi-Column Sections Preview */}
-              <div className="p-4 space-y-4">
-                {landing.sections.length === 0 ? (
-                  <div
-                    className="p-4 border border-dashed text-center text-[11px]"
-                    style={{ borderColor: themeTokens.border, color: themeTokens.inkMuted }}
-                  >
-                    하위 섹션을 추가하면 여기에 실시간 그리드가 표시됩니다.
-                  </div>
-                ) : (
-                  landing.sections.map((sec) => {
-                    const isFocused = selectedSectionId === sec.id;
-                    return (
-                      <div
-                        key={sec.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setSelectedSectionId(sec.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            setSelectedSectionId(sec.id);
-                          }
-                        }}
-                        className="w-full text-left p-3 border transition-all cursor-pointer space-y-2 outline-none focus-visible:ring-1 focus-visible:ring-[var(--theme-ink-strong)]"
-                        style={{
-                          backgroundColor: themeTokens.surfaceBg,
-                          borderColor: isFocused ? themeTokens.primary : themeTokens.border,
-                        }}
-                      >
-                        <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="font-bold truncate">{sec.title}</span>
-                          <span className="font-mono text-[10px]" style={{ color: themeTokens.inkMuted }}>
-                            {sec.columns} cols
-                          </span>
-                        </div>
-                        <div
-                          className="grid gap-2"
-                          style={{ gridTemplateColumns: `repeat(${sec.columns}, minmax(0, 1fr))` }}
-                        >
-                          {sec.slots.map((slotKind, sIdx) => (
-                            <div
-                              key={`${sec.id}_prev_${sIdx}`}
-                              className="p-2 border min-h-[54px] flex flex-col justify-between"
-                              style={{
-                                backgroundColor: themeTokens.cardBg,
-                                borderColor: themeTokens.border,
-                              }}
-                            >
-                              <div
-                                className="flex items-center gap-1 text-[10px] font-bold"
-                                style={{ color: slotKind === 'cta' ? themeTokens.primary : themeTokens.inkMuted }}
-                              >
-                                {slotIcon(slotKind)}
-                                <span>{slotLabel(slotKind)}</span>
-                              </div>
-                              <div className="space-y-1 pt-1">
-                                <div
-                                  className="h-1.5 w-3/4 opacity-30"
-                                  style={{ backgroundColor: themeTokens.ink }}
-                                />
-                                <div
-                                  className="h-1.5 w-1/2 opacity-20"
-                                  style={{ backgroundColor: themeTokens.ink }}
-                                />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          ) : (
-            /* Mobile 375px Ergonomic Phone Frame Preview */
-            <div className="flex justify-center">
-              <div
-                className="w-full max-w-[330px] border-2 flex flex-col justify-between min-h-[520px] overflow-hidden"
-                style={{
-                  backgroundColor: themeTokens.canvasBg,
-                  borderColor: themeTokens.inkMuted,
-                  color: themeTokens.ink,
-                }}
-              >
-                <div>
-                  {/* Mobile Top App Bar */}
-                  <div
-                    className="h-12 px-3.5 border-b flex items-center justify-between gap-2"
-                    style={{
-                      backgroundColor: themeTokens.surfaceBg,
-                      borderColor: themeTokens.border,
-                    }}
-                  >
-                    <div className="w-7 flex items-center">
-                      {mobile.showMenuDrawer && <Menu size={15} />}
-                    </div>
-                    <span className="text-xs font-extrabold truncate">{projectName}</span>
-                    <div className="flex items-center gap-2">
-                      {mobile.showNotifications && <Bell size={14} />}
-                      {mobile.showUserProfile && <User size={14} />}
-                    </div>
-                  </div>
-
-                  {/* Welcome Header */}
-                  <div className="p-4 space-y-1.5">
-                    <h4 className="text-sm font-extrabold leading-snug">{mobile.welcomeHeadline}</h4>
-                    {mobile.welcomeSubtext && (
-                      <p className="text-[11px] leading-relaxed" style={{ color: themeTokens.inkMuted }}>
-                        {mobile.welcomeSubtext}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Widget Grid */}
-                  <div
-                    className="px-4 pb-4 grid gap-2.5"
-                    style={{ gridTemplateColumns: `repeat(${mobile.columns}, minmax(0, 1fr))` }}
-                  >
-                    {Array.from({ length: mobile.widgetCount }, (_, idx) => {
-                      const kind = mobile.widgetTypes[idx] || 'kpi';
-                      return (
-                        <div
-                          key={`mob_prev_${idx}`}
-                          className="p-3 border space-y-1.5 min-h-[76px] flex flex-col justify-between"
-                          style={{
-                            backgroundColor: themeTokens.cardBg,
-                            borderColor: themeTokens.border,
-                          }}
-                        >
-                          <span className="text-[11px] font-bold leading-tight line-clamp-2">
-                            {mobile.widgetNames[idx] || `위젯 ${idx + 1}`}
-                          </span>
-                          <div className="flex items-center justify-between text-[10px] font-mono" style={{ color: themeTokens.accent }}>
-                            <span>{kind.toUpperCase()}</span>
-                            <span className="tabular-nums font-bold">
-                              {kind === 'kpi' ? '24' : kind === 'chart' ? '78%' : '→'}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Ergonomic Bottom Thumb Zone: Sticky CTA + Bottom Tab Bar */}
-                <div className="mt-auto">
-                  {mobile.primaryActionLabel && (
-                    <div className="px-4 pb-3">
-                      <div
-                        className="w-full py-2.5 text-center text-xs font-bold"
-                        style={{
-                          backgroundColor: themeTokens.primary,
-                          color: themeTokens.primaryText,
-                        }}
-                      >
-                        {mobile.primaryActionLabel}
-                      </div>
-                    </div>
-                  )}
-
-                  {mobile.bottomNav && (
-                    <div
-                      className="border-t grid h-14 items-center"
-                      style={{
-                        backgroundColor: themeTokens.surfaceBg,
-                        borderColor: themeTokens.border,
-                        gridTemplateColumns: `repeat(${mobile.bottomTabItems.length}, minmax(0, 1fr))`,
-                      }}
-                    >
-                      {mobile.bottomTabItems.map((tab, idx) => {
-                        const isActive = activeMobileTabIdx === idx;
-                        return (
-                          <Tooltip key={`mob_tab_prev_${idx}`} content={tab.label} position="top">
-                            <button
-                              type="button"
-                              onClick={() => setActiveMobileTabIdx(idx)}
-                              aria-label={tab.label}
-                              aria-pressed={isActive}
-                              className="flex items-center justify-center w-full h-full cursor-pointer transition-colors"
-                              style={{
-                                color: isActive ? themeTokens.primary : themeTokens.inkMuted,
-                              }}
-                            >
-                              {renderTabIcon(tab.icon, 16)}
-                            </button>
-                          </Tooltip>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
       </div>
     </div>
   );

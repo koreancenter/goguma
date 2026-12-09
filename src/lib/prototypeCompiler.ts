@@ -66,7 +66,13 @@ export function resolvePrototypeTheme(design?: SitePlan['design']) {
   const surfaceBg = isDark ? '#13161C' : '#F8FAFC';
   const cardBg = isDark ? '#181C24' : '#FFFFFF';
   const border = isDark ? 'rgba(255, 255, 255, 0.12)' : '#E2E8F0';
-  const ink = isDark ? bodyText : '#0F172A';
+  const ink = isDark
+    ? hexLuminance(bodyText) > 0.45
+      ? bodyText
+      : '#F5F3ED'
+    : hexLuminance(bodyText) < 0.5
+    ? bodyText
+    : '#0F172A';
   const inkMuted = isDark ? '#94A3B8' : '#64748B';
   const primaryText = hexLuminance(primary) > 0.65 ? '#0F172A' : '#FFFFFF';
   const primarySoft = isDark ? 'rgba(59, 130, 246, 0.18)' : '#EFF6FF';
