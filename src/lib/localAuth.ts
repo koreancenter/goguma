@@ -31,35 +31,57 @@ function getStoredLang(): 'ko' | 'en' | 'ja' | 'id' {
 
 const LOCAL_AUTH_LABELS = {
   ko: {
-    defaultDirector: '기획 총괄 디렉터',
+    defaultDirector: 'master@goguma.app',
     defaultStudio: '독립 기획 스튜디오',
     guestArchitect: '게스트 아키텍트',
     guestWorkspace: '체험 워크스페이스',
   },
   en: {
-    defaultDirector: 'Lead Specification Director',
+    defaultDirector: 'master@goguma.app',
     defaultStudio: 'Independent Planning Studio',
     guestArchitect: 'Guest Architect',
     guestWorkspace: 'Sandbox Workspace',
   },
   ja: {
-    defaultDirector: '企画統括ディレクター',
+    defaultDirector: 'master@goguma.app',
     defaultStudio: '独立企画スタジオ',
     guestArchitect: 'ゲストアーキテクト',
     guestWorkspace: '体験ワークスペース',
   },
   id: {
-    defaultDirector: 'Direktur Perencanaan Utama',
+    defaultDirector: 'master@goguma.app',
     defaultStudio: 'Studio Perencanaan Independen',
     guestArchitect: 'Arsitek Tamu',
     guestWorkspace: 'Ruang Kerja Uji Coba',
   },
 } as const;
 
+const LEGACY_DEFAULT_DIRECTOR_NAMES = new Set([
+  '기획 총괄 디렉터',
+  'Lead Director (GOGUMA)',
+  'Lead Specification Director',
+  '企画統括ディレクター',
+  'Direktur Perencanaan Utama',
+]);
+
+function normalizeLegacyDirectorProfile(profile: LocalUser): LocalUser {
+  if (
+    profile.uid === 'local-director-user' &&
+    (!profile.displayName || LEGACY_DEFAULT_DIRECTOR_NAMES.has(profile.displayName))
+  ) {
+    return {
+      ...profile,
+      displayName: 'master@goguma.app',
+      email: profile.email || 'master@goguma.app',
+    };
+  }
+  return profile;
+}
+
 export const DEFAULT_DIRECTOR_PROFILE: LocalUser = {
   uid: 'local-director-user',
   email: 'master@goguma.app',
-  displayName: 'Lead Director (GOGUMA)',
+  displayName: 'master@goguma.app',
   companyName: 'K-Wave Mission Hub',
   emailVerified: true,
   isAnonymous: false,
@@ -115,15 +137,34 @@ class LocalAuthManager {
       // 1. Check for active session
       const savedSession = localStorage.getItem(SESSION_KEY);
       if (savedSession) {
-        this.user = JSON.parse(savedSession);
+        const parsedSession = JSON.parse(savedSession) as LocalUser;
+        const normalizedSession = normalizeLegacyDirectorProfile(parsedSession);
+        this.user = normalizedSession;
+        if (normalizedSession !== parsedSession) {
+          localStorage.setItem(SESSION_KEY, JSON.stringify(normalizedSession));
+          localStorage.setItem('goguma_current_user', JSON.stringify(normalizedSession));
+        }
       } else {
         this.user = null;
       }
 
-      // 2. Ensure initial default profile exists in saved profiles list
+      // 2. Ensure initial default profile exists and migrate legacy default director display name
       const savedProfiles = localStorage.getItem(SAVED_PROFILES_KEY);
       if (!savedProfiles) {
         localStorage.setItem(SAVED_PROFILES_KEY, JSON.stringify([DEFAULT_DIRECTOR_PROFILE]));
+      } else {
+        const parsedList = JSON.parse(savedProfiles);
+        if (Array.isArray(parsedList)) {
+          let changed = false;
+          const normalizedList = parsedList.map((item: LocalUser) => {
+            const next = normalizeLegacyDirectorProfile(item);
+            if (next !== item) changed = true;
+            return next;
+          });
+          if (changed) {
+            localStorage.setItem(SAVED_PROFILES_KEY, JSON.stringify(normalizedList));
+          }
+        }
       }
     } catch (e) {
       console.warn('Failed to parse local auth session:', e);
@@ -144,7 +185,18 @@ class LocalAuthManager {
       const raw = localStorage.getItem(SAVED_PROFILES_KEY);
       if (raw) {
         const list = JSON.parse(raw);
-        if (Array.isArray(list) && list.length > 0) return list;
+        if (Array.isArray(list) && list.length > 0) {
+          let changed = false;
+          const normalized = list.map((item: LocalUser) => {
+            const next = normalizeLegacyDirectorProfile(item);
+            if (next !== item) changed = true;
+            return next;
+          });
+          if (changed) {
+            localStorage.setItem(SAVED_PROFILES_KEY, JSON.stringify(normalized));
+          }
+          return normalized;
+        }
       }
     } catch (e) {
       console.warn('Error reading saved profiles:', e);

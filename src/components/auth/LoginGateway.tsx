@@ -340,7 +340,7 @@ export default function LoginGateway() {
                       >
                         <div className="flex items-center gap-4 min-w-0">
                           <div className="w-11 h-11 rounded-none bg-[var(--theme-btn-bg)] text-[var(--theme-btn-text)] font-display font-bold text-[20px] flex items-center justify-center shrink-0">
-                            {p.displayName ? p.displayName[0] : 'D'}
+                            {p.displayName ? p.displayName[0].toUpperCase() : 'D'}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
